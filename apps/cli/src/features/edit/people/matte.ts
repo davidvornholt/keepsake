@@ -18,7 +18,7 @@ const perStep = 0.02;
 
 const half = 0.5;
 
-type Sides = { readonly inside: Plane; readonly outside: Plane };
+export type Sides = { readonly inside: Plane; readonly outside: Plane };
 
 /** How different the colours of two pixels are. */
 const difference = (colours: Planes, left: number, right: number): number => {
@@ -102,21 +102,36 @@ export type Matte = Sides & { readonly matte: Plane };
  * belongs to the side that has colours like its own and is closer.
  */
 export const matteOf = (colours: Planes, mask: Plane, size: Size): Matte => {
-  const sides: Sides = {
-    inside: inner(mask, size, unsure),
-    outside: inner(
-      mask.map((part) => 1 - part),
-      size,
-      unsure,
-    ),
-  };
   const everywhere = new Float32Array(mask.length).fill(1);
-  const guess = averaging(everywhere, size, unsure.grow)(mask);
+  return matteBetween(
+    colours,
+    {
+      inside: inner(mask, size, unsure),
+      outside: inner(
+        mask.map((part) => 1 - part),
+        size,
+        unsure,
+      ),
+    },
+    { guess: averaging(everywhere, size, unsure.grow)(mask), size },
+  );
+};
+
+/**
+ * The same from what is certainly inside and outside, and a guess of how much
+ * of each pixel is inside, which counts where the colours don't tell.
+ */
+export const matteBetween = (
+  colours: Planes,
+  sides: Sides,
+  { guess, size }: { readonly guess: Plane; readonly size: Size },
+): Matte => {
+  const everywhere = new Float32Array(guess.length).fill(1);
   const ways = {
     inside: wayFrom(sides.inside, colours, sides, size),
     outside: wayFrom(sides.outside, colours, sides, size),
   };
-  const matte = mask.map((_, index) => {
+  const matte = guess.map((_, index) => {
     if ((sides.inside[index] ?? 0) > half) {
       return 1;
     }

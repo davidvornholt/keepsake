@@ -102,6 +102,30 @@ const signsApart = ({
 }: Pick<Originals, 'people' | 'signs'>): ReadonlyArray<Sign> =>
   signs.filter(({ box }) => !people.some((person) => isMostlyOn(person, box)));
 
+/**
+ * Puts bystanders back by their outline, and what an inspection found wrong as
+ * the whole box. Changes `edit`.
+ */
+const keepPatches = (
+  original: Raster,
+  edit: Raster,
+  {
+    bystanders,
+    patches,
+  }: {
+    readonly bystanders: ReadonlyArray<Box>;
+    readonly patches: ReadonlyArray<Box>;
+  },
+): void => {
+  const boxes = [...bystanders, ...patches];
+  for (const box of bystanders) {
+    keepPatch(original, edit, box, { boxes, byOutline: true });
+  }
+  for (const box of patches) {
+    keepPatch(original, edit, box, { boxes, byOutline: false });
+  }
+};
+
 /** Puts people and signs back where an edit has moved them. Changes `edit`. */
 const keepMoved = (
   originals: Originals,
@@ -121,7 +145,7 @@ const keepMoved = (
   const moved = placed(original, edit, photo, placement);
   const inEdit = (box: Box) => placedBox(box, placement, original);
   const gone = originals.gone.map(inEdit);
-  const bystanders = [...originals.bystanders.map(inEdit), ...mending.patches];
+  const bystanders = originals.bystanders.map(inEdit);
   changeOutside(gone, edit, () => {
     keepTexture(
       moved,
@@ -134,9 +158,7 @@ const keepMoved = (
       ],
       inEdit(photoBox),
     );
-    for (const box of bystanders) {
-      keepPatch(moved, edit, box, bystanders);
-    }
+    keepPatches(moved, edit, { bystanders, patches: mending.patches });
   });
   for (const person of originals.people) {
     const rough = placedPerson(person, placement, original);
@@ -204,12 +226,12 @@ export const putBack = (
     });
     return;
   }
-  const bystanders = [...originals.bystanders, ...mending.patches];
   changeOutside(originals.gone, edit, () => {
     keepTexture(original, edit, [...originals.textures, ...mending.textures]);
-    for (const box of bystanders) {
-      keepPatch(original, edit, box, bystanders);
-    }
+    keepPatches(original, edit, {
+      bystanders: originals.bystanders,
+      patches: mending.patches,
+    });
   });
   for (const person of originals.people) {
     const written = writtenOn(person, originals.signs);

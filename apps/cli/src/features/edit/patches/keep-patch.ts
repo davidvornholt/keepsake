@@ -27,6 +27,7 @@ import {
 import { averaging, multiplied } from '../pixels/smooth.ts';
 import { inLightOf, type Tone, toneOf } from '../pixels/tones.ts';
 import { type Shift, shiftOf } from '../placement/shift.ts';
+import { outlined } from './outlined.ts';
 
 /** How far around a box the photo's pixels are kept. */
 const spare: Room = { pixels: 4, height: 0.12 };
@@ -191,7 +192,7 @@ type Wanted = {
 };
 
 /** What is put into an edit, and what both showed there before. */
-type Patch = {
+export type Patch = {
   readonly place: Place;
   readonly before: Planes;
   readonly after: Planes;
@@ -219,7 +220,7 @@ const placeOf = (
 };
 
 /** Says for a pixel of a frame how much of it is replaced, from 0 to 1. */
-type Part = (column: number, row: number) => number;
+export type Part = (column: number, row: number) => number;
 
 /** How far a pixel is inside what is put back, with a soft edge. */
 export const softly =
@@ -317,13 +318,18 @@ export const patchOf = (
  * Puts what is in a box of the original photo into an edit of it, such as
  * somebody in the background, in the light the edit gave it. Nothing is put
  * back where the photo is almost black or the edit shows something else.
- * `boxes` are all that may be put back. Changes `edit`, and says whether it did.
+ * `boxes` are all that may be put back. With `byOutline`, the box is around
+ * somebody or something, and where the edit changed what is around them, only
+ * they come back. Changes `edit`, and says whether it did.
  */
 export const keepPatch = (
   original: Raster,
   edit: Raster,
   box: Box,
-  boxes: ReadonlyArray<Box>,
+  {
+    boxes,
+    byOutline,
+  }: { readonly boxes: ReadonlyArray<Box>; readonly byOutline: boolean },
 ): boolean => {
   const patch = patchOf(original, edit, {
     box,
@@ -339,7 +345,12 @@ export const keepPatch = (
   const isRight =
     gainOn(inside, before, tones) <= mostGain && fits(kept, after, place);
   if (isRight) {
-    blend(patch, edit, softly(place));
+    const part = softly(place);
+    blend(
+      patch,
+      edit,
+      byOutline ? outlined({ original, edit }, patch, part) : part,
+    );
   }
   return isRight;
 };
