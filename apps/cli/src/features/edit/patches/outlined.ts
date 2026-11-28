@@ -77,13 +77,15 @@ type Outline = {
 /**
  * Finds whoever or whatever a box is around in a small view of a picture, from
  * its colours: the middle of the box is them, all beyond the box isn't, and
- * between, a pixel belongs to the side with colours like its own. Null where
- * all of the middle looks like what is right next to the box.
+ * between, a pixel belongs to the side with colours like its own. Up to
+ * `further` pixels beyond the box may still be them. Null where all of the
+ * middle looks like what is right next to that.
  */
 const outlineOf = (
   picture: Raster,
   { frame, exact }: Pick<Patch['place'], 'frame' | 'exact'>,
   size: Size,
+  further = 0,
 ): Outline | null => {
   const scale = frame.width / size.width;
   const points = pointsOf(frame, size);
@@ -94,10 +96,10 @@ const outlineOf = (
     plane.map(srgbOf),
   );
   const outside = mask(
-    ({ x, y }) => distanceFrom(exact, x, y) > beyond * scale,
+    ({ x, y }) => distanceFrom(exact, x, y) > beyond * scale + further,
   );
   const nextTo = mask(({ x, y }) => {
-    const distance = distanceFrom(exact, x, y);
+    const distance = distanceFrom(exact, x, y) - further;
     return distance > beyond * scale && distance <= (beyond + next) * scale;
   });
   const around = pixelsWhere(nextTo, (part) => part > half).map((pixel) =>
@@ -151,7 +153,7 @@ export const outlined = (
   patch: Patch,
   part: Part,
 ): Part => {
-  const { frame, exact, shift } = patch.place;
+  const { frame, exact, shift, room } = patch.place;
   const scale = Math.max(1, Math.max(exact.width, exact.height) / boxSide);
   if (scale > mostScale) {
     return part;
@@ -171,10 +173,12 @@ export const outlined = (
   if (inOriginal === null || !isClear(inOriginal)) {
     return part;
   }
+  // The edit may draw them larger, as far as all of the box puts back.
   const inEdit = outlineOf(
     edit,
     { frame: moved(frame), exact: moved(exact) },
     size,
+    room * half,
   );
   // A pixel half of them is all theirs, so none of their edge is the edit's.
   const kept = inOriginal.matte.map((share, pixel) =>

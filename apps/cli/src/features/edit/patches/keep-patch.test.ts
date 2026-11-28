@@ -157,6 +157,24 @@ describe('keepPatch by outline', () => {
     expect(dark.length).toBeLessThan(values.length * 0.05);
   });
 
+  it('leaves nothing of how the edit drew somebody beyond their box', () => {
+    const edit = picture(size, (x, y) =>
+      isOn(x, y, 12) ? stripes(x) : ground(x, y),
+    );
+    keepPatch(behindNet, edit, box, { boxes: [box], byOutline: true });
+    // Up to 6 pixels beyond the box, all of which the whole box puts back.
+    const values: Array<number> = [];
+    for (let y = place.top - 6; y < place.bottom + 6; y += 1) {
+      for (let x = place.left - 6; x < place.right + 6; x += 1) {
+        if (isOn(x, y, 12) && !isOn(x, y, 1) && !isWire(x, y)) {
+          values.push(valueAt(edit, x, y));
+        }
+      }
+    }
+    const dark = values.filter((value) => value < 50);
+    expect(dark.length).toBeLessThan(values.length * 0.05);
+  });
+
   it('puts back all of the box where somebody looks like what is around', () => {
     const alike = picture(size, (x, y) => {
       if (isOn(x, y)) {
