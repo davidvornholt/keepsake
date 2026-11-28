@@ -33,6 +33,8 @@ const middle = 0.4;
  * around a bird. Twice as far, a colour is theirs in any case.
  */
 const alike = 0.05;
+/** The share of them in such colours from which their outline is clear. */
+const clear = 0.7;
 const half = 0.5;
 
 const colourAt = (colours: Planes, pixel: number): ReadonlyArray<number> =>
@@ -127,6 +129,17 @@ const outlineOf = (
 };
 
 /**
+ * Whether an outline can be trusted: most of whoever it outlines has colours
+ * unlike all right next to their box, as a bird has in the sky, and unlike
+ * somebody in a reflection or a crowd, whose outline misses parts of them.
+ */
+const isClear = ({ matte, unlike }: Outline): boolean => {
+  const them = pixelsWhere(matte, (part) => part > half);
+  const distinct = them.filter((pixel) => (unlike[pixel] ?? 0) >= 1);
+  return distinct.length >= clear * them.length;
+};
+
+/**
  * The part of a patch to put back: of all that `part` puts back, whoever or
  * whatever the box is around, by their outline in the original and in the
  * edit, and all in colours unlike those right next to the box. So what the
@@ -155,7 +168,7 @@ export const outlined = (
   });
   const inOriginal = outlineOf(original, patch.place, size);
   // Where it isn't clear who it is, all of the box comes back.
-  if (inOriginal === null) {
+  if (inOriginal === null || !isClear(inOriginal)) {
     return part;
   }
   const inEdit = outlineOf(
