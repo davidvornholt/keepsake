@@ -156,4 +156,18 @@ describe('keepPatch by outline', () => {
     const dark = values.filter((value) => value < 50);
     expect(dark.length).toBeLessThan(values.length * 0.05);
   });
+
+  it('puts back all of the box where somebody looks like what is around', () => {
+    const alike = picture(size, (x, y) => {
+      if (isOn(x, y)) {
+        return ground(x + 2, y);
+      }
+      return isWire(x, y) ? 20 : ground(x, y);
+    });
+    const outlined = withoutNet();
+    const whole = withoutNet();
+    keepPatch(alike, outlined, box, { boxes: [box], byOutline: true });
+    keepPatch(alike, whole, box, { boxes: [box], byOutline: false });
+    expect(outlined.pixels).toEqual(whole.pixels);
+  });
 });
