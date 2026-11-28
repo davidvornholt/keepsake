@@ -78,8 +78,8 @@ type Outline = {
  * Finds whoever or whatever a box is around in a small view of a picture, from
  * its colours: the middle of the box is them, all beyond the box isn't, and
  * between, a pixel belongs to the side with colours like its own. Up to
- * `further` pixels beyond the box may still be them. Null where all of the
- * middle looks like what is right next to that.
+ * `further` pixels beyond the box may still be them. Null where nothing is
+ * right next to that, or all of the middle looks like it.
  */
 const outlineOf = (
   picture: Raster,
@@ -105,6 +105,9 @@ const outlineOf = (
   const around = pixelsWhere(nextTo, (part) => part > half).map((pixel) =>
     colourAt(colours, pixel),
   );
+  if (around.length === 0) {
+    return null;
+  }
   const unlike = Float32Array.from(points, (_, pixel) => {
     const colour = colourAt(colours, pixel);
     const nearest = Math.min(
@@ -162,23 +165,21 @@ export const outlined = (
     width: Math.max(1, Math.round(frame.width / scale)),
     height: Math.max(1, Math.round(frame.height / scale)),
   };
-  const moved = ({ left, top, width, height }: Frame): Frame => ({
+  const by = ({ left, top, width, height }: Frame): Frame => ({
     left: left + shift.x,
     top: top + shift.y,
     width,
     height,
   });
+  const moved = { frame: by(frame), exact: by(exact) };
   const inOriginal = outlineOf(original, patch.place, size);
   if (inOriginal === null || !isClear(inOriginal)) {
     return part;
   }
-  // The edit may draw them larger, as far as all of the box puts back.
-  const inEdit = outlineOf(
-    edit,
-    { frame: moved(frame), exact: moved(exact) },
-    size,
-    room * half,
-  );
+  // The edit may draw them larger, as far as all of the box puts back,
+  // unless something like them is there.
+  const inEdit =
+    outlineOf(edit, moved, size, room * half) ?? outlineOf(edit, moved, size);
   // A pixel half of them is all theirs, so none of their edge is the edit's.
   const kept = inOriginal.matte.map((share, pixel) =>
     Math.min(

@@ -113,6 +113,23 @@ describe('keepPatch by outline', () => {
     return most;
   };
 
+  /**
+   * The share of dark pixels where the edit drew somebody larger, up to 6
+   * pixels beyond the box, all of which the whole box puts back. Neither the
+   * ground nor the net is dark there.
+   */
+  const darkBeyond = (edit: Raster, more: number) => {
+    const values: Array<number> = [];
+    for (let y = place.top - 6; y < place.bottom + 6; y += 1) {
+      for (let x = place.left - 6; x < place.right + 6; x += 1) {
+        if (isOn(x, y, more) && !isOn(x, y, 1) && !isWire(x, y)) {
+          values.push(valueAt(edit, x, y));
+        }
+      }
+    }
+    return values.filter((value) => value < 50).length / values.length;
+  };
+
   it('leaves out what the edit removed around somebody', () => {
     const edit = withoutNet();
     keepPatch(behindNet, edit, box, { boxes: [box], byOutline: true });
@@ -144,17 +161,7 @@ describe('keepPatch by outline', () => {
       isOn(x, y, 8) ? stripes(x) : ground(x, y),
     );
     keepPatch(behindNet, edit, box, { boxes: [box], byOutline: true });
-    // The dark stripes, where neither the ground nor the net is dark.
-    const values: Array<number> = [];
-    for (let y = near.top; y < near.bottom; y += 1) {
-      for (let x = near.left; x < near.right; x += 1) {
-        if (isOn(x, y, 8) && !isOn(x, y, 1) && !isWire(x, y)) {
-          values.push(valueAt(edit, x, y));
-        }
-      }
-    }
-    const dark = values.filter((value) => value < 50);
-    expect(dark.length).toBeLessThan(values.length * 0.05);
+    expect(darkBeyond(edit, 8)).toBeLessThan(0.05);
   });
 
   it('leaves nothing of how the edit drew somebody beyond their box', () => {
@@ -162,17 +169,18 @@ describe('keepPatch by outline', () => {
       isOn(x, y, 12) ? stripes(x) : ground(x, y),
     );
     keepPatch(behindNet, edit, box, { boxes: [box], byOutline: true });
-    // Up to 6 pixels beyond the box, all of which the whole box puts back.
-    const values: Array<number> = [];
-    for (let y = place.top - 6; y < place.bottom + 6; y += 1) {
-      for (let x = place.left - 6; x < place.right + 6; x += 1) {
-        if (isOn(x, y, 12) && !isOn(x, y, 1) && !isWire(x, y)) {
-          values.push(valueAt(edit, x, y));
-        }
-      }
-    }
-    const dark = values.filter((value) => value < 50);
-    expect(dark.length).toBeLessThan(values.length * 0.05);
+    expect(darkBeyond(edit, 12)).toBeLessThan(0.05);
+  });
+
+  it('leaves nothing of how the edit drew somebody next to something like them', () => {
+    // Something as dark as them, where the edit is looked at around them.
+    const isThing = (x: number, y: number) =>
+      x >= place.right + 11 && x < place.right + 21 && y >= 180 && y < 220;
+    const edit = picture(size, (x, y) =>
+      isOn(x, y, 8) || isThing(x, y) ? 30 : ground(x, y),
+    );
+    keepPatch(behindNet, edit, box, { boxes: [box], byOutline: true });
+    expect(darkBeyond(edit, 8)).toBeLessThan(0.05);
   });
 
   it('puts back all of the box where somebody looks like what is around', () => {
