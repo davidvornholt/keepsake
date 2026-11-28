@@ -169,7 +169,6 @@ export const outlined = (
     height,
   });
   const inOriginal = outlineOf(original, patch.place, size);
-  // Where it isn't clear who it is, all of the box comes back.
   if (inOriginal === null || !isClear(inOriginal)) {
     return part;
   }
