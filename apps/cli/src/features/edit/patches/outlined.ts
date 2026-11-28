@@ -16,13 +16,23 @@ import type { Part, Patch } from './keep-patch.ts';
 
 // In pixels of a small view in which a box is at most this long.
 const boxSide = 24;
+/**
+ * A box longer than this many times that, in pixels of the picture, comes
+ * back whole: in a small enough view, the outline of somebody that large
+ * misses parts of them, such as legs in front of a hedge.
+ */
+const mostScale = 4;
 /** How far beyond a box all is around what is in it. */
 const beyond = 1;
+/** How far beyond that is right next to it. */
+const next = 2;
+/** How far, in parts of a box, from its middle all is what is in it, */
+const middle = 0.4;
 /**
- * How far, in parts of a box, from its middle all is what is in it, apart
- * from colours this close to one around it, such as the sky around a bird.
+ * apart from colours this close to one right next to the box, such as the sky
+ * around a bird. Twice as far, a colour is theirs in any case.
  */
-const core = { reach: 0.4, alike: 0.05 };
+const alike = 0.05;
 const half = 0.5;
 
 const colourAt = (colours: Planes, pixel: number): ReadonlyArray<number> =>
@@ -54,17 +64,25 @@ const ovalOf =
       (y - top - height * half) / (height * half),
     );
 
+/** What a small view of a picture shows of whoever a box is around. */
+type Outline = {
+  /** How much of each pixel is them, from where it is and its colour. */
+  readonly matte: Plane;
+  /** How much each pixel is unlike all that is right next to the box. */
+  readonly unlike: Plane;
+};
+
 /**
- * How much of each pixel of a small view of a picture is whoever or whatever a
- * box is around, from its colours: its middle is, all beyond the box isn't,
- * and between, a pixel belongs to the side with colours like its own. Where
- * all of the middle looks like what is around it, nobody is there.
+ * Finds whoever or whatever a box is around in a small view of a picture, from
+ * its colours: the middle of the box is them, all beyond the box isn't, and
+ * between, a pixel belongs to the side with colours like its own. Null where
+ * all of the middle looks like what is right next to the box.
  */
 const outlineOf = (
   picture: Raster,
   { frame, exact }: Pick<Patch['place'], 'frame' | 'exact'>,
   size: Size,
-): Plane => {
+): Outline | null => {
   const scale = frame.width / size.width;
   const points = pointsOf(frame, size);
   const oval = ovalOf(exact);
@@ -76,18 +94,25 @@ const outlineOf = (
   const outside = mask(
     ({ x, y }) => distanceFrom(exact, x, y) > beyond * scale,
   );
-  const around = pixelsWhere(outside, (part) => part > half).map((pixel) =>
+  const nextTo = mask(({ x, y }) => {
+    const distance = distanceFrom(exact, x, y);
+    return distance > beyond * scale && distance <= (beyond + next) * scale;
+  });
+  const around = pixelsWhere(nextTo, (part) => part > half).map((pixel) =>
     colourAt(colours, pixel),
   );
-  const isLikeAround = (pixel: number) => {
+  const unlike = Float32Array.from(points, (_, pixel) => {
     const colour = colourAt(colours, pixel);
-    return around.some((other) => distanceOf(colour, other) < core.alike);
-  };
-  const inside = mask((point) => oval(point) <= core.reach).map(
-    (part, pixel) => (part > half && !isLikeAround(pixel) ? 1 : 0),
+    const nearest = Math.min(
+      ...around.map((other) => distanceOf(colour, other)),
+    );
+    return Math.min(Math.max(nearest / alike - 1, 0), 1);
+  });
+  const inside = mask((point) => oval(point) <= middle).map((part, pixel) =>
+    part > half && (unlike[pixel] ?? 0) > 0 ? 1 : 0,
   );
   if (inside.every((part) => part === 0)) {
-    return new Float32Array(points.length);
+    return null;
   }
   const everywhere = new Float32Array(points.length).fill(1);
   const { matte } = matteBetween(
@@ -98,40 +123,56 @@ const outlineOf = (
       size,
     },
   );
-  return matte;
+  return { matte, unlike };
 };
 
 /**
- * The part of a patch to put back: of all that `part` puts back, only whoever
- * or whatever the box is around, by their outline in the original and in the
- * edit. So what the edit changed around them, such as a fence it removed or
- * grain it smoothed, stays changed, and nothing of how the edit drew them is
- * left over at their edge.
+ * The part of a patch to put back: of all that `part` puts back, whoever or
+ * whatever the box is around, by their outline in the original and in the
+ * edit, and all in colours unlike those right next to the box. So what the
+ * edit changed around them, such as a fence it removed or grain it smoothed,
+ * stays changed, and nothing of how the edit drew them is left at their edge.
  */
 export const outlined = (
   { original, edit }: { readonly original: Raster; readonly edit: Raster },
   patch: Patch,
   part: Part,
 ): Part => {
-  const { frame, exact } = patch.place;
+  const { frame, exact, shift } = patch.place;
   const scale = Math.max(1, Math.max(exact.width, exact.height) / boxSide);
+  if (scale > mostScale) {
+    return part;
+  }
   const size = {
     width: Math.max(1, Math.round(frame.width / scale)),
     height: Math.max(1, Math.round(frame.height / scale)),
   };
   const moved = ({ left, top, width, height }: Frame): Frame => ({
-    left: left + patch.place.shift.x,
-    top: top + patch.place.shift.y,
+    left: left + shift.x,
+    top: top + shift.y,
     width,
     height,
   });
+  const inOriginal = outlineOf(original, patch.place, size);
+  // Where it isn't clear who it is, all of the box comes back.
+  if (inOriginal === null) {
+    return part;
+  }
   const inEdit = outlineOf(
     edit,
     { frame: moved(frame), exact: moved(exact) },
     size,
   );
-  const outline = outlineOf(original, patch.place, size).map((share, pixel) =>
-    Math.max(share, inEdit[pixel] ?? 0),
+  // A pixel half of them is all theirs, so none of their edge is the edit's.
+  const kept = inOriginal.matte.map((share, pixel) =>
+    Math.min(
+      Math.max(
+        share * 2,
+        inOriginal.unlike[pixel] ?? 0,
+        (inEdit?.matte[pixel] ?? 0) * 2,
+      ),
+      1,
+    ),
   );
   return (column, row) => {
     const share = part(column, row);
@@ -142,7 +183,6 @@ export const outlined = (
       x: column - frame.left,
       y: row - frame.top,
     });
-    // A pixel half of them is all theirs, so none of their edge is the edit's.
-    return share * Math.min(read(outline) * 2, 1);
+    return share * read(kept);
   };
 };
