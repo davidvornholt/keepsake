@@ -201,7 +201,7 @@ export const keepSign = (
   const boxes = signs.map(({ box }) => box);
   const isDone =
     isInDaylight(original, exact, wide) &&
-    keepPatch(original, edit, sign.box, boxes);
+    keepPatch(original, edit, sign.box, { boxes, byOutline: false });
   if (!isDone) {
     keepShining(original, edit, { exact, wide });
   }
