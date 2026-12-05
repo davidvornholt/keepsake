@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { Effect, Fiber } from 'effect';
+import { defaultImageModel } from '../shared/models.ts';
 import { bytesOf, mostCostOf } from '../shared/prices.ts';
 import {
   asked,
@@ -16,7 +17,7 @@ import {
 } from './command-fixtures.ts';
 import { assessment, fakeModels } from './fake-models.ts';
 
-const imageModel = 'azure/gpt-image-2.5-sunburst';
+const imageModel = defaultImageModel;
 /** What the fake image model's answer costs. */
 const oneRequest = 0.432;
 /** What the fake vision model's usual answer costs. */

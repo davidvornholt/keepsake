@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { existsSync, statSync } from 'node:fs';
+import { defaultImageModel } from '../shared/models.ts';
 import {
   asked,
   editLisbon,
@@ -303,7 +304,7 @@ describe('keepsake edit, when something goes wrong', () => {
     expect(result.failed).toEqual([
       {
         photo: 'B',
-        reason: 'azure/gpt-image-2.5-sunburst answered 404: no such model',
+        reason: `${defaultImageModel} answered 404: no such model`,
       },
     ]);
   });

@@ -83,7 +83,7 @@ describe('keepsake status and logout', () => {
     expect(await runOk('status')).toEqual({
       providers: [
         { provider: 'azure', signedIn: true },
-        { provider: 'openai', signedIn: false },
+        { provider: 'openai', signedIn: true },
         { provider: 'anthropic', signedIn: false },
         { provider: 'google', signedIn: false },
         { provider: 'claude', signedIn: false },
@@ -106,9 +106,9 @@ describe('keepsake status and logout', () => {
       removedKey: true,
     });
     expect(existsSync(credentialsPath())).toBe(true);
-    expect(await readFile(credentialsPath(), 'utf8')).not.toContain(
-      fakeModels.key,
-    );
+    expect(
+      JSON.parse(await readFile(credentialsPath(), 'utf8')),
+    ).not.toHaveProperty('azure');
     expect((await runOk('logout', 'azure')).removedKey).toBe(false);
   });
 });

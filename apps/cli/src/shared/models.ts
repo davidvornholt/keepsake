@@ -27,7 +27,7 @@ export const defaultVisionModel = 'codex/gpt-6.2-sol';
 /** Looks after the edits unless another model is named. */
 export const defaultReviewModel = 'claude/claude-opus-5-5';
 /** Edits photos unless another model is named. */
-export const defaultImageModel = 'azure/gpt-image-2.5-sunburst';
+export const defaultImageModel = 'openai/gpt-image-2.6-sunburst';
 /** How many versions of a photo the image model makes unless told otherwise. */
 export const defaultVersions = 2;
 
