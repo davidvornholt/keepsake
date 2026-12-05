@@ -37,13 +37,15 @@ Publishing needs the [photos](https://github.com/davidvornholt/photos) command, 
 
 GPT-6.2 Sol chooses and crops the photos through [Codex](https://developers.openai.com/codex). Claude Opus 5.5 describes the chosen ones, marks the people and signs in them and reviews the edits through [Claude Code](https://code.claude.com). Both run on the subscription their program is signed in to, with no tools and without saving the session. That counts towards the limits of the subscription instead of costing money per photo. In place of the sessions, keepsake records only the model, tokens, time and Claude's estimated cost of each call, in `~/.claude/projects/keepsake` and `~/.codex/sessions/keepsake`, so that usage views that read the sessions, such as T3 Code's, count those calls.
 
-Edits use your own API key. With Azure, deploy `gpt-image-2.5-sunburst` under that name, then:
+GPT-Image-2.6 Sunburst edits the photos with your own OpenAI API key:
 
 ```bash
-keepsake login azure --endpoint https://example.openai.azure.com
+keepsake login openai
 ```
 
-It asks for the key without showing it, or reads it from stdin, checks it, and saves it to `~/.config/keepsake/credentials.json`, readable only by you. `openai` works too, with `--image-model openai/<model>`. `keepsake status` shows what this machine is signed in to.
+It asks for the key without showing it, or reads it from stdin, checks it, and saves it to `~/.config/keepsake/credentials.json`, readable only by you. `keepsake status` shows what this machine is signed in to.
+
+Azure works too, with `--image-model azure/<deployment>`, such as `azure/gpt-image-2.5-sunburst` for a deployment of that model under its own name, after `keepsake login azure --endpoint https://example.openai.azure.com`.
 
 Other models can choose and crop with `--model`, and do the rest with `--review-model`. `azure`, `openai`, `anthropic` and `google` use an API key, such as `azure/gpt-6-astra`. A subscription's model thinks with medium effort unless its name ends with another one, such as `claude/claude-opus-5-5@high`. The model that culled a shoot also picks and crops its photos.
 

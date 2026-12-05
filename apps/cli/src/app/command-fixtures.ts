@@ -200,7 +200,10 @@ export const setUp = async (spyOn: typeof import('bun:test').spyOn) => {
   await mkdir(photosFolder());
   await Bun.write(
     credentialsPath(),
-    JSON.stringify({ azure: { endpoint, apiKey: fakeModels.key } }),
+    JSON.stringify({
+      azure: { endpoint, apiKey: fakeModels.key },
+      openai: { endpoint: null, apiKey: fakeModels.key },
+    }),
   );
   held = undefined;
   stdout = spyOn(process.stdout, 'write').mockImplementation(write);

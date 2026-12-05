@@ -29,15 +29,21 @@ const prices: ReadonlyMap<string, Price> = new Map([
     'gpt-6-astra',
     { input: 10, output: 50, most: { picture: 6000, output: 6000 } },
   ],
-  // Image tokens; the few text tokens of the prompt cost less.
-  [
+  // Image tokens; the few text tokens of the prompt cost less. A version of
+  // the largest square keepsake asks for, 2880 by 2880, takes 10,541 output
+  // tokens on 2.5 and 2.6 alike, more than any other shape.
+  ...[
+    'gpt-image-2.6-sunburst',
+    'gpt-image-2.6-flare',
     'gpt-image-2.5-sunburst',
-    { input: 8, output: 30, most: { picture: 6000, output: 10_000 } },
-  ],
-  [
     'gpt-image-2.5-flare',
-    { input: 8, output: 30, most: { picture: 6000, output: 10_000 } },
-  ],
+  ].map(
+    (model) =>
+      [
+        model,
+        { input: 8, output: 30, most: { picture: 6000, output: 11_000 } },
+      ] as const,
+  ),
 ]);
 
 /** What a request sends, which is known before it is sent. */
