@@ -22,11 +22,13 @@ import {
 } from '../../shared/store.ts';
 import { toolBytes } from '../../shared/tools.ts';
 import { type Look, lookOf, lookSide } from './look.ts';
-import { hashOf, momentsOf } from './moments.ts';
+import { hashOf, hashPixels, momentsOf } from './moments.ts';
 
 /** The longest side of the previews the models look at. */
 const previewSide = 2048;
 const previewQuality = 90;
+/** How large the JPEG decoder reads a preview to make its small pictures. */
+const readSide = 256;
 const concurrency = 8;
 
 const folderAt = Effect.fn('folderAt')(function* (folder: string) {
@@ -61,18 +63,26 @@ const preview = Effect.fn('preview')(function* (
     );
     yield* writeBytes(target, bytes);
   }
-  const pixels = yield* toolBytes('magick', [
+  // One reading of the preview gives both small pictures: first the grey one
+  // the hash is made of, then the one the look is made of. The JPEG decoder
+  // reads the preview at an eighth or a quarter of its size, which is still
+  // several times larger than either and takes a sixth of the time.
+  const bytes = yield* toolBytes('magick', [
+    '-define',
+    `jpeg:size=${readSide}x${readSide}`,
     target,
+    '(',
+    '+clone',
     '-colorspace',
     'Gray',
     '-resize',
     '9x8!',
     '-depth',
     '8',
+    '-write',
     'gray:-',
-  ]);
-  const small = yield* toolBytes('magick', [
-    target,
+    '+delete',
+    ')',
     '-resize',
     `${lookSide}x${lookSide}`,
     // A little blur, so a step of a pixel or two between two photos of the
@@ -83,6 +93,8 @@ const preview = Effect.fn('preview')(function* (
     '8',
     'ppm:-',
   ]);
+  const pixels = bytes.subarray(0, hashPixels);
+  const small = bytes.subarray(hashPixels);
   return {
     photo: { ...found, hash: hashOf(pixels) } satisfies Photo,
     look: lookOf(small),
