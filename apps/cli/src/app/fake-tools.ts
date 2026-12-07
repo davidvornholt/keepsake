@@ -320,6 +320,10 @@ const spawner = ChildProcessSpawner.make((spawned) =>
     return ChildProcessSpawner.makeHandle({
       pid: ChildProcessSpawner.ProcessId(firstPid + fakeTools.runs.length),
       exitCode: exitCodeOf(run, error),
+      exitStatus: Effect.map(exitCodeOf(run, error), (code) => ({
+        _tag: 'Exited' as const,
+        code,
+      })),
       isRunning: Effect.succeed(false),
       kill: () => Effect.void,
       stdin: Sink.drain,
