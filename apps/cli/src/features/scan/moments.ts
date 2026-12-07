@@ -37,6 +37,8 @@ export const hashDistance = (left: string, right: string): number => {
 
 const rows = 8;
 const columns = 9;
+/** How many bytes of grey pixels a hash is made of. */
+export const hashPixels = rows * columns;
 
 /**
  * A hash from a picture shrunk to 9 by 8 grey pixels: one bit for each pixel,

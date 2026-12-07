@@ -179,11 +179,10 @@ const magick = (run: Run): string | Uint8Array => {
     const { width, height } = wantedSize.exec(args.join(' '))?.groups ?? {};
     return new Uint8Array(Number(width) * Number(height) * rgbaChannels);
   }
-  if (target === 'gray:-') {
-    return new Uint8Array(greyPixels);
-  }
   if (target === 'ppm:-') {
+    // The scan writes the grey picture for the hash before the look.
     return Uint8Array.from([
+      ...(args.includes('gray:-') ? new Uint8Array(greyPixels) : []),
       ...new TextEncoder().encode('P6\n1 1\n255\n'),
       ...greyPixel,
     ]);
