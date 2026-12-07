@@ -11,13 +11,13 @@
     "install:user": "bun run build && bun scripts/install.ts"
   },
   "dependencies": {
-    "@effect/ai-anthropic": "4.1.7",
-    "@effect/ai-openai-compat": "4.1.7",
-    "@effect/platform-bun": "4.1.7",
+    "@effect/ai-anthropic": "4.2.0",
+    "@effect/ai-openai-compat": "4.2.0",
+    "@effect/platform-bun": "4.2.0",
     "@fontsource-variable/archivo": "5.3.0",
     "bun-plugin-tailwind": "0.1.2",
-    "effect": "4.1.7",
-    "lucide-react": "1.82.0",
+    "effect": "4.2.0",
+    "lucide-react": "1.87.0",
     "motion": "14.14.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
