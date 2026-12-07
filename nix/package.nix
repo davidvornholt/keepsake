@@ -43,7 +43,7 @@ let
     # A change to bun.lock or to the Bun version in package.json's
     # packageManager needs a new hash here. The failing build prints it after
     # "got:".
-    outputHash = "sha256-cDxBeFlQHf6uSC3C52WIg0b+64S21zjo/iO3iTg7MMw=";
+    outputHash = "sha256-17wwEzN6OA3gvWcjjAyA9xOCh4+a+4rHjkhD0nRlnD4=";
     outputHashAlgo = "sha256";
     outputHashMode = "recursive";
     impureEnvVars = lib.fetchers.proxyImpureEnvVars;
