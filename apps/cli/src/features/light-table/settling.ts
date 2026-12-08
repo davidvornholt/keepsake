@@ -7,7 +7,7 @@ import {
 } from '../../shared/store.ts';
 import { hasChoices, settle } from './choices.ts';
 
-const pause = Duration.seconds(2);
+const usualPause = Duration.seconds(2);
 
 /**
  * Does what the owner chose as soon as nothing else changes the choice or
@@ -15,6 +15,7 @@ const pause = Duration.seconds(2);
  */
 export const makeSettling = Effect.fn('makeSettling')(function* (
   writing: Semaphore.Semaphore,
+  pause: Duration.Duration = usualPause,
 ) {
   const running = yield* FiberMap.make<string>();
   /** The shoots whose choices are being done now. */

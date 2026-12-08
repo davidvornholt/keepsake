@@ -1,11 +1,16 @@
 import { BunServices } from '@effect/platform-bun';
-import { ConfigProvider, Effect } from 'effect';
+import { ConfigProvider, Duration, Effect } from 'effect';
 import { serveLightTable } from '../features/light-table/server.ts';
 import { fake } from './command-fixtures.ts';
 import { fakeToolsLayer } from './fake-tools.ts';
 import { publishingLayer } from './publishing.ts';
 
 type Options = Partial<Parameters<typeof serveLightTable>[0]>;
+
+// A choice that waits is tried again soon, so tests don't sit out the
+// server's two seconds.
+const settlingPauseMillis = 50;
+const settlingPause = Duration.millis(settlingPauseMillis);
 
 /** Serves the page while `visit` runs. */
 export const whileServing = <A>(
@@ -19,6 +24,7 @@ export const whileServing = <A>(
         photos: [],
         keepsake: ['keepsake'],
         port: 0,
+        settlingPause,
         ...options,
       });
       return yield* Effect.promise(() =>
