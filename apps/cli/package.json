@@ -7,7 +7,7 @@
     "build": "bun scripts/build.ts",
     "check-types": "tsc --noEmit",
     "test": "bun test",
-    "test:a11y": "a11y-playwright",
+    "test:browser": "isolated-playwright",
     "install:user": "bun run build && bun scripts/install.ts"
   },
   "dependencies": {
@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
-    "@davidvornholt/a11y-testing": "workspace:*",
+    "@davidvornholt/browser-testing": "workspace:*",
     "@davidvornholt/typescript-config": "workspace:*",
     "@playwright/test": "1.65.0",
     "@types/bun": "^1.4.3",

@@ -1,4 +1,4 @@
-import { mobileDeviceTag } from '@davidvornholt/a11y-testing/playwright-config';
+import { mobileDeviceTag } from '@davidvornholt/browser-testing/playwright-config';
 import { expect, test } from '@playwright/test';
 import {
   aside,

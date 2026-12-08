@@ -1,4 +1,7 @@
-// Serves the page with made-up shoots, the way `keepsake serve` does.
+// Serves the page with made-up shoots, the way `keepsake serve` does, with
+// stand-ins for the programs it calls. The browser journeys run the
+// production build, `dist/keepsake`; `source` after the port runs the
+// command from source instead, which reloads the page when its source changes.
 import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,8 +10,12 @@ import { writeFolders } from './made-up/folders.ts';
 import { type Wanted, writeShoot } from './made-up/shoot.ts';
 import { warm } from './warm.ts';
 
-const [, , port = ''] = process.argv;
-const home = await mkdtemp(join(tmpdir(), 'keepsake-a11y-'));
+const [, , port = '', from = 'build'] = process.argv;
+const keepsake =
+  from === 'source'
+    ? [process.execPath, join(import.meta.dir, '..', 'src', 'app', 'cli.ts')]
+    : [join(import.meta.dir, '..', 'dist', 'keepsake')];
+const home = await mkdtemp(join(tmpdir(), 'keepsake-browser-'));
 const tools = join(home, 'tools');
 const photos = join(home, 'photos');
 
@@ -138,30 +145,19 @@ await standIn('photos', 'photos.ts');
 await writeFolders(photos);
 
 const serveOn = (at: number) =>
-  Bun.spawn(
-    [
-      process.execPath,
-      join(import.meta.dir, '..', 'src', 'app', 'cli.ts'),
-      'serve',
-      '--port',
-      String(at),
-      '--photos',
-      photos,
-    ],
-    {
-      // Built from entries because environment variable names are not camelCase.
-      env: Object.fromEntries([
-        ['HOME', home],
-        ['XDG_DATA_HOME', home],
-        ['XDG_CACHE_HOME', join(home, 'cache')],
-        ['NODE_ENV', 'production'],
-        ['PATH', tools],
-      ]),
-      cwd: join(import.meta.dir, '..'),
-      stdout: 'pipe',
-      stderr: 'inherit',
-    },
-  );
+  Bun.spawn([...keepsake, 'serve', '--port', String(at), '--photos', photos], {
+    // Built from entries because environment variable names are not camelCase.
+    env: Object.fromEntries([
+      ['HOME', home],
+      ['XDG_DATA_HOME', home],
+      ['XDG_CACHE_HOME', join(home, 'cache')],
+      ['NODE_ENV', 'production'],
+      ['PATH', tools],
+    ]),
+    cwd: join(import.meta.dir, '..'),
+    stdout: 'pipe',
+    stderr: 'inherit',
+  });
 
 // One server makes what is kept from then on. The tests get the one after it,
 // which has all of it from the start.

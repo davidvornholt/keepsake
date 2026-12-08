@@ -1,4 +1,4 @@
-import { scanWcag22AaViolations } from '@davidvornholt/a11y-testing/axe';
+import { scanWcag22AaViolations } from '@davidvornholt/browser-testing/axe';
 import { expect } from '@playwright/test';
 
 // What the tests of the page share: how its parts are found, by what
