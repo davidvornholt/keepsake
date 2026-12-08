@@ -6,7 +6,7 @@
   "scripts": {
     "build": "bun scripts/build.ts",
     "check-types": "tsc --noEmit",
-    "test": "bun test --parallel=2",
+    "test": "bun test --parallel",
     "test:browser": "isolated-playwright",
     "install:user": "bun run build && bun scripts/install.ts"
   },
