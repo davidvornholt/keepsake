@@ -262,7 +262,9 @@
 }
 
 /* Something that is only worth showing when the wait gets long. */
-/* A sheet of paper that waits for its photos, under a lamp that warms up. */
+/* A sheet of paper that waits for its photos, under a lamp that warms up.
+   It dims no further than its words can still be read: the quiet words on
+   it keep a contrast of 4.5:1 at the faintest. */
 @utility paper-waits {
   animation: paper-waits 1800ms ease-in-out infinite alternate;
 
@@ -273,7 +275,7 @@
 
 @keyframes paper-waits {
   from {
-    opacity: 0.55;
+    opacity: 0.85;
   }
 }
 
