@@ -8,6 +8,7 @@ import {
   type Moment,
   Verdict,
 } from '../../shared/domain.ts';
+import { editFolderName } from '../../shared/edit-files.ts';
 import { ModelFailed, StoreFailed } from '../../shared/errors/errors.ts';
 import { saveJudge } from '../../shared/judge.ts';
 import { rendered } from '../../shared/pictures.ts';
@@ -74,14 +75,26 @@ const framesOf = Effect.fn('framesOf')(function* (
 /**
  * Where the answers about a moment are kept until its verdict is, apart from
  * the verdicts, so that a new answer doesn't make the page read them again.
+ * The moment's folder is flat, as edit folders are, because a nested one for
+ * `A/B` would lie inside the one for `A`, and forgetting A's answers would
+ * delete B's while B is still being judged.
  */
 const keptFor = Effect.fn('keptFor')(function* (
   open: OpenShoot,
   verdict: string,
 ) {
   const path = yield* Path.Path;
-  const name = path.relative(open.files.root, verdict).replace(jsonEnd, '');
-  return path.join(open.files.root, 'cull-answers', name);
+  const [kind = '', model = '', ...moment] = path
+    .relative(open.files.root, verdict)
+    .replace(jsonEnd, '')
+    .split('/');
+  return path.join(
+    open.files.root,
+    'cull-answers',
+    kind,
+    model,
+    editFolderName(moment.join('/')),
+  );
 });
 
 type Asking<S extends AnswerSchema> = {

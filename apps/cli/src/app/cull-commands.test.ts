@@ -5,7 +5,9 @@ import process from 'node:process';
 import {
   asked,
   failureOf,
+  judge,
   photosFolder,
+  putPhotos,
   runOk,
   scanLisbon,
   setUp,
@@ -13,6 +15,7 @@ import {
   shootJson,
   tearDown,
 } from './command-fixtures.ts';
+import { likeBothFrames } from './cull-fixtures.ts';
 import { fakeModels, verdictAnswer } from './fake-models.ts';
 import { fakeTools } from './fake-tools.ts';
 import { lockFile, whileHeld } from './lock-fixtures.ts';
@@ -60,28 +63,6 @@ describe('keepsake scan', () => {
     expect(failure.message).toContain('already about');
   });
 });
-
-/** Lets the model rank both frames of the burst, the second one first. */
-const likeBothFrames = (further: ReadonlyArray<object>) => {
-  const focus = verdictAnswer.ranking[0]?.focus;
-  fakeModels.answers.judgement = (question: { images: number }) =>
-    question.images === 2
-      ? {
-          ...verdictAnswer,
-          ranking: [
-            { frame: 1, focus },
-            { frame: 2, focus },
-          ],
-        }
-      : verdictAnswer;
-  fakeModels.answers.check = {
-    ranking: [2, 1],
-    score: 9,
-    description: 'A heron flies.',
-    reason: 'The second is sharp.',
-    further,
-  };
-};
 
 describe('keepsake cull', () => {
   it('asks once about each moment and keeps the verdicts', async () => {
@@ -173,6 +154,41 @@ describe('keepsake cull', () => {
     await writeFile(lockFile(), '999999999\n');
     await runOk('cull', 'lisbon');
     expect(existsSync(lockFile())).toBe(false);
+  });
+});
+
+describe('keepsake cull, with a burst in a folder named like another', () => {
+  it('keeps the answers about each apart', async () => {
+    fakeTools.files = [
+      { file: 'A.ARW', second: 0 },
+      { file: 'A2.ARW', second: 1 },
+      { file: 'A/B.ARW', second: 300 },
+      { file: 'A/B2.ARW', second: 301 },
+    ];
+    await putPhotos();
+    await runOk(
+      'scan',
+      photosFolder(),
+      '--name',
+      'lisbon',
+      '--title',
+      'Lisbon',
+      '--about',
+      'Lisbon',
+    );
+    await Bun.write(shootFile('judge.json'), JSON.stringify({ model: judge }));
+    likeBothFrames([]);
+    const { check } = fakeModels.answers;
+    fakeModels.answers.check = () =>
+      Response.json({ error: { message: 'limit' } }, { status: 400 });
+    expect((await failureOf('cull', 'lisbon'))._tag).toBe('ModelFailed');
+    const kept = (...name: ReadonlyArray<string>) =>
+      shootFile('cull-answers', 'verdicts', 'azure--gpt-6-astra', ...name);
+    expect(existsSync(kept('A~sB'))).toBe(true);
+    expect(existsSync(kept('A', 'B'))).toBe(false);
+    fakeModels.answers.check = check;
+    expect((await runOk('cull', 'lisbon')).failed).toEqual([]);
+    expect(asked('judgement')).toHaveLength(2);
   });
 });
 
