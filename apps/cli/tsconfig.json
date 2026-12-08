@@ -8,6 +8,6 @@
     "noUnusedParameters": true,
     "jsx": "react-jsx"
   },
-  "include": ["src", "scripts", "a11y", "playwright.config.ts"],
+  "include": ["src", "scripts", "browser", "playwright.config.ts"],
   "exclude": ["node_modules"]
 }
