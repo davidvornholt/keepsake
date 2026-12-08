@@ -1,5 +1,11 @@
 import process from 'node:process';
-import { Effect, type FileSystem, type Path, Semaphore } from 'effect';
+import {
+  type Duration,
+  Effect,
+  type FileSystem,
+  type Path,
+  Semaphore,
+} from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 import { InvalidInput } from '../../shared/errors/errors.ts';
 import { asTheOnlyServer } from '../../shared/lock.ts';
@@ -36,6 +42,11 @@ type Serving = {
   readonly photos: ReadonlyArray<string>;
   /** How keepsake itself is started. */
   readonly keepsake: ReadonlyArray<string>;
+  /**
+   * How long a choice that has to wait waits before it is tried again; tests
+   * make it short so they don't wait for nothing.
+   */
+  readonly settlingPause?: Duration.Duration;
 };
 
 type Needed =
@@ -233,6 +244,7 @@ export const serveLightTable = Effect.fn('serveLightTable')(function* ({
   address,
   photos,
   keepsake,
+  settlingPause,
 }: Serving) {
   // Before anything is resumed, so a second server changes nothing.
   yield* asTheOnlyServer(yield* serverLock);
@@ -240,7 +252,7 @@ export const serveLightTable = Effect.fn('serveLightTable')(function* ({
   // One change at a time, since some read a file and write it again.
   const writing = yield* Semaphore.make(1);
   const runner = yield* makeRunner(keepsake, writing);
-  const settling = yield* makeSettling(writing);
+  const settling = yield* makeSettling(writing, settlingPause);
   const shoots = yield* makeShoots(
     (name) => ({
       isWorking: runner.isWorking(name),
