@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   failureOf,
   runOk,
@@ -7,7 +9,12 @@ import {
   tearDown,
 } from './command-fixtures.ts';
 import { send, statusOf, whileServing } from './light-table-fixtures.ts';
-import { editedCopy, finished, threeShoots } from './rate-edits-fixtures.ts';
+import {
+  editedCopy,
+  finished,
+  shootsFolder,
+  threeShoots,
+} from './rate-edits-fixtures.ts';
 
 beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
@@ -78,6 +85,9 @@ describe('choosing the photos to compare', () => {
     ]);
     const asked = await runOk('rate-edits', 'two', 'one');
     expect(asked.photos).toBe(1);
+    // A shoot that lost its crop of a photo leaves out only that photo.
+    await rm(join(shootsFolder(), 'one', 'edits', 'C', 'input.jpeg'));
+    expect((await runOk('rate-edits', 'one', 'two')).photos).toBe(1);
     await editedCopy('three', 'openai/image@low', [
       ['B', { ...finished, crop: 'a third crop' }],
     ]);

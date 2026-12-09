@@ -174,8 +174,14 @@ const isSameCrop = Effect.fn('isSameCrop')(function* (
   photo: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const crops = yield* Effect.forEach(opened, (open) =>
-    Effect.map(fs.readFile(open.files.edit(photo).input), hashOf),
+  const files = opened.map((open) => open.files.edit(photo).input);
+  // A shoot that lost its crop of the photo can't say what it edited.
+  const found = yield* Effect.forEach(files, exists);
+  if (!found.every(Boolean)) {
+    return false;
+  }
+  const crops = yield* Effect.forEach(files, (file) =>
+    Effect.map(fs.readFile(file), hashOf),
   );
   return new Set(crops).size === 1;
 });

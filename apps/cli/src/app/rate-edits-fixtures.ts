@@ -5,7 +5,7 @@ import { fake, scanLisbon, shootFile } from './command-fixtures.ts';
 // Copies of the made-up Lisbon shoot that edited photos with image models,
 // for comparing their edits.
 
-const shootsFolder = () => join(fake.home, 'data', 'keepsake', 'shoots');
+export const shootsFolder = () => join(fake.home, 'data', 'keepsake', 'shoots');
 
 export type Edit = {
   readonly version: 'ai' | 'camera';
