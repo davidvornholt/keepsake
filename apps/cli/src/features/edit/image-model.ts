@@ -10,13 +10,14 @@ import {
   TryLater,
 } from '../../shared/errors/errors.ts';
 import { accessTo, mayBePaidFor, modelName } from '../../shared/models.ts';
-import type { Size } from '../../shared/pictures.ts';
+import type { Frame, Size } from '../../shared/pictures.ts';
 import { bytesOf } from '../../shared/prices.ts';
 import { type Paid, Spending } from '../../shared/spending.ts';
 import { toolBytes } from '../../shared/tools.ts';
+import { modelFrame, widestForGptImage } from './geometry.ts';
 import type { Asking, ImageEdit, Reached } from './image-api/asking.ts';
 import { openAiAsking } from './image-api/openai.ts';
-import { vertexAsking } from './image-api/vertex.ts';
+import { geminiFrame, vertexAsking } from './image-api/vertex.ts';
 
 export type { ImageEdit } from './image-api/asking.ts';
 
@@ -36,7 +37,7 @@ const levels = {
   openai: { all: ['low', 'medium', 'high', 'xhigh'], usual: 'xhigh' },
   azure: { all: ['low', 'medium', 'high', 'xhigh'], usual: 'xhigh' },
   // How long Gemini's image models think before they draw.
-  vertex: { all: ['minimal', 'medium', 'high'], usual: 'high' },
+  vertex: { all: ['minimal', 'medium', 'high'], usual: 'medium' },
 } as const;
 
 type ImageProvider = keyof typeof levels;
@@ -162,6 +163,17 @@ export class ImageModel extends Context.Service<
   {
     /** The model's name with its provider. */
     readonly model: string;
+    /**
+     * Whether its edits stay timid unless it is asked to be bold, as Nano
+     * Banana's do and GPT-Image's don't.
+     */
+    readonly timid: boolean;
+    /**
+     * The frame it edits a picture of the given size in: the picture, or the
+     * picture with grey on two sides in a shape it draws, so that nothing is
+     * stretched.
+     */
+    readonly frameOf: (size: Size) => Frame;
     /** Edits a photo and returns the versions as PNG files. */
     readonly edit: (
       edit: ImageEdit,
@@ -227,7 +239,15 @@ export class ImageModel extends Context.Service<
           }
           return made;
         });
-        return ImageModel.of({ model, edit });
+        return ImageModel.of({
+          model,
+          timid: name.provider === 'vertex',
+          frameOf:
+            name.provider === 'vertex'
+              ? geminiFrame
+              : (size) => modelFrame(size, widestForGptImage),
+          edit,
+        });
       }),
     ).pipe(Layer.provide(FetchHttpClient.layer));
 }

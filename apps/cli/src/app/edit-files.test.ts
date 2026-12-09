@@ -78,7 +78,8 @@ describe('keepsake edit, with a photo in a folder named like another', () => {
   it('edits a photo once that is named by its path and its name', async () => {
     await scanNested();
     expect((await editLisbon('A/B', 'B')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(1);
+    // One request for each of its two versions.
+    expect(fakeModels.edits).toHaveLength(2);
   });
 
   it('finds the edits that were kept inside another photo’s', async () => {
@@ -92,7 +93,8 @@ describe('keepsake edit, with a photo in a folder named like another', () => {
     expect(contentsOf(await folderOf('A/B'))).toEqual(before);
     expect(existsSync(shootFile('edits', 'A', 'B'))).toBe(false);
     expect((await editLisbon('A/B')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(2);
+    // Only the two versions of each of the first edits.
+    expect(fakeModels.edits).toHaveLength(4);
   });
 });
 

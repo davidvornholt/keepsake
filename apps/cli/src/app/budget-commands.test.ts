@@ -15,31 +15,43 @@ import {
   start,
   tearDown,
 } from './command-fixtures.ts';
-import { assessment, fakeModels } from './fake-models.ts';
+import { assessment, fakeModels, vertexAnswer } from './fake-models.ts';
 
 const imageModel = defaultImageModel;
-/** What the fake image model's answer costs. */
-const oneRequest = 0.432;
+/**
+ * What the fake image model's answer costs: 2300 tokens in at $1.50, 3780 out
+ * at $30 and 2000 thinking at $7.50 for its one version.
+ */
+const oneRequest = 0.131_85;
 /** What the fake vision model's usual answer costs. */
 const oneQuestion = 0.15;
 /** What a vision model is sent as the most it may answer. */
 const outputLimit = 6000;
 /**
- * Three versions make an image request cost more at its most than the
- * review of them, so a budget can cover the review but not another attempt.
+ * GPT-Image makes three versions in one request, which then costs more at its
+ * most than the review of them, so a budget can cover the review but not
+ * another attempt. Nano Banana makes one version a request, which costs less
+ * at its most than any review, so the review never leaves too little for it.
  */
-const threeVersions = ['--versions', '3'] as const;
+const threeVersionsInOneRequest = [
+  '--image-model',
+  'openai/gpt-image-2.6-sunburst',
+  '--versions',
+  '3',
+] as const;
+/** What the fake GPT-Image's answer costs, for all its versions. */
+const oneGptImageRequest = 0.432;
 const reviewButNoSecondAttempt = '1.35';
 
-/** The most the last request to the image model could cost. */
-const mostOfLastEdit = () =>
+/** The most the last request to the image model, for one version, could cost. */
+const mostOfLastRequest = () =>
   mostCostOf(imageModel, {
     text:
       bytesOf(fakeModels.edits.at(-1)?.prompt ?? '') +
       bytesOf(imageModel.slice(imageModel.indexOf('/') + 1)),
     pictures: 1,
-    versions: 2,
-  });
+    versions: 1,
+  }) ?? 0;
 
 const free = { prompt_tokens: 0, completion_tokens: 0 };
 
@@ -82,29 +94,26 @@ describe('keepsake edit, with a budget', () => {
     everyVersionFails();
     const result = await editLisbon(
       'B',
-      ...threeVersions,
+      ...threeVersionsInOneRequest,
       '--budget',
       reviewButNoSecondAttempt,
     );
     expect(asked('assessment')).toHaveLength(1);
     expect(result.overBudget).toEqual(['B']);
     expect(fakeModels.edits).toHaveLength(1);
-    expect(result.dollarsSpent).toBeCloseTo(oneRequest);
+    expect(result.dollarsSpent).toBeCloseTo(oneGptImageRequest);
     expect(existsSync(shootFile('edits', 'B', 'B-keepsake.jpg'))).toBe(false);
   });
 
   it('edits each photo that fits once the others cost what they did', async () => {
     await pickLisbon();
     fakeModels.chatUsage = { prompt_tokens: 100, completion_tokens: 100 };
-    fakeModels.editAnswer = () =>
-      Response.json({
-        data: [1, 2].map(() => ({ b64_json: btoa('a png') })),
-        usage: { input_tokens: 1500, output_tokens: 3200 },
-      });
-    // Covers one image request at its most, and three at what they cost.
-    const result = await editLisbon('--budget', '1.40');
+    // Covers a request and a review at their most, and all six requests at
+    // what they cost, but not six requests at their most.
+    const result = await editLisbon('--budget', '1.80');
+    expect(fakeModels.edits).toHaveLength(6);
     expect(result).toMatchObject({ edited: 3, overBudget: [] });
-    expect(result.dollarsSpent).toBeLessThan(1.4);
+    expect(result.dollarsSpent).toBeLessThan(1.8);
   });
 
   it('refuses a model whose price it doesn’t know', async () => {
@@ -126,13 +135,11 @@ describe('keepsake edit, with a budget', () => {
   it('counts an answer that doesn’t say what it used at the most', async () => {
     await pickLisbon();
     fakeModels.chatUsage = undefined;
-    fakeModels.editAnswer = () =>
-      Response.json({
-        data: [{ b64_json: btoa('a png') }, { b64_json: btoa('a png') }],
-      });
+    fakeModels.editAnswer = () => vertexAnswer('a png', {});
     const result = await editLisbon('B');
+    // Both versions' requests.
     expect(result.models[imageModel].dollars).toBeCloseTo(
-      mostOfLastEdit() ?? 0,
+      2 * mostOfLastRequest(),
     );
     expect(result.models[judge].dollars).toBeGreaterThan(0);
   });
@@ -188,7 +195,9 @@ describe('keepsake edit, when an answer breaks off', () => {
   it('counts it as spent and doesn’t ask again', async () => {
     await pickLisbon();
     fakeModels.editAnswer = () => {
-      const beginning = new TextEncoder().encode('{"data":[{"b64_json":"YS');
+      const beginning = new TextEncoder().encode(
+        '{"candidates":[{"content":{"parts":[{"inlineData":{"data":"YS',
+      );
       const body = new ReadableStream({
         start: (controller) => {
           controller.enqueue(beginning);
@@ -201,24 +210,30 @@ describe('keepsake edit, when an answer breaks off', () => {
       });
     };
     const result = await editLisbon('B');
-    expect(fakeModels.edits).toHaveLength(1);
+    // Once for each of the two versions.
+    expect(fakeModels.edits).toHaveLength(2);
     expect(result.failed[0].reason).toContain('counted as spent');
     expect(result.models[imageModel].dollars).toBeCloseTo(
-      mostOfLastEdit() ?? 0,
+      2 * mostOfLastRequest(),
     );
-    expect(spentOn(imageModel)).toBeCloseTo(mostOfLastEdit() ?? 0);
+    expect(spentOn(imageModel)).toBeCloseTo(2 * mostOfLastRequest());
   });
 
   it('counts it as spent when keepsake is stopped while it arrives', async () => {
     await pickLisbon();
     const arriving = Promise.withResolvers<void>();
+    let arrived = 0;
     fakeModels.editAnswer = () => {
       const body = new ReadableStream(
         {
           // Asked for only once the answer is read; the rest never comes.
           pull: (controller) => {
-            controller.enqueue(new TextEncoder().encode('{"data":['));
-            arriving.resolve();
+            controller.enqueue(new TextEncoder().encode('{"candidates":['));
+            // The answers for both versions.
+            arrived += 1;
+            if (arrived === 2) {
+              arriving.resolve();
+            }
             return new Promise<void>(() => undefined);
           },
         },
@@ -232,7 +247,7 @@ describe('keepsake edit, when an answer breaks off', () => {
     const editing = start('edit', 'lisbon', 'B', '--review-model', judge);
     await arriving.promise;
     await Effect.runPromise(Fiber.interrupt(editing));
-    expect(spentOn(imageModel)).toBeCloseTo(mostOfLastEdit() ?? 0);
+    expect(spentOn(imageModel)).toBeCloseTo(2 * mostOfLastRequest());
   });
 });
 
@@ -245,7 +260,8 @@ describe('what an edit spends', () => {
       return { assessments: [assessment(1), assessment(2)] };
     };
     await editLisbon('B');
-    expect(onDisk[0]).toBeCloseTo(oneRequest);
+    // The requests for both versions, before their review.
+    expect(onDisk[0]).toBeCloseTo(2 * oneRequest);
   });
 });
 
@@ -272,19 +288,25 @@ describe('keepsake edit, with a wish and a budget', () => {
       'B',
       '--wish',
       'No chair',
-      ...threeVersions,
+      ...threeVersionsInOneRequest,
       '--budget',
       reviewButNoSecondAttempt,
     );
-    expect(fakeModels.edits).toHaveLength(2);
+    // Besides the first edit's two requests, one for each of its versions.
+    expect(fakeModels.edits).toHaveLength(3);
     expect(asked('choices')).toHaveLength(1);
     // It isn't done, so it isn't answered as if it were.
     expect(result).toMatchObject({ overBudget: ['B'], notDone: [] });
     expect(readFileSync(finalFile(), 'utf8')).toBe('the former edit');
     // With more money, only the place that is left is tried again.
-    const more = await editLisbon('B', '--wish', 'No chair', ...threeVersions);
-    expect(fakeModels.edits).toHaveLength(3);
-    expect(fakeModels.edits[2]?.prompt).toContain(
+    const more = await editLisbon(
+      'B',
+      '--wish',
+      'No chair',
+      ...threeVersionsInOneRequest,
+    );
+    expect(fakeModels.edits).toHaveLength(4);
+    expect(fakeModels.edits[3]?.prompt).toContain(
       'An earlier attempt failed: A leg of it is left.',
     );
     expect(asked('choices')).toHaveLength(2);

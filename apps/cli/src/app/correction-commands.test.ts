@@ -78,9 +78,10 @@ describe('keepsake edit, with a wish for places of a finished photo', () => {
       '-strip',
     ]);
     expect(asked('places')[0]?.texts.join(' ')).toContain('“No chair”');
-    expect(fakeModels.edits).toHaveLength(2);
-    expect(fakeModels.edits[1]?.prompt).toContain(
-      `Change only the following:\r\n\r\n- ${chair}.\r\n`,
+    // Two versions of the photo, then two of the change.
+    expect(fakeModels.edits).toHaveLength(4);
+    expect(fakeModels.edits[2]?.prompt).toContain(
+      `Change only the following:\n\n- ${chair}.\n`,
     );
     // As it was, and the two versions in two ways each.
     expect(asked('choices')[0]?.images).toBe(1 + 1 + 2 * 2);
@@ -111,12 +112,15 @@ describe('keepsake edit, with a wish for places of a finished photo', () => {
     });
     const result = await editLisbon('B', '--wish', 'No chair, a red boat');
     expect(result.notDone).toEqual([]);
-    expect(fakeModels.edits).toHaveLength(3);
-    expect(fakeModels.edits[1]?.prompt).toContain(`- ${boat}.`);
-    expect(fakeModels.edits[2]?.prompt).toContain(
-      `- ${chair}. An earlier attempt failed: ${problem}.`,
-    );
-    expect(fakeModels.edits[2]?.prompt).not.toContain(boat);
+    // Two versions of the photo, of the change, and of the second attempt.
+    expect(fakeModels.edits).toHaveLength(6);
+    expect(fakeModels.edits[2]?.prompt).toContain(`- ${boat}.`);
+    for (const again of fakeModels.edits.slice(4)) {
+      expect(again.prompt).toContain(
+        `- ${chair}. An earlier attempt failed: ${problem}.`,
+      );
+      expect(again.prompt).not.toContain(boat);
+    }
   });
 
   it('keeps what worked and says what didn’t', async () => {
@@ -147,7 +151,8 @@ describe('keepsake edit, with a wish for places of a finished photo', () => {
     const result = await editLisbon('B', '--wish', 'No chair');
     const what = `${chair}. ${problem}.`;
     expect(result.notDone).toEqual([{ photo: 'B', what }]);
-    expect(fakeModels.edits).toHaveLength(3);
+    // Two versions of the photo, of the change, and of the second attempt.
+    expect(fakeModels.edits).toHaveLength(6);
     expect(final()).toBe('the former edit');
     expect(existsSync(shootFile('edits', 'B', 'wish.json'))).toBe(false);
   });
@@ -163,7 +168,8 @@ describe('keepsake edit, with a wish that is more or less than that', () => {
     };
     const result = await editLisbon('B', '--wish', 'No chair');
     expect(result.notDone).toHaveLength(1);
-    expect(fakeModels.edits).toHaveLength(1);
+    // Only the two versions of the photo.
+    expect(fakeModels.edits).toHaveLength(2);
     expect(final()).toBe('the former edit');
   });
 
@@ -177,11 +183,12 @@ describe('keepsake edit, with a wish that is more or less than that', () => {
     fakeModels.answers.choices = choices;
     const result = await editLisbon('B', '--wish', 'No chair');
     expect(result).toMatchObject({ edited: 1, notDone: [], failed: [] });
-    expect(fakeModels.edits).toHaveLength(2);
+    // Two versions of the photo, then two of the change.
+    expect(fakeModels.edits).toHaveLength(4);
     expect(asked('places')).toHaveLength(1);
     // That one is done, so this is another attempt.
     await editLisbon('B', '--wish', 'No chair');
-    expect(fakeModels.edits).toHaveLength(3);
+    expect(fakeModels.edits).toHaveLength(6);
   });
 
   it('edits all of it anew when the wish is about all of it', async () => {

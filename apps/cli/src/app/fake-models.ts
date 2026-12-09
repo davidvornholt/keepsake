@@ -227,6 +227,28 @@ const VertexEdit = Schema.Struct({
   }),
 });
 
+/** What Gemini's usual answer uses: a 4K image, after some thought. */
+const vertexUsage = {
+  promptTokenCount: 2300,
+  candidatesTokenCount: 3780,
+  thoughtsTokenCount: 2000,
+};
+
+/** An answer of Gemini on Vertex AI with one image of these bytes. */
+export const vertexAnswer = (
+  bytes = 'a png',
+  usageMetadata: object = vertexUsage,
+) =>
+  Response.json({
+    candidates: [
+      {
+        content: { parts: [{ inlineData: { data: btoa(bytes) } }] },
+        finishReason: 'STOP',
+      },
+    ],
+    usageMetadata,
+  });
+
 /** Gemini's image models on Vertex AI, which make one version a request. */
 const vertexImages = async (request: Request, model: string) => {
   const body = Schema.decodeUnknownSync(VertexEdit)(await request.json());
@@ -239,22 +261,9 @@ const vertexImages = async (request: Request, model: string) => {
     level: thinkingConfig.thinkingLevel,
     picture: parts[0].inlineData.data,
   });
-  if (fakeModels.editAnswer !== undefined) {
-    return fakeModels.editAnswer();
-  }
-  return Response.json({
-    candidates: [
-      {
-        content: { parts: [{ inlineData: { data: btoa('a png') } }] },
-        finishReason: 'STOP',
-      },
-    ],
-    usageMetadata: {
-      promptTokenCount: 2300,
-      candidatesTokenCount: 3780,
-      thoughtsTokenCount: 2000,
-    },
-  });
+  return fakeModels.editAnswer === undefined
+    ? vertexAnswer()
+    : fakeModels.editAnswer();
 };
 
 const vertexPath =

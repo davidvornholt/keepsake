@@ -20,15 +20,30 @@ const imageModel = defaultImageModel;
 /** What the fake vision model's usual answer costs. */
 const oneQuestion = 0.15;
 
-/** The most the last request to the image model could cost. */
-const mostOfLastEdit = () =>
+/** The most the last request to the image model, for one version, could cost. */
+const mostOfLastRequest = () =>
   mostCostOf(imageModel, {
     text:
       bytesOf(fakeModels.edits.at(-1)?.prompt ?? '') +
       bytesOf(imageModel.slice(imageModel.indexOf('/') + 1)),
     pictures: 1,
-    versions: 2,
+    versions: 1,
   }) ?? 0;
+
+/** Tells once the requests for both versions of a photo were sent. */
+const bothSent = () => {
+  const sent = Promise.withResolvers<void>();
+  let count = 0;
+  return {
+    promise: sent.promise,
+    resolve: () => {
+      count += 1;
+      if (count === 2) {
+        sent.resolve();
+      }
+    },
+  };
+};
 
 /** What `spending.json` holds for a model. */
 const recordOf = (model: string) => {
@@ -73,26 +88,28 @@ describe('keepsake edit, when an image request gets no answer', () => {
     'counts it as spent when its connection breaks off (%s)',
     async (code) => {
       await pickLisbon();
-      const sent = Promise.withResolvers<void>();
+      const sent = bothSent();
       fakeModels.editAnswer = () => {
         sent.resolve();
         throw connectionError(code);
       };
-      await editUntil(sent.promise, () => until(() => spentOn(imageModel) > 0));
-      expect(spentOn(imageModel)).toBeCloseTo(mostOfLastEdit());
-      expect(recordOf(imageModel).calls).toBe(1);
+      await editUntil(sent.promise, () =>
+        until(() => recordOf(imageModel)?.calls === 2),
+      );
+      expect(spentOn(imageModel)).toBeCloseTo(2 * mostOfLastRequest());
+      expect(recordOf(imageModel).calls).toBe(2);
     },
   );
 
   it('counts it as spent when keepsake is stopped while it waits', async () => {
     await pickLisbon();
-    const sent = Promise.withResolvers<void>();
+    const sent = bothSent();
     fakeModels.editAnswer = () => {
       sent.resolve();
       return new Promise<Response>(() => undefined);
     };
     await editUntil(sent.promise);
-    expect(spentOn(imageModel)).toBeCloseTo(mostOfLastEdit());
+    expect(spentOn(imageModel)).toBeCloseTo(2 * mostOfLastRequest());
   });
 
   // Refused, or its certificate was: nothing reached the model.

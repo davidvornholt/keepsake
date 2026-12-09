@@ -3,7 +3,6 @@ import { wholePicture } from '../../shared/boxes.ts';
 import type { Box } from '../../shared/domain.ts';
 import { cutOut, rendered, type Size, sizeOf } from '../../shared/pictures.ts';
 import { atomically, readBytes } from '../../shared/store.ts';
-import { modelFrame } from './geometry.ts';
 import { ImageModel } from './image-model.ts';
 import { versionsOf } from './versions.ts';
 
@@ -20,10 +19,8 @@ type Wanted = {
   readonly prompt: (shown: Box) => string;
 };
 
-const isPadded = (size: Size): boolean => {
-  const frame = modelFrame(size);
-  return frame.width !== size.width || frame.height !== size.height;
-};
+const isPadded = (size: Size, frame: Size): boolean =>
+  frame.width !== size.width || frame.height !== size.height;
 
 /** The versions the image model makes, at the size of its frame. */
 const edited = Effect.fn('edited')(function* (
@@ -31,8 +28,8 @@ const edited = Effect.fn('edited')(function* (
   versions: number,
 ) {
   const image = yield* ImageModel;
-  const frame = modelFrame(size);
-  if (!isPadded(size)) {
+  const frame = image.frameOf(size);
+  if (!isPadded(size, frame)) {
     return yield* image.edit({
       picture: new Uint8Array(yield* readBytes(input)),
       prompt: prompt(wholePicture),
@@ -57,14 +54,14 @@ const edited = Effect.fn('edited')(function* (
 
 /** Cuts a version back to the picture, unless it is already. */
 const cutBack = Effect.fn('cutBack')(function* (version: string, size: Size) {
-  if (!isPadded(size)) {
+  const frame = (yield* ImageModel).frameOf(size);
+  if (!isPadded(size, frame)) {
     return;
   }
   const made = yield* sizeOf(version);
   if (made.width === size.width && made.height === size.height) {
     return;
   }
-  const frame = modelFrame(size);
   yield* atomically(version, (draft) =>
     cutOut(version, draft, {
       size: frame,

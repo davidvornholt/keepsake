@@ -7,6 +7,7 @@ import {
   modelFrame,
   outOf,
   outputSize,
+  widestForGptImage,
   within,
 } from './geometry.ts';
 
@@ -160,7 +161,11 @@ describe('modelFrame', () => {
     { width: 3840, height: 1280 },
     { width: 1280, height: 3840 },
   ])('is a picture of %o that the model makes itself', (size) => {
-    expect(modelFrame(size)).toEqual({ left: 0, top: 0, ...size });
+    expect(modelFrame(size, widestForGptImage)).toEqual({
+      left: 0,
+      top: 0,
+      ...size,
+    });
   });
 
   it.each([
@@ -189,15 +194,15 @@ describe('modelFrame', () => {
       { left: -4, top: 0, width: 1296, height: 3840 },
     ],
   ])('adds as much grey to %o as the model needs', (size, frame) => {
-    expect(modelFrame(size)).toEqual(frame);
+    expect(modelFrame(size, widestForGptImage)).toEqual(frame);
   });
 
   it('makes a frame the model takes of any panorama', () => {
     for (let height = 1; height <= 1280; height += 1) {
-      const { width, height: frameHeight } = modelFrame({
-        width: 3840,
-        height,
-      });
+      const { width, height: frameHeight } = modelFrame(
+        { width: 3840, height },
+        widestForGptImage,
+      );
       expect(frameHeight % 16).toBe(0);
       expect(width / frameHeight).toBeLessThanOrEqual(3);
       expect(frameHeight - height).toBeLessThan(1280);

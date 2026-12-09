@@ -42,9 +42,17 @@ const wanted = {
   removed: [],
   wish: null,
   problems: null,
+  timid: false,
 };
 
 describe('editPrompt', () => {
+  it('asks only a timid image model to be bold', () => {
+    expect(editPrompt(wanted)).not.toContain('Be confident');
+    expect(editPrompt({ ...wanted, timid: true })).toContain(
+      'hang on the wall. Be confident:',
+    );
+  });
+
   it('says what the photo shows and where it is from', () => {
     expect(editPrompt(wanted)).toStartWith(
       'This is a personal photograph from Lisbon, taken with a ILCE-7M4. A heron stands in shallow water. Make it',

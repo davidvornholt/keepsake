@@ -2,9 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { existsSync, rmSync } from 'node:fs';
 import {
   asked,
-  credentialsPath,
   editLisbon,
-  endpoint,
   judge,
   pickLisbon,
   runOk,
@@ -14,17 +12,7 @@ import {
 } from './command-fixtures.ts';
 import { assessment, fakeModels } from './fake-models.ts';
 
-beforeEach(async () => {
-  await setUp(spyOn);
-  // Another provider, for a review model of the same price.
-  await Bun.write(
-    credentialsPath(),
-    JSON.stringify({
-      azure: { endpoint, apiKey: fakeModels.key },
-      openai: { endpoint: null, apiKey: fakeModels.key },
-    }),
-  );
-});
+beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
 
 const failing = () => new Response(null, { status: 400 });
@@ -43,7 +31,8 @@ describe('keepsake edit, after it was stopped', () => {
     rmSync(shootFile('edits', 'B', 'attempt-1.json'), { force: true });
     fakeModels.answers.assessment = undefined;
     expect((await editLisbon('B')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(2);
+    // One request for each version, and one more for the second.
+    expect(fakeModels.edits).toHaveLength(3);
     expect(existsSync(second)).toBe(true);
   });
 
@@ -56,7 +45,8 @@ describe('keepsake edit, after it was stopped', () => {
     fakeModels.answers.assessment = undefined;
     const result = await editLisbon('B', '--budget', '0.01');
     expect(result.overBudget).toEqual(['B']);
-    expect(fakeModels.edits).toHaveLength(1);
+    // Only the first time's request for each version.
+    expect(fakeModels.edits).toHaveLength(2);
   });
 
   it('keeps each attempt’s versions when it makes another number', async () => {
@@ -79,25 +69,28 @@ describe('keepsake edit, starting over after it was stopped', () => {
     await editLisbon('B');
     fakeModels.answers.assessment = failing;
     expect((await editLisbon('B', '--again')).failed).toHaveLength(1);
-    expect(fakeModels.edits).toHaveLength(2);
+    // Each edit asks once for each of the two versions.
+    expect(fakeModels.edits).toHaveLength(4);
     fakeModels.answers.assessment = undefined;
     expect((await editLisbon('B', '--again')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(2);
+    expect(fakeModels.edits).toHaveLength(4);
     await editLisbon('B', '--again');
-    expect(fakeModels.edits).toHaveLength(3);
+    expect(fakeModels.edits).toHaveLength(6);
   });
 
+  // Azure's model makes both versions in one request.
   it.each([
-    ['--image-model', 'azure/gpt-image-2.5-flare'],
-    ['--review-model', 'openai/gpt-6-astra'],
+    ['--image-model', 'azure/gpt-image-2.5-flare', 1],
+    ['--review-model', 'openai/gpt-6-astra', 2],
   ])(
     'starts anew when the command names another model with %s',
-    async (flag, model) => {
+    async (flag, model, requests) => {
       await pickLisbon();
       await editLisbon('B');
       fakeModels.answers.assessment = failing;
       expect((await editLisbon('B', '--again')).failed).toHaveLength(1);
-      expect(fakeModels.edits).toHaveLength(2);
+      // Each edit asks once for each of the two versions.
+      expect(fakeModels.edits).toHaveLength(4);
       fakeModels.answers.assessment = undefined;
       const others = { '--review-model': judge, [flag]: model };
       await runOk(
@@ -107,7 +100,7 @@ describe('keepsake edit, starting over after it was stopped', () => {
         '--again',
         ...Object.entries(others).flat(),
       );
-      expect(fakeModels.edits).toHaveLength(3);
+      expect(fakeModels.edits).toHaveLength(4 + requests);
     },
   );
 
@@ -116,12 +109,13 @@ describe('keepsake edit, starting over after it was stopped', () => {
     await editLisbon('B');
     fakeModels.answers.assessment = failing;
     expect((await editLisbon('B', '--again')).failed).toHaveLength(1);
-    expect(fakeModels.edits).toHaveLength(2);
+    // Each edit asks once for each of the two versions.
+    expect(fakeModels.edits).toHaveLength(4);
     fakeModels.answers.assessment = undefined;
     expect((await editLisbon('B')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(2);
+    expect(fakeModels.edits).toHaveLength(4);
     expect((await editLisbon('B', '--again')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(3);
+    expect(fakeModels.edits).toHaveLength(6);
   });
 
   it('goes on with a first edit with a wish', async () => {
@@ -130,7 +124,8 @@ describe('keepsake edit, starting over after it was stopped', () => {
     expect((await editLisbon('B', '--wish', 'Warmer')).failed).toHaveLength(1);
     fakeModels.answers.assessment = undefined;
     expect((await editLisbon('B', '--wish', 'Warmer')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(1);
+    // Only the first time's request for each version.
+    expect(fakeModels.edits).toHaveLength(2);
   });
 
   it('doesn’t start over the photos it finished', async () => {
@@ -142,9 +137,10 @@ describe('keepsake edit, starting over after it was stopped', () => {
         ? failing()
         : { assessments: [assessment(1)] };
     expect((await editLisbon('--again')).failed).toHaveLength(1);
-    expect(fakeModels.edits).toHaveLength(6);
+    // Two edits of three photos, with a request for each of two versions.
+    expect(fakeModels.edits).toHaveLength(12);
     fakeModels.answers.assessment = undefined;
     expect((await editLisbon('--again')).edited).toBe(3);
-    expect(fakeModels.edits).toHaveLength(6);
+    expect(fakeModels.edits).toHaveLength(12);
   });
 });

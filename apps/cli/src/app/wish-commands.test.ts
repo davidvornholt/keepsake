@@ -87,10 +87,11 @@ describe('keepsake edit, with something to remove', () => {
     await editLisbon('B');
     await editLisbon('B', '--wish', 'Remove the chair');
     expect(asked('crops')).toHaveLength(1);
-    expect(fakeModels.edits).toHaveLength(2);
-    expect(fakeModels.edits[1]?.prompt).toContain(
-      'this is what I want: Remove the chair.',
-    );
+    // Two versions of the photo, then two of the wish.
+    expect(fakeModels.edits).toHaveLength(4);
+    for (const wished of fakeModels.edits.slice(2)) {
+      expect(wished.prompt).toContain('this is what I want: Remove the chair.');
+    }
     for (const name of ['removals', 'everyone', 'assessment'] as const) {
       expect(asked(name)[0]?.texts.join(' ')).not.toContain('the chair”');
       expect(asked(name)[1]?.texts.join(' ')).toContain('“Remove the chair”');

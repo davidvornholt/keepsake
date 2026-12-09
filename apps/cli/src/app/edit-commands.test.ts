@@ -30,8 +30,9 @@ describe('keepsake edit', () => {
       overBudget: [],
       failed: [],
     });
-    expect(fakeModels.edits).toHaveLength(3);
-    expect(fakeModels.edits[0]?.size).toBe('3520x2352');
+    // One request for each of the two versions of each photo.
+    expect(fakeModels.edits).toHaveLength(6);
+    expect(fakeModels.edits[0]?.size).toBe('3:2 4K');
     expect(fakeModels.edits[0]?.prompt).toContain('from Lisbon, May 2026');
     expect(fakeModels.edits[0]?.prompt).toContain('A heron takes off.');
     for (const photo of ['A1', 'B', 'C']) {
@@ -45,11 +46,11 @@ describe('keepsake edit', () => {
     await pickLisbon();
     await editLisbon();
     await editLisbon();
-    expect(fakeModels.edits).toHaveLength(3);
+    expect(fakeModels.edits).toHaveLength(6);
     const camera = shootFile('edits', 'B', 'B.jpg');
     const { mtimeMs } = statSync(camera);
     await editLisbon('B', '--again');
-    expect(fakeModels.edits).toHaveLength(4);
+    expect(fakeModels.edits).toHaveLength(8);
     // Immich would show it twice if it were made anew.
     expect(statSync(camera).mtimeMs).toBe(mtimeMs);
   });
@@ -64,9 +65,12 @@ describe('keepsake edit', () => {
       question,
     });
     await editLisbon('B');
-    expect(fakeModels.edits).toHaveLength(2);
-    expect(fakeModels.edits[0]?.prompt).not.toContain('It has two heads');
-    expect(fakeModels.edits[1]?.prompt).toContain('It has two heads.');
+    // Two attempts, with a request for each of the two versions.
+    expect(
+      fakeModels.edits.map(({ prompt }) =>
+        prompt.includes('It has two heads.'),
+      ),
+    ).toEqual([false, false, true, true]);
     expect(await shootJson('edits', 'B', 'edit.json')).toMatchObject({
       version: 'ai',
       attempts: 2,
@@ -143,7 +147,8 @@ describe('keepsake edit, with named photos', () => {
     await editLisbon('B');
     const result = await editLisbon('B', 'B', '--again');
     expect(result.edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(2);
+    // Two versions, once before and once again.
+    expect(fakeModels.edits).toHaveLength(4);
   });
 });
 
@@ -182,7 +187,7 @@ describe('keepsake edit, with people', () => {
     expect(
       asked('assessment')[0]?.texts.filter((text) => text.includes('a face')),
     ).toHaveLength(3);
-    expect(fakeModels.edits).toHaveLength(1);
+    expect(fakeModels.edits).toHaveLength(2);
   });
 
   it('finishes what the model made when nobody is in the photo', async () => {
@@ -284,14 +289,19 @@ describe('keepsake edit, when something goes wrong', () => {
     );
   });
 
-  it('keeps the camera’s own picture when the image model refuses', async () => {
+  // How Nano Banana refuses is in image-model-commands.test.ts.
+  it('keeps the camera’s own picture when GPT-Image refuses', async () => {
     await pickLisbon();
     fakeModels.editAnswer = () =>
       Response.json(
         { error: { code: 'moderation_blocked', message: 'refused' } },
         { status: 400 },
       );
-    const result = await editLisbon('B');
+    const result = await editLisbon(
+      'B',
+      '--image-model',
+      'openai/gpt-image-2.6-sunburst',
+    );
     expect(result.keptFromCamera[0].reason).toContain('refused');
     expect(fakeModels.edits).toHaveLength(1);
   });
@@ -311,7 +321,8 @@ describe('keepsake edit, when something goes wrong', () => {
 
   it('lists a photo as failed when the image model answers with no image', async () => {
     await pickLisbon();
-    fakeModels.editAnswer = () => Response.json({ data: [] });
+    fakeModels.editAnswer = () =>
+      Response.json({ candidates: [{ finishReason: 'STOP' }] });
     const result = await editLisbon('B');
     expect(result.failed).toEqual([
       { photo: 'B', reason: expect.stringContaining('without an image') },
@@ -320,7 +331,8 @@ describe('keepsake edit, when something goes wrong', () => {
     expect(existsSync(shootFile('edits', 'B', 'B-keepsake.jpg'))).toBe(false);
     fakeModels.editAnswer = undefined;
     expect((await editLisbon('B')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(2);
+    // Two versions, once without an image and once with.
+    expect(fakeModels.edits).toHaveLength(4);
   });
 
   it('refuses a photo nobody judged', async () => {

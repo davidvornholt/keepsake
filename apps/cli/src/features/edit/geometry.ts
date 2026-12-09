@@ -103,11 +103,12 @@ export const outOf = (box: Box, crop: Box): Box => {
 };
 
 // What the image model takes: both sides multiples of 16, the longer one at
-// most 3840 pixels and at most 3 times the shorter one, and at most 8,294,400
-// pixels in all.
+// most 3840 pixels and, for GPT-Image, at most 3 times the shorter one, and at
+// most 8,294,400 pixels in all.
 const step = 16;
 const longestSide = 3840;
-const widestShape = 3;
+/** How many times its shorter side GPT-Image draws the longer one at most. */
+export const widestForGptImage = 3;
 const mostPixels = 8_294_400;
 /** A shape this far off the wanted one can't be told from it. */
 const tolerance = 0.006;
@@ -119,12 +120,12 @@ const stepsFor = (length: number): number => Math.ceil(length / step) * step;
 
 /**
  * The frame the image model edits a picture of the given size in: the picture
- * itself, or, when the model can't make its size, the picture with as much
- * grey on both sides as that takes.
+ * itself, or, when it is longer than the model's widest shape, the picture
+ * with as much grey on both sides as that takes.
  */
-export const modelFrame = ({ width, height }: Size): Frame => {
-  const frameWidth = Math.max(stepsFor(width), stepsFor(height / widestShape));
-  const frameHeight = Math.max(stepsFor(height), stepsFor(width / widestShape));
+export const modelFrame = ({ width, height }: Size, widest: number): Frame => {
+  const frameWidth = Math.max(stepsFor(width), stepsFor(height / widest));
+  const frameHeight = Math.max(stepsFor(height), stepsFor(width / widest));
   return {
     left: Math.ceil((width - frameWidth) / half),
     top: Math.ceil((height - frameHeight) / half),
@@ -161,7 +162,7 @@ const largestSize = (ratio: number): Size => {
     ratio >= 1
       ? { width: longestSide, height: short }
       : { width: short, height: longestSide };
-  return fits(modelFrame(long)) &&
+  return fits(modelFrame(long, widestForGptImage)) &&
     Math.max(best.width, best.height) < longestSide
     ? long
     : best;

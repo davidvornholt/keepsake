@@ -177,8 +177,9 @@ describe('a change mark that runs out of money', () => {
     const [stop, pending, edits, marks] = await whileServing(
       async (address) => {
         await markB(address, 'Remove the bench');
-        // One attempt fits, a second one doesn't.
-        await handOver(address, { dollars: 1 });
+        // One attempt fits, with a request for each of its two versions,
+        // and its review, but no request of a second one.
+        await handOver(address, { dollars: 0.85 });
         const waiting = await stopOf(address);
         const shown = await marksOf(address);
         const made = fakeModels.edits.length - before;
@@ -188,9 +189,9 @@ describe('a change mark that runs out of money', () => {
     );
     expect(stop).toMatchObject({ needs: 'money', reason: changeUsedUp });
     expect(pending).toMatchObject([{ answer: null }]);
-    expect(edits).toBe(1);
+    expect(edits).toBe(2);
     // Only the second attempt is made, at the place that is left.
-    expect(fakeModels.edits.length - before).toBe(2);
+    expect(fakeModels.edits.length - before).toBe(4);
     expect(fakeModels.edits.at(-1)?.prompt).toContain(
       'An earlier attempt failed: A leg of it is left.',
     );
