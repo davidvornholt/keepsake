@@ -29,7 +29,6 @@ describe('what stops an edit whose requests failed', () => {
   });
 });
 
-/** The waits before each retry. */
 const waitsOf = (provider: 'vertex' | 'openai') =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -56,6 +55,9 @@ describe('how long a busy image model is asked again', () => {
   });
 
   it('asks others again for about eight minutes', async () => {
-    expect(sum(await waitsOf('openai'))).toBeLessThan(12);
+    const waits = await waitsOf('openai');
+    expect(waits).toHaveLength(8);
+    expect(sum(waits)).toBeGreaterThan(6.5);
+    expect(sum(waits)).toBeLessThan(10);
   });
 });

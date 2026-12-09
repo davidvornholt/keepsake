@@ -36,14 +36,11 @@ const usualRetries = 8;
 type Patience = {
   readonly retries: number;
   readonly schedule: Schedule.Schedule<unknown>;
-  /** How long that takes, for the owner. */
-  readonly spread: string;
 };
 
 /**
  * Vertex AI shares its capacity among everyone who uses it, and answers 429
- * for many minutes at a time, so it is asked again for about half an hour, at
- * most every two minutes. Others are asked again for about eight minutes.
+ * for many minutes at a time, so it is asked again for about half an hour.
  */
 export const patienceWith = (provider: ImageProvider): Patience =>
   provider === 'vertex'
@@ -53,14 +50,12 @@ export const patienceWith = (provider: ImageProvider): Patience =>
           Schedule.exponential(firstWait, growth),
           Schedule.spaced('2 minutes'),
         ]).pipe(Schedule.jittered),
-        spread: 'about half an hour',
       }
     : {
         retries: usualRetries,
         schedule: Schedule.exponential(firstWait, growth).pipe(
           Schedule.jittered,
         ),
-        spread: 'about eight minutes',
       };
 
 const okStatus = 200;
@@ -135,7 +130,7 @@ const split = (versions: number, perRequest: number) =>
 const asker = Effect.fn('asker')(function* (
   model: string,
   asking: Asking,
-  { retries, schedule, spread }: Patience,
+  { retries, schedule }: Patience,
 ) {
   const client = yield* HttpClient.HttpClient;
   const spending = yield* Spending;
@@ -212,7 +207,7 @@ const asker = Effect.fn('asker')(function* (
       Effect.catchTag('TryLater', ({ message }) =>
         Effect.fail(
           new ModelFailed({
-            message: `${message.replace(lastStop, '')}. keepsake asked ${retries + 1} times over ${spread}; asking again later usually works.`,
+            message: `${message.replace(lastStop, '')}. keepsake asked ${retries + 1} times; asking again later usually works.`,
           }),
         ),
       ),
