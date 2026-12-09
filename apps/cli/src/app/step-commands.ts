@@ -92,7 +92,7 @@ export const editFlags = {
   ),
   imageModel: optionalString(
     'image-model',
-    `The image model, with its provider and, after @, how carefully it works, such as vertex/gemini-nano-banana-3@medium (default ${defaultImageModel}, at its highest level)`,
+    `The image model, with its provider and, after @, how carefully it works, such as openai/gpt-image-2.6-sunburst@high (default ${defaultImageModel}, at medium)`,
   ),
   reviewModel: optionalString(
     'review-model',

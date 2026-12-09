@@ -52,7 +52,7 @@ describe('wordOf', () => {
     });
     expect(word).toMatchObject({
       kind: 'stopped',
-      carrying: { is: 'stopped', stopped, more: 1.13 },
+      carrying: { is: 'stopped', stopped, more: 0.74 },
     });
   });
 

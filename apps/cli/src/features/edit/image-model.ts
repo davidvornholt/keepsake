@@ -14,9 +14,10 @@ import type { Size } from '../../shared/pictures.ts';
 import { bytesOf } from '../../shared/prices.ts';
 import { type Paid, Spending } from '../../shared/spending.ts';
 import { toolBytes } from '../../shared/tools.ts';
+import { widestForGptImage } from './geometry.ts';
 import type { Asking, ImageEdit, Reached } from './image-api/asking.ts';
 import { openAiAsking } from './image-api/openai.ts';
-import { vertexAsking } from './image-api/vertex.ts';
+import { vertexAsking, widestForGemini } from './image-api/vertex.ts';
 
 export type { ImageEdit } from './image-api/asking.ts';
 
@@ -36,7 +37,7 @@ const levels = {
   openai: { all: ['low', 'medium', 'high', 'xhigh'], usual: 'xhigh' },
   azure: { all: ['low', 'medium', 'high', 'xhigh'], usual: 'xhigh' },
   // How long Gemini's image models think before they draw.
-  vertex: { all: ['minimal', 'medium', 'high'], usual: 'high' },
+  vertex: { all: ['minimal', 'medium', 'high'], usual: 'medium' },
 } as const;
 
 type ImageProvider = keyof typeof levels;
@@ -162,6 +163,17 @@ export class ImageModel extends Context.Service<
   {
     /** The model's name with its provider. */
     readonly model: string;
+    /**
+     * Whether its edits stay timid unless it is asked to be bold, as Nano
+     * Banana's do and GPT-Image's don't.
+     */
+    readonly timid: boolean;
+    /**
+     * How many times its shorter side it draws the longer one at most, so
+     * that a longer picture gets grey on both sides instead of being
+     * stretched.
+     */
+    readonly widest: number;
     /** Edits a photo and returns the versions as PNG files. */
     readonly edit: (
       edit: ImageEdit,
@@ -227,7 +239,13 @@ export class ImageModel extends Context.Service<
           }
           return made;
         });
-        return ImageModel.of({ model, edit });
+        return ImageModel.of({
+          model,
+          timid: name.provider === 'vertex',
+          widest:
+            name.provider === 'vertex' ? widestForGemini : widestForGptImage,
+          edit,
+        });
       }),
     ).pipe(Layer.provide(FetchHttpClient.layer));
 }

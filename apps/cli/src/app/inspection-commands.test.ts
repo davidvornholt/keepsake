@@ -123,7 +123,8 @@ describe('keepsake edit, looking closely', () => {
     const mended = shootFile('edits', 'B', 'version-1-mended.png');
     expect(existsSync(mended)).toBe(true);
     expect(finishedFrom().at(-1)).toBe(mended);
-    expect(fakeModels.edits).toHaveLength(1);
+    // One request for each of the two versions.
+    expect(fakeModels.edits).toHaveLength(2);
     const { found, left } = await shootJson(
       'edits',
       'B',
@@ -164,8 +165,10 @@ describe('keepsake edit, looking closely', () => {
     const unmended = [[fault()], [fault()], [fault()]];
     inTurn(...unmended, ...unmended, []);
     expect((await editLisbon('B')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(2);
-    expect(fakeModels.edits[1]?.prompt).toContain('A face is melted.');
+    // Two attempts of two versions.
+    expect(fakeModels.edits).toHaveLength(4);
+    expect(fakeModels.edits[2]?.prompt).toContain('A face is melted.');
+    expect(fakeModels.edits[3]?.prompt).toContain('A face is melted.');
   });
 
   it('keeps the camera’s own picture when that is better', async () => {
@@ -188,7 +191,8 @@ describe('keepsake edit, looking closely', () => {
     ]);
     const result = await editLisbon('B');
     expect(result.edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(2);
+    // Two attempts of two versions.
+    expect(fakeModels.edits).toHaveLength(4);
     const { review } = await shootJson('edits', 'B', 'edit.json');
     expect(review).toBe('The face is dark.');
   });

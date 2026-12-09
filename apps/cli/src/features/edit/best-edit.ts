@@ -37,12 +37,13 @@ type Attempt = {
   readonly problems: string | null;
 };
 
-const versionsFor = (
+const versionsFor = Effect.fn('versionsFor')(function* (
   { files, open, photo, pick, versions, wish }: Job,
   { crop, size, removed, description }: Prepared,
   { number, problems }: Attempt,
-) =>
-  pictureVersions(
+) {
+  const { timid } = yield* ImageModel;
+  return yield* pictureVersions(
     files,
     { number, versions },
     {
@@ -57,9 +58,11 @@ const versionsFor = (
           removed,
           wish,
           problems,
+          timid,
         }),
     },
   );
+});
 
 type Outcome = {
   /** The file of the best version, or null when each has a fault. */

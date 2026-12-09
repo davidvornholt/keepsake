@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import {
   asked,
-  credentialsPath,
   endpoint,
   pickLisbon,
   runOk,
@@ -10,16 +9,7 @@ import {
 } from './command-fixtures.ts';
 import { fakeModels } from './fake-models.ts';
 
-beforeEach(async () => {
-  await setUp(spyOn);
-  await Bun.write(
-    credentialsPath(),
-    JSON.stringify({
-      azure: { endpoint, apiKey: fakeModels.key },
-      openai: { endpoint: null, apiKey: fakeModels.key },
-    }),
-  );
-});
+beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
 
 const azure = new URL(endpoint).host;

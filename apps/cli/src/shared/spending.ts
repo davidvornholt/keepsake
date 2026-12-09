@@ -16,7 +16,7 @@ import { makeSignal, type Signal } from './signal.ts';
 import { readJson, writeJson } from './store.ts';
 
 /** About what editing or changing one photo costs. */
-export const dollarsForOneEdit = 0.75;
+export const dollarsForOneEdit = 0.3;
 
 export const ModelSpending = Schema.Struct({
   calls: Schema.Int,

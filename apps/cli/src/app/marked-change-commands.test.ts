@@ -72,6 +72,9 @@ const outsideMark = (file: string): ReadonlyArray<number> => {
   );
 };
 
+/** The requests of the first edit: one for each of its two versions. */
+const firstEdit = 2;
+
 describe('keepsake edit, with a mark at places of a finished photo', () => {
   it('changes a large thing only inside the mark', async () => {
     await pickLisbon();
@@ -85,8 +88,10 @@ describe('keepsake edit, with a mark at places of a finished photo', () => {
     };
     const result = await editLisbon('--mark', 'one', '--budget', '5');
     expect(result.notDone).toEqual([]);
-    expect(fakeModels.edits).toHaveLength(2);
-    expect(isLocal(fakeModels.edits[1]?.prompt)).toBe(true);
+    // Then one for each of the change's two versions.
+    expect(fakeModels.edits).toHaveLength(firstEdit + 2);
+    expect(isLocal(fakeModels.edits[2]?.prompt)).toBe(true);
+    expect(isLocal(fakeModels.edits[3]?.prompt)).toBe(true);
     const outside = outsideMark(
       shootFile('edits', 'B', 'correction', 'result-1.png'),
     );
@@ -141,7 +146,9 @@ describe('keepsake edit, with a mark at places of a finished photo', () => {
     chairAt({ ...marked, right: 0.3 });
     const result = await editLisbon('--mark', 'one', '--budget', '5');
     expect(result.notDone).toEqual([]);
-    expect(fakeModels.edits).toHaveLength(before + 1);
+    // A request for each of the change's two versions.
+    expect(fakeModels.edits).toHaveLength(before + 2);
+    expect(isLocal(fakeModels.edits.at(-2)?.prompt)).toBe(true);
     expect(isLocal(fakeModels.edits.at(-1)?.prompt)).toBe(true);
     expect(await shootJson('edits', 'B', 'edit.json')).toMatchObject({
       version: 'ai',
@@ -167,7 +174,7 @@ describe('keepsake edit, with a mark that can’t be kept to', () => {
     expect(await shootJson('edits', 'B', 'edit.json')).toMatchObject({
       version: 'ai',
     });
-    expect(fakeModels.edits).toHaveLength(1);
+    expect(fakeModels.edits).toHaveLength(firstEdit);
   });
 
   it('starts the change anew with another image model', async () => {
@@ -233,7 +240,7 @@ describe('keepsake edit, with a mark that can’t be kept to', () => {
     };
     const result = await editLisbon('--mark', 'one', '--budget', '5');
     expect(result.notDone).toHaveLength(1);
-    expect(fakeModels.edits).toHaveLength(1);
+    expect(fakeModels.edits).toHaveLength(firstEdit);
     expect(readFileSync(finalFile(), 'utf8')).toBe('the former edit');
   });
 
@@ -253,7 +260,7 @@ describe('keepsake edit, with a mark that can’t be kept to', () => {
     await correction('places.json', { everywhere: true, places: [] });
     const result = await editLisbon('--mark', 'one', '--budget', '5');
     expect(result.notDone).toHaveLength(1);
-    expect(fakeModels.edits).toHaveLength(1);
+    expect(fakeModels.edits).toHaveLength(firstEdit);
     expect(readFileSync(finalFile(), 'utf8')).toBe('the former edit');
   });
 });

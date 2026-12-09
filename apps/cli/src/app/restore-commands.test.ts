@@ -78,7 +78,8 @@ describe('keepsake edit, bringing back what it took out', () => {
         `“Bring this back. What they marked to come back: ${meant}.”`,
       );
       expect(wish).not.toContain(`back: ${other}`);
-      expect(fakeModels.edits[1]?.prompt).toContain(`come back: ${meant}.`);
+      // After the two versions of the first edit.
+      expect(fakeModels.edits[2]?.prompt).toContain(`come back: ${meant}.`);
       expect(await shootJson('edits', 'B', 'wish.json')).toEqual({
         wish: 'Bring this back',
       });
@@ -94,8 +95,9 @@ describe('keepsake edit, bringing back what it took out', () => {
     expect(textsOf(asked('places')[0] ?? { texts: [] })).toContain(
       `- ${crane}\n- ${otherCrane}`,
     );
-    expect(fakeModels.edits).toHaveLength(2);
-    expect(fakeModels.edits[1]?.prompt).not.toContain('Change only');
+    // Two versions each time.
+    expect(fakeModels.edits).toHaveLength(4);
+    expect(fakeModels.edits[2]?.prompt).not.toContain('Change only');
     expect(textsOf(asked('removals')[1] ?? { texts: [] })).toContain(
       `“${note}. What they marked to come back: ${crane}.”`,
     );

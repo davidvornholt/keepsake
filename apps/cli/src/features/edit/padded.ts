@@ -20,8 +20,8 @@ type Wanted = {
   readonly prompt: (shown: Box) => string;
 };
 
-const isPadded = (size: Size): boolean => {
-  const frame = modelFrame(size);
+const isPadded = (size: Size, widest: number): boolean => {
+  const frame = modelFrame(size, widest);
   return frame.width !== size.width || frame.height !== size.height;
 };
 
@@ -31,8 +31,8 @@ const edited = Effect.fn('edited')(function* (
   versions: number,
 ) {
   const image = yield* ImageModel;
-  const frame = modelFrame(size);
-  if (!isPadded(size)) {
+  const frame = modelFrame(size, image.widest);
+  if (!isPadded(size, image.widest)) {
     return yield* image.edit({
       picture: new Uint8Array(yield* readBytes(input)),
       prompt: prompt(wholePicture),
@@ -57,14 +57,15 @@ const edited = Effect.fn('edited')(function* (
 
 /** Cuts a version back to the picture, unless it is already. */
 const cutBack = Effect.fn('cutBack')(function* (version: string, size: Size) {
-  if (!isPadded(size)) {
+  const { widest } = yield* ImageModel;
+  if (!isPadded(size, widest)) {
     return;
   }
   const made = yield* sizeOf(version);
   if (made.width === size.width && made.height === size.height) {
     return;
   }
-  const frame = modelFrame(size);
+  const frame = modelFrame(size, widest);
   yield* atomically(version, (draft) =>
     cutOut(version, draft, {
       size: frame,

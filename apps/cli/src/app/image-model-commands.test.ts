@@ -10,7 +10,7 @@ import {
   shootJson,
   tearDown,
 } from './command-fixtures.ts';
-import { fakeModels } from './fake-models.ts';
+import { fakeModels, vertexAnswer } from './fake-models.ts';
 
 beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
@@ -33,7 +33,7 @@ describe('the level of an image model', () => {
 
   it('draws as carefully as it can unless told otherwise', async () => {
     await pickLisbon();
-    await editLisbon('B');
+    await editLisbon('B', '--image-model', 'openai/gpt-image-2.6-sunburst');
     expect(fakeModels.edits[0]?.level).toBe('xhigh');
   });
 
@@ -64,22 +64,6 @@ describe('the level of an image model', () => {
   });
 });
 
-/** A Vertex answer with one image of these bytes. */
-const imageAnswer = (bytes: string) =>
-  Response.json({
-    candidates: [
-      {
-        content: { parts: [{ inlineData: { data: btoa(bytes) } }] },
-        finishReason: 'STOP',
-      },
-    ],
-    usageMetadata: {
-      promptTokenCount: 2300,
-      candidatesTokenCount: 3780,
-      thoughtsTokenCount: 2000,
-    },
-  });
-
 describe('Gemini on Vertex AI', () => {
   it('asks once for each version, in the nearest shape', async () => {
     await pickLisbon();
@@ -97,10 +81,10 @@ describe('Gemini on Vertex AI', () => {
     });
   });
 
-  it('thinks long unless told otherwise', async () => {
+  it('thinks at the medium level unless told otherwise', async () => {
     await pickLisbon();
     await editLisbon('B', '--image-model', nanoBanana);
-    expect(fakeModels.edits[0]?.level).toBe('high');
+    expect(fakeModels.edits[0]?.level).toBe('medium');
   });
 
   it('keeps the camera’s picture of a photo it refuses', async () => {
@@ -128,7 +112,7 @@ describe('Gemini on Vertex AI', () => {
     let answers = 0;
     fakeModels.editAnswer = () => {
       answers += 1;
-      return imageAnswer(answers === 1 ? 'a png' : 'not a png');
+      return vertexAnswer(answers === 1 ? 'a png' : 'not a png');
     };
     const result = await editLisbon('B', '--image-model', nanoBanana);
     expect(result).toMatchObject({ edited: 1, failed: [] });

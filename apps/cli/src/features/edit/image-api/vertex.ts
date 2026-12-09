@@ -10,6 +10,9 @@ import type { Size } from '../../../shared/pictures.ts';
 import type { Usage } from '../../../shared/prices.ts';
 import { type Asking, isPassing, type Reached, unreadable } from './asking.ts';
 
+/** How many times its shorter side Gemini draws the longer one at most. */
+export const widestForGemini = Math.max(...aspectNames.map(ratioOf));
+
 /** The nearest of the shapes keepsake crops to, which Gemini all draws. */
 const shapeOf = ({ width, height }: Size) => {
   const ratio = Math.log(width / height);

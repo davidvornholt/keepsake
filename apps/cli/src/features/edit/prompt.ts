@@ -31,7 +31,14 @@ type Wanted = {
   readonly wish: string | null;
   /** What was wrong with an earlier attempt. */
   readonly problems: string | null;
+  /** Whether the image model's edits are timid unless it is told otherwise. */
+  readonly timid: boolean;
 };
+
+// Without it, Nano Banana's edits were faithful but often too cautious to be
+// the owner's favourite; GPT-Image is bold on its own.
+const bold =
+  ' Be confident: grade it as a skilled photographer would for a large print, with rich, natural colour, deep shadows and clean highlights, clear local contrast, and light that shapes the subject and draws the eye to it. The improvement should be obvious at a glance, not timid.';
 
 const removing = (removed: ReadonlyArray<string>): string =>
   removed.length === 0
@@ -51,6 +58,7 @@ export const editPrompt = ({
   removed,
   wish,
   problems,
+  timid,
 }: Wanted): string => {
   const origin = [
     shoot.about === null ? '' : ` from ${shoot.about}`,
@@ -64,7 +72,7 @@ export const editPrompt = ({
     problems === null
       ? ''
       : `\n\nAn earlier attempt had these problems. Avoid them: ${sentence(problems)}`;
-  return `This is a personal photograph${origin}. ${sentence(pick.description)} Make it a beautiful photograph I would want to print and hang on the wall.
+  return `This is a personal photograph${origin}. ${sentence(pick.description)} Make it a beautiful photograph I would want to print and hang on the wall.${timid ? bold : ''}
 
 You may freely improve light, colour, contrast, sky, sharpness and detail; invent fine detail; fix soft focus, blur and noise; calm or tidy distracting parts of the background; straighten. Keep the framing. Foliage, grass, water and other natural textures stay as fine and irregular as they are, without hard outlines or a repeated pattern.${continuing(crop)}${removing(removed)}${wanted}
 

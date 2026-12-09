@@ -64,7 +64,7 @@ describe('ledgerOf', () => {
     expect(ledger.open.map(({ costs }) => costs)).toEqual([true, true]);
     expect(ledger.ordersAlbum).toBe(false);
     expect(ledger.edits).toBe(2);
-    expect(ledger.dollars).toBeCloseTo(1.5);
+    expect(ledger.dollars).toBeCloseTo(0.6);
   });
 
   it('keeps marks with the open ones while they are shown going', () => {
@@ -88,7 +88,7 @@ describe('an album that is ordered', () => {
     const ledger = ledgerOf(indexOf(sampleShoot(chosen)));
     expect(ledger.ordersAlbum).toBe(true);
     expect(ledger.edits).toBe(3);
-    expect(ledger.dollars).toBeCloseTo(2.25);
+    expect(ledger.dollars).toBeCloseTo(0.9);
   });
 
   it('counts a wish as part of the first edit of its photo', () => {
@@ -215,8 +215,8 @@ describe('carryingStateOf', () => {
 describe('limitOf', () => {
   it('leaves room beyond the estimate, and at least the hold of the last edit', () => {
     const shoot = sampleShoot(photos);
-    // Nine edits at $0.75 come to $6.75; half as much again is $10.13.
-    expect(limitOf(shoot, 9)).toBe(10.13);
+    // Nine edits at $0.30 come to $2.70; half as much again is $4.05.
+    expect(limitOf(shoot, 9)).toBe(4.05);
     expect(limitOf(shoot, 0)).toBe(0);
     const held = { ...shoot, dollars: { ...shoot.dollars, hold: 3 } };
     expect(limitOf(held, 1)).toBe(3);
@@ -224,8 +224,9 @@ describe('limitOf', () => {
 
   it('is what handing over agrees to pay', () => {
     const ledger = ledgerOf(indexOf(sampleShoot(photos, marks)));
-    expect(ledger.dollars).toBe(1.5);
-    expect(ledger.limit).toBe(2.25);
+    expect(ledger.dollars).toBe(0.6);
+    // The last edit's hold of $0.74 comes to more than half as much again.
+    expect(ledger.limit).toBe(1.04);
   });
 });
 
