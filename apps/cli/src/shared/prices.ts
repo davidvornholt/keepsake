@@ -50,14 +50,15 @@ const prices: ReadonlyMap<string, Price> = new Map([
   ),
   // A picture is sent at its highest resolution, 2240 tokens. A 4K image,
   // the largest keepsake asks for, is 3780 tokens. Thinking at `high` took
-  // under 3000 tokens in tries, and has no limit of its own.
+  // under 3000 tokens in tries, but may go on to the 65,536 tokens a model
+  // can answer with at all.
   [
     'gemini-nano-banana-3',
     {
       input: 1.5,
       output: 30,
       thinking: 7.5,
-      most: { picture: 2240, output: 3780, thinking: 16_000 },
+      most: { picture: 2240, output: 3780, thinking: 65_536 },
     },
   ],
 ]);

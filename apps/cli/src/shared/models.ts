@@ -91,11 +91,17 @@ export const modelName = Effect.fn('modelName')(function* (name: string) {
   return { provider, model } satisfies ModelName;
 });
 
+/** What `keepsake login` needs to know besides the key. */
+const loginOptions: Partial<Record<Provider, string>> = {
+  azure: ' --endpoint <address of the resource>',
+  vertex: ' --project <project ID>',
+};
+
 export const accessTo = Effect.fn('accessTo')(function* (provider: Provider) {
   const { [provider]: access } = yield* readCredentials;
   if (access === undefined) {
     return yield* new NotSignedIn({
-      message: `This machine has no API key for ${provider}. Run \`keepsake login ${provider}\` and paste one.`,
+      message: `This machine has no API key for ${provider}. Run \`keepsake login ${provider}${loginOptions[provider] ?? ''}\` and paste one.`,
     });
   }
   return access;

@@ -81,12 +81,18 @@ const refusals = new Set([
   'IMAGE_RECITATION',
 ]);
 
+/**
+ * What an answer used, or nothing when it doesn't say what it read and drew,
+ * so that it counts at its most. A model that didn't think leaves out its
+ * thoughts.
+ */
 const usageOf = ({ usageMetadata: used }: Answer): Usage | undefined =>
-  used === undefined
+  used?.promptTokenCount === undefined ||
+  used.candidatesTokenCount === undefined
     ? undefined
     : {
-        inputTokens: used.promptTokenCount ?? 0,
-        outputTokens: used.candidatesTokenCount ?? 0,
+        inputTokens: used.promptTokenCount,
+        outputTokens: used.candidatesTokenCount,
         thinkingTokens: used.thoughtsTokenCount ?? 0,
       };
 
@@ -150,9 +156,13 @@ export const vertexAsking = (model: string, name: Reached): Asking => ({
       const images = (candidate?.content?.parts ?? []).flatMap(
         ({ inlineData }) => (inlineData === undefined ? [] : [inlineData.data]),
       );
-      const reason =
-        answer.promptFeedback?.blockReason ?? candidate?.finishReason ?? '';
-      if (images.length === 0 && refusals.has(reason)) {
+      // Any reason to block the prompt, such as Model Armor's, refuses it.
+      const blocked = answer.promptFeedback?.blockReason;
+      const reason = blocked ?? candidate?.finishReason ?? '';
+      if (
+        images.length === 0 &&
+        (blocked !== undefined || refusals.has(reason))
+      ) {
         return yield* new PhotoRefused({
           message: `${model} refused the photo (${reason}).`,
         });

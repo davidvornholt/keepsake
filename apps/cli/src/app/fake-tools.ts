@@ -161,6 +161,14 @@ const pixelsOf = (file: string, args: ReadonlyArray<string>): Uint8Array => {
     : new Uint8Array(editBytes);
 };
 
+/** A picture as PNG, unless it isn't one. */
+const pngOf = ({ inputBytes }: Run) => {
+  if (new TextDecoder().decode(inputBytes) === 'not a png') {
+    throw new Error('improper image header');
+  }
+  return inputBytes;
+};
+
 const magick = (run: Run): string | Uint8Array => {
   const { args } = run;
   const target = args.at(-1) ?? '';
@@ -191,7 +199,7 @@ const magick = (run: Run): string | Uint8Array => {
     return 'a picture';
   }
   if (target === 'png:-') {
-    return run.inputBytes;
+    return pngOf(run);
   }
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, 'a picture');

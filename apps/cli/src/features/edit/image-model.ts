@@ -60,8 +60,12 @@ export const imageModelAccess = Effect.fn('imageModelAccess')(function* (
     });
   }
   const { all, usual } = levels[provider];
-  const [bare = '', level = usual] = name.model.split('@', 2);
-  if (bare === '' || !(all as ReadonlyArray<string>).includes(level)) {
+  const [bare = '', level = usual, ...rest] = name.model.split('@');
+  if (
+    bare === '' ||
+    rest.length > 0 ||
+    !(all as ReadonlyArray<string>).includes(level)
+  ) {
     return yield* new InvalidInput({
       message: `${JSON.stringify(model)} is not an image model. Write the model, and @ with a level if it should be another one than ${usual}. The levels of ${provider} are ${all.join(', ')}.`,
     });
@@ -194,9 +198,16 @@ export class ImageModel extends Context.Service<
         const edit = Effect.fn('ImageModel.edit')(function* (
           wanted: ImageEdit,
         ) {
+          // Each request's versions are scaled on their own, so one that
+          // can't be read doesn't cost the others.
           const answers = yield* Effect.forEach(
             split(wanted.versions, asking.perRequest(wanted.versions)),
-            (versions) => Effect.result(ask(wanted, versions, name.model)),
+            (versions) =>
+              Effect.result(
+                ask(wanted, versions, name.model).pipe(
+                  Effect.flatMap((drawn) => sized(drawn, wanted.size)),
+                ),
+              ),
             { concurrency: 'unbounded' },
           );
           // What was made is kept although another request failed, since it
@@ -214,7 +225,7 @@ export class ImageModel extends Context.Service<
               message: `${model} answered without an image.`,
             });
           }
-          return yield* sized(made, wanted.size);
+          return made;
         });
         return ImageModel.of({ model, edit });
       }),
