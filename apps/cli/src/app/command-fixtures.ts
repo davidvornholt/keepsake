@@ -16,6 +16,8 @@ import {
 import { fakeTools, fakeToolsLayer, resetTools } from './fake-tools.ts';
 
 export const endpoint = 'https://example.openai.azure.com';
+export const vertexEndpoint =
+  'https://aiplatform.googleapis.com/v1/projects/example-project/locations/global';
 
 /**
  * A home directory for one test, the key piped in, and environment variables
@@ -203,6 +205,7 @@ export const setUp = async (spyOn: typeof import('bun:test').spyOn) => {
     JSON.stringify({
       azure: { endpoint, apiKey: fakeModels.key },
       openai: { endpoint: null, apiKey: fakeModels.key },
+      vertex: { endpoint: vertexEndpoint, apiKey: fakeModels.key },
     }),
   );
   held = undefined;

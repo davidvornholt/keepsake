@@ -4,6 +4,8 @@ import { isSubscription } from './subscriptions/subscriptions.ts';
 type Price = {
   readonly input: number;
   readonly output: number;
+  /** Thinking tokens, where they cost less than the output. */
+  readonly thinking?: number;
   readonly most: {
     /** Tokens a picture takes at most, at the detail keepsake asks for. */
     readonly picture: number;
@@ -13,6 +15,8 @@ type Price = {
      * keepsake asks for uses, which its API has no limit for.
      */
     readonly output: number;
+    /** Thinking tokens one answer of an image model uses at most. */
+    readonly thinking?: number;
   };
 };
 
@@ -44,6 +48,18 @@ const prices: ReadonlyMap<string, Price> = new Map([
         { input: 8, output: 30, most: { picture: 6000, output: 11_000 } },
       ] as const,
   ),
+  // A picture is sent at its highest resolution, 2240 tokens. A 4K image,
+  // the largest keepsake asks for, is 3780 tokens. Thinking at `high` took
+  // under 3000 tokens in tries, and has no limit of its own.
+  [
+    'gemini-nano-banana-3',
+    {
+      input: 1.5,
+      output: 30,
+      thinking: 7.5,
+      most: { picture: 2240, output: 3780, thinking: 16_000 },
+    },
+  ],
 ]);
 
 /** What a request sends, which is known before it is sent. */
@@ -67,16 +83,28 @@ export const bytesOf = (text: string) => encoder.encode(text).length;
 export type Usage = {
   readonly inputTokens: number;
   readonly outputTokens: number;
+  /** Where the model counts them apart from the output. */
+  readonly thinkingTokens?: number;
 };
 
 const isFree = (model: string) =>
   isSubscription(model.slice(0, model.indexOf('/')));
 
-const priceOf = (model: string): Price | undefined =>
-  isFree(model) ? undefined : prices.get(model.slice(model.indexOf('/') + 1));
+/** The model's name without its provider, and without the level it works at. */
+const bareName = (model: string) =>
+  model.slice(model.indexOf('/') + 1).split('@', 1)[0] ?? '';
 
-const dollarsFor = (price: Price, { inputTokens, outputTokens }: Usage) =>
-  (inputTokens * price.input + outputTokens * price.output) / million;
+const priceOf = (model: string): Price | undefined =>
+  isFree(model) ? undefined : prices.get(bareName(model));
+
+const dollarsFor = (
+  price: Price,
+  { inputTokens, outputTokens, thinkingTokens = 0 }: Usage,
+) =>
+  (inputTokens * price.input +
+    outputTokens * price.output +
+    thinkingTokens * (price.thinking ?? price.output)) /
+  million;
 
 /**
  * The most a request can cost: 0 on a subscription, and undefined when
@@ -95,6 +123,7 @@ export const mostCostOf = (
     : dollarsFor(price, {
         inputTokens: framing + text + pictures * price.most.picture,
         outputTokens: price.most.output * versions,
+        thinkingTokens: (price.most.thinking ?? 0) * versions,
       });
 };
 

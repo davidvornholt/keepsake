@@ -179,7 +179,7 @@ const tellingWhenAnswered = (client: HttpClient.HttpClient) =>
 
 /** Where a provider's API that understands OpenAI's requests is. */
 export const openAiUrl = (
-  provider: Exclude<Provider, 'anthropic'>,
+  provider: Exclude<Provider, 'anthropic' | 'vertex'>,
   access: Access,
 ): string => {
   switch (provider) {
@@ -197,6 +197,11 @@ export const openAiUrl = (
 const apiLayer = (provider: Provider, model: string) =>
   Layer.unwrap(
     Effect.gen(function* () {
+      if (provider === 'vertex') {
+        return yield* new InvalidInput({
+          message: `keepsake uses Vertex AI only to edit photos. Name ${model} as --image-model, or another model to look at photos.`,
+        });
+      }
       const access = yield* accessTo(provider);
       const apiKey = Redacted.make(access.apiKey);
       if (provider === 'anthropic') {

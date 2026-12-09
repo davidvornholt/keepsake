@@ -1,6 +1,10 @@
 import { Effect, Option, Redacted, Stdio, Stream } from 'effect';
 import { Argument, Command, Prompt } from 'effect/cli';
-import { azureEndpoint, checkAccess } from '../features/account/account.ts';
+import {
+  azureEndpoint,
+  checkAccess,
+  vertexEndpoint,
+} from '../features/account/account.ts';
 import {
   forgetAccess,
   type Provider,
@@ -47,26 +51,46 @@ const readKey = Effect.fn('readKey')(function* (provider: Provider) {
   );
 });
 
-/** The address of the Azure resource, or null for other providers. */
+/**
+ * The address of the Azure resource or of the Google Cloud project's models
+ * on Vertex AI, or null for other providers.
+ */
 const endpointFor = Effect.fn('endpointFor')(function* (
   provider: Provider,
   endpoint: Option.Option<string>,
+  project: Option.Option<string>,
 ) {
-  if (provider !== 'azure') {
-    return Option.isSome(endpoint)
-      ? yield* fail('Only azure has an --endpoint.')
-      : null;
+  if (provider !== 'azure' && Option.isSome(endpoint)) {
+    return yield* fail('Only azure has an --endpoint.');
   }
-  if (Option.isSome(endpoint)) {
-    return yield* azureEndpoint(endpoint.value);
+  if (provider !== 'vertex' && Option.isSome(project)) {
+    return yield* fail('Only vertex has a --project.');
   }
-  const { azure } = yield* readCredentials;
-  return (
-    azure?.endpoint ??
-    (yield* fail(
-      'Pass --endpoint with the address of your Azure resource, such as https://example.openai.azure.com.',
-    ))
-  );
+  const before = (yield* readCredentials)[provider]?.endpoint ?? null;
+  switch (provider) {
+    case 'azure':
+      if (Option.isSome(endpoint)) {
+        return yield* azureEndpoint(endpoint.value);
+      }
+      return (
+        before ??
+        (yield* fail(
+          'Pass --endpoint with the address of your Azure resource, such as https://example.openai.azure.com.',
+        ))
+      );
+    case 'vertex':
+      if (Option.isSome(project)) {
+        return yield* vertexEndpoint(project.value);
+      }
+      return (
+        before ??
+        (yield* fail(
+          'Pass --project with the ID of the Google Cloud project whose Vertex AI the key is for.',
+        ))
+      );
+    default:
+      return null;
+  }
 });
 
 export const login = Command.make(
@@ -77,10 +101,14 @@ export const login = Command.make(
       'endpoint',
       'The address of the Azure resource, for azure only. Defaults to the one this machine used before.',
     ),
+    project: optionalString(
+      'project',
+      'The ID of the Google Cloud project, for vertex only. Defaults to the one this machine used before.',
+    ),
   },
-  ({ provider, endpoint }) =>
+  ({ provider, endpoint, project }) =>
     Effect.gen(function* () {
-      const address = yield* endpointFor(provider, endpoint);
+      const address = yield* endpointFor(provider, endpoint, project);
       const apiKey = yield* readKey(provider);
       if (apiKey === '') {
         return yield* noKey(provider)();

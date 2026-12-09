@@ -9,6 +9,7 @@ import {
   runOk,
   setUp,
   tearDown,
+  vertexEndpoint,
 } from './command-fixtures.ts';
 import { fakeModels } from './fake-models.ts';
 import { fakeTools } from './fake-tools.ts';
@@ -53,7 +54,41 @@ describe('keepsake login', () => {
     expect(stored).toEqual({
       azure: { endpoint, apiKey: fakeModels.key },
       openai: { endpoint: null, apiKey: fakeModels.key },
+      vertex: { endpoint: vertexEndpoint, apiKey: fakeModels.key },
     });
+  });
+
+  it('stores a Vertex AI key with the address of its project', async () => {
+    await rm(credentialsPath());
+    fake.stdin = fakeModels.key;
+    const result = await runOk(
+      'login',
+      'vertex',
+      '--project',
+      'example-project',
+    );
+    expect(result).toMatchObject({ endpoint: vertexEndpoint, models: 1 });
+    expect(JSON.parse(await readFile(credentialsPath(), 'utf8'))).toEqual({
+      vertex: { endpoint: vertexEndpoint, apiKey: fakeModels.key },
+    });
+  });
+
+  it('asks for the Google Cloud project of a Vertex AI key', async () => {
+    await rm(credentialsPath());
+    fake.stdin = fakeModels.key;
+    const failure = await failureOf('login', 'vertex');
+    expect(failure.message).toContain('--project');
+  });
+
+  it('refuses a project that isn’t a Google Cloud project ID', async () => {
+    fake.stdin = fakeModels.key;
+    const failure = await failureOf(
+      'login',
+      'vertex',
+      '--project',
+      'My Project',
+    );
+    expect(failure._tag).toBe('InvalidInput');
   });
 
   it.each(['', 'two words'])('refuses %j as a key', async (key) => {
@@ -86,6 +121,7 @@ describe('keepsake status and logout', () => {
         { provider: 'openai', signedIn: true },
         { provider: 'anthropic', signedIn: false },
         { provider: 'google', signedIn: false },
+        { provider: 'vertex', signedIn: true },
         { provider: 'claude', signedIn: false },
         { provider: 'codex', signedIn: false },
       ],
