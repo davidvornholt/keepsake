@@ -1,4 +1,5 @@
 import { Effect, Option } from 'effect';
+import { EditRecord } from './domain.ts';
 import {
   comparedEdit,
   type EditAnswer,
@@ -89,8 +90,19 @@ const factsOf = Effect.fn('factsOf')(function* (
       Option.map(({ record }) => record),
     ),
   );
-  const records = edits.flatMap((edit) => Option.toArray(edit));
-  const models = [...new Set(records.map(({ model }) => model))];
+  // What the shoot paid is spread over all of its edits, so the models are
+  // those of all of them too.
+  const edited = yield* editedPhotos(open);
+  const records = yield* Effect.forEach(edited, (photo) =>
+    readJson(EditRecord, open.files.edit(photo).record),
+  );
+  const models = [
+    ...new Set(
+      records
+        .flatMap((record) => Option.toArray(record))
+        .map(({ model }) => model),
+    ),
+  ];
   const spent = Option.getOrElse(
     yield* readJson(SpendingRecord, open.files.spending),
     (): SpendingRecord => ({}),
@@ -98,7 +110,7 @@ const factsOf = Effect.fn('factsOf')(function* (
   return {
     shoot: name,
     models,
-    edited: (yield* editedPhotos(open)).length,
+    edited: edited.length,
     dollars: models.reduce(
       (sum, model) => sum + (spent[model]?.dollars ?? 0),
       0,

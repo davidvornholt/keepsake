@@ -1,139 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { cp, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   failureOf,
-  fake,
   runOk,
   scanLisbon,
   setUp,
-  shootFile,
   tearDown,
 } from './command-fixtures.ts';
 import { send, statusOf, whileServing } from './light-table-fixtures.ts';
+import { editedCopy, finished, threeShoots } from './rate-edits-fixtures.ts';
 
 beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
 
 const comparisonId = /^[0-9a-f]{10}$/u;
-
-const shootsFolder = () => join(fake.home, 'data', 'keepsake', 'shoots');
-
-type Edit = {
-  readonly version: 'ai' | 'camera';
-  /** The versions of each attempt, and which the review let pass. */
-  readonly attempts?: ReadonlyArray<{
-    readonly versions: ReadonlyArray<number>;
-    readonly good: ReadonlyArray<number>;
-  }>;
-  /** The files of versions there are, such as `version-2-kept.png`. */
-  readonly files?: ReadonlyArray<string>;
-};
-
-type Edits = ReadonlyArray<readonly [photo: string, edit: Edit]>;
-
-const writeJson = (path: string, value: unknown) =>
-  Bun.write(path, JSON.stringify(value));
-
-const whole = { left: 0, top: 0, right: 1, bottom: 1 };
-
-/** The files of a shoot's edit of a photo. */
-const writeEdit = (
-  folder: string,
-  model: string,
-  [photo, { version, attempts = [], files = [] }]: Edits[number],
-) =>
-  Promise.all([
-    writeJson(join(folder, 'edit.json'), {
-      photo,
-      version,
-      model,
-      crop: { box: whole, subject: whole, reason: 'All of it.' },
-      review: 'Fine.',
-      attempts: attempts.length,
-    }),
-    Bun.write(join(folder, 'input.jpeg'), 'the crop'),
-    ...(version === 'ai'
-      ? [Bun.write(join(folder, `${photo}-keepsake.jpg`), 'an edit')]
-      : []),
-    ...attempts.flatMap(({ versions, good }, at) => [
-      writeJson(join(folder, `attempt-${at + 1}.json`), versions),
-      writeJson(join(folder, `attempt-${at + 1}-review.json`), {
-        good,
-        notes: 'Looked at.',
-      }),
-    ]),
-    ...files.map((file) => Bun.write(join(folder, file), 'a version')),
-  ]);
-
-const spent = (dollars: number) => ({
-  calls: 1,
-  inputTokens: 1,
-  outputTokens: 1,
-  dollars,
-});
-
-/** A copy of the scanned shoot that edited photos with an image model. */
-const editedCopy = async (
-  name: string,
-  model: string,
-  edits: Edits,
-  dollars = 0,
-) => {
-  const root = join(shootsFolder(), name);
-  await cp(shootFile(), root, { recursive: true });
-  const shoot = JSON.parse(await readFile(join(root, 'shoot.json'), 'utf8'));
-  await Promise.all([
-    writeJson(join(root, 'shoot.json'), { ...shoot, name }),
-    // What the review cost doesn't count.
-    writeJson(
-      join(root, 'spending.json'),
-      Object.fromEntries([
-        [model, spent(dollars)],
-        ['claude/claude-opus-5-5', spent(100)],
-      ]),
-    ),
-    ...edits.map((edit) =>
-      writeEdit(join(root, 'edits', edit[0]), model, edit),
-    ),
-  ]);
-};
-
-const finished: Edit = { version: 'ai' };
-const drawn: Edit = {
-  version: 'camera',
-  attempts: [{ versions: [1], good: [] }],
-  files: ['version-1.png'],
-};
-
-/** Three shoots that edited B and C; only two of them edited A1. */
-const threeShoots = async () => {
-  await scanLisbon();
-  await editedCopy(
-    'one',
-    'openai/image@medium',
-    [
-      ['A1', finished],
-      ['B', finished],
-      ['C', finished],
-    ],
-    3,
-  );
-  await editedCopy(
-    'two',
-    'openai/image@high',
-    [
-      ['A1', finished],
-      ['B', drawn],
-      ['C', finished],
-    ],
-    6,
-  );
-  await editedCopy('three', 'vertex/other@high', [
-    ['B', finished],
-    ['C', drawn],
-  ]);
-};
 
 type View = {
   readonly photos: ReadonlyArray<{
@@ -176,13 +55,54 @@ describe('keepsake rate-edits', () => {
     const again = await runOk('rate-edits', 'three', 'one', 'two');
     expect(again.comparison).toBe(asked.comparison);
   });
+});
 
+describe('choosing the photos to compare', () => {
   it('refuses shoots that share no edited photo', async () => {
     await scanLisbon();
     await editedCopy('one', 'openai/image@medium', [['A1', finished]]);
     await editedCopy('two', 'openai/image@high', [['B', finished]]);
     const failure = await failureOf('rate-edits', 'one', 'two');
-    expect(failure.message).toContain('share no edited photos');
+    expect(failure.message).toContain('share no photos edited');
+  });
+
+  it('leaves out a photo that the shoots edited from different crops', async () => {
+    await scanLisbon();
+    await editedCopy('one', 'openai/image@medium', [
+      ['B', finished],
+      ['C', finished],
+    ]);
+    await editedCopy('two', 'openai/image@high', [
+      ['B', finished],
+      ['C', { ...finished, crop: 'another crop' }],
+    ]);
+    const asked = await runOk('rate-edits', 'two', 'one');
+    expect(asked.photos).toBe(1);
+    await editedCopy('three', 'openai/image@low', [
+      ['B', { ...finished, crop: 'a third crop' }],
+    ]);
+    const failure = await failureOf('rate-edits', 'one', 'three');
+    expect(failure.message).toContain('from the same camera');
+  });
+
+  it('spreads what a shoot paid over all of its edits', async () => {
+    await scanLisbon();
+    await editedCopy(
+      'one',
+      'openai/image@medium',
+      [
+        ['B', finished],
+        // Only this shoot edited A1, with another model.
+        ['A1', { ...finished, model: 'vertex/other@high' }],
+      ],
+      { dollars: 2, others: [['vertex/other@high', 4]] },
+    );
+    await editedCopy('two', 'openai/image@high', [['B', finished]]);
+    const printed = await runOk('rate-edits', 'one', 'two', '--results');
+    expect(printed.shoots).toEqual([
+      expect.objectContaining({ shoot: 'one', dollarsPerEdit: 3 }),
+      expect.objectContaining({ shoot: 'two', dollarsPerEdit: 0 }),
+    ]);
   });
 
   it('refuses to compare a shoot with itself', async () => {
@@ -325,6 +245,8 @@ describe('rating edits on the page', () => {
   it.each([
     { photo: 'A1', kept: [], best: null },
     { photo: 'B', kept: ['A', 'A'], best: null },
+    { photo: 'B', kept: ['A', 'AB'], best: null },
+    { photo: 'B', kept: [''], best: null },
     { photo: 'B', kept: ['D'], best: null },
     { photo: 'B', kept: ['A'], best: 'B' },
     null,

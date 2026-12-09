@@ -77,11 +77,13 @@ export const Pictures = ({ comparing, space, isHeld }: Props) => {
   const size = sizeOf(pictures);
   const large = pictures.find((one) => one.shown === shown);
   if (large !== undefined) {
+    const under = large.shown === 'camera' ? null : photo.camera;
+    const isUnder = isHeld && under !== null;
     return (
       <Frame
         key={`${photo.photo}:${large.shown}`}
         look={look}
-        name={isHeld ? cameraName : large.name}
+        name={isUnder ? cameraName : large.name}
         onLook={setLook}
         picture={large.picture}
         rect={{
@@ -91,8 +93,8 @@ export const Pictures = ({ comparing, space, isHeld }: Props) => {
           h: Math.max(1, space.height),
         }}
         size={size}
-        isUnder={isHeld}
-        under={large.shown === 'camera' ? null : photo.camera}
+        isUnder={isUnder}
+        under={under}
       />
     );
   }

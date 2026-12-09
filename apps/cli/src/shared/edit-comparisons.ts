@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Effect, Option, Path, Schema } from 'effect';
+import { Effect, FileSystem, Option, Path, Schema } from 'effect';
 import { EditRecord } from './domain.ts';
 import type { EditFiles } from './edit-files.ts';
 import { InvalidInput, StepMissing } from './errors/errors.ts';
@@ -43,7 +43,7 @@ const EditAnswers = Schema.Array(EditAnswer);
 const idLength = 10;
 const idPattern = /^[0-9a-f]{10}$/u;
 
-const hashOf = (text: string) =>
+const hashOf = (text: string | Uint8Array) =>
   createHash('sha256').update(text).digest('hex');
 
 /** The same shoots always make the same comparison, in whatever order. */
@@ -164,6 +164,22 @@ export const editedPhotos = Effect.fn('editedPhotos')(function* (
   return found.flatMap((photo) => Option.toArray(photo));
 });
 
+/**
+ * Whether the shoots started the edits of a photo from the same camera's
+ * crop. Only then is it one photo, edited by each of them, and the crop
+ * the page shows under every edit the one it was made from.
+ */
+const isSameCrop = Effect.fn('isSameCrop')(function* (
+  opened: ReadonlyArray<OpenShoot>,
+  photo: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const crops = yield* Effect.forEach(opened, (open) =>
+    Effect.map(fs.readFile(open.files.edit(photo).input), hashOf),
+  );
+  return new Set(crops).size === 1;
+});
+
 /** Every answer, also about photos the comparison no longer has. */
 const readAnswers = (file: string) =>
   Effect.map(
@@ -207,12 +223,13 @@ export const askToCompare = Effect.fn('askToCompare')(function* (
   const opened = yield* Effect.forEach(shoots, openShoot);
   const edited = yield* Effect.forEach(opened, editedPhotos);
   const [first = [], ...others] = edited;
-  const photos = first.filter((photo) =>
-    others.every((theirs) => theirs.includes(photo)),
+  const photos = yield* Effect.filter(
+    first.filter((photo) => others.every((theirs) => theirs.includes(photo))),
+    (photo) => isSameCrop(opened, photo),
   );
   if (photos.length === 0) {
     return yield* new InvalidInput({
-      message: `${shoots.join(', ')} share no edited photos. Compare shoots that edited the same photos, such as copies of one shoot that each ran \`keepsake edit\` with another --image-model.`,
+      message: `${shoots.join(', ')} share no photos edited from the same camera's crop. Compare shoots that edited the same photos, such as copies of one shoot that each ran \`keepsake edit\` with another --image-model.`,
     });
   }
   const id = comparisonId(shoots);
@@ -244,7 +261,8 @@ export const saveEditAnswer = Effect.fn('saveEditAnswer')(function* (
 ) {
   const comparison = yield* readComparison(id);
   const order = inLabelOrder(id, given.photo, comparison.shoots);
-  const shootOf = (label: string) => order[labels.indexOf(label)];
+  const shootOf = (label: string) =>
+    label.length === 1 ? order[labels.indexOf(label)] : undefined;
   const kept = given.kept.map(shootOf);
   const best = given.best === null ? null : shootOf(given.best);
   const isPossible =
