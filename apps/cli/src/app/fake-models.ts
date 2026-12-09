@@ -1,4 +1,6 @@
 // biome-ignore-all lint/style/useNamingConvention: the API's names
+import { Schema } from 'effect';
+
 /** What was asked of a model: the name of the answer, and the pieces. */
 export type Asked = {
   readonly name: AnswerName;
@@ -16,7 +18,10 @@ export type AskedEdit = {
   /** The model asked, by the provider's name for it. */
   readonly model: string;
   readonly prompt: string;
+  /** The size asked for, or on Vertex AI the shape and the size's name. */
   readonly size: string;
+  /** How carefully OpenAI's model draws, or how long Gemini thinks. */
+  readonly level: string;
   /** The photo it was given. */
   readonly picture: Uint8Array;
 };
@@ -187,6 +192,7 @@ const images = async (request: Request): Promise<Response> => {
     model: String(form.get('model')),
     prompt: String(form.get('prompt')),
     size: String(form.get('size')),
+    level: String(form.get('quality')),
     picture: new Uint8Array(
       picture instanceof Blob ? await picture.arrayBuffer() : [],
     ),
@@ -201,6 +207,59 @@ const images = async (request: Request): Promise<Response> => {
   });
 };
 
+const VertexEdit = Schema.Struct({
+  contents: Schema.Tuple([
+    Schema.Struct({
+      parts: Schema.Tuple([
+        Schema.Struct({
+          inlineData: Schema.Struct({ data: Schema.Uint8ArrayFromBase64 }),
+        }),
+        Schema.Struct({ text: Schema.String }),
+      ]),
+    }),
+  ]),
+  generationConfig: Schema.Struct({
+    imageConfig: Schema.Struct({
+      aspectRatio: Schema.String,
+      imageSize: Schema.String,
+    }),
+    thinkingConfig: Schema.Struct({ thinkingLevel: Schema.String }),
+  }),
+});
+
+/** Gemini's image models on Vertex AI, which make one version a request. */
+const vertexImages = async (request: Request, model: string) => {
+  const body = Schema.decodeUnknownSync(VertexEdit)(await request.json());
+  const [{ parts }] = body.contents;
+  const { imageConfig, thinkingConfig } = body.generationConfig;
+  fakeModels.edits.push({
+    model,
+    prompt: parts[1].text,
+    size: `${imageConfig.aspectRatio} ${imageConfig.imageSize}`,
+    level: thinkingConfig.thinkingLevel,
+    picture: parts[0].inlineData.data,
+  });
+  if (fakeModels.editAnswer !== undefined) {
+    return fakeModels.editAnswer();
+  }
+  return Response.json({
+    candidates: [
+      {
+        content: { parts: [{ inlineData: { data: btoa('a png') } }] },
+        finishReason: 'STOP',
+      },
+    ],
+    usageMetadata: {
+      promptTokenCount: 2300,
+      candidatesTokenCount: 3780,
+      thoughtsTokenCount: 2000,
+    },
+  });
+};
+
+const vertexPath =
+  /\/publishers\/google\/models\/(?<model>[^/:]+):(?<method>generateContent|countTokens)$/u;
+
 const unauthorized = 401;
 const notFound = 404;
 
@@ -211,6 +270,15 @@ const answerTo = (request: Request): Promise<Response> | Response => {
     return request.headers.get('x-api-key') === fakeModels.key
       ? fakeModels.anthropicAnswer()
       : Response.json({ error: {} }, { status: unauthorized });
+  }
+  const vertex = vertexPath.exec(pathname)?.groups;
+  if (vertex !== undefined) {
+    if (request.headers.get('x-goog-api-key') !== fakeModels.key) {
+      return Response.json({ error: {} }, { status: unauthorized });
+    }
+    return vertex.method === 'countTokens'
+      ? Response.json({ totalTokens: 1 })
+      : vertexImages(request, vertex.model ?? '');
   }
   if (request.headers.get('authorization') !== `Bearer ${fakeModels.key}`) {
     return Response.json({ error: {} }, { status: unauthorized });

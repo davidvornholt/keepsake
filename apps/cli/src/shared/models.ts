@@ -91,11 +91,17 @@ export const modelName = Effect.fn('modelName')(function* (name: string) {
   return { provider, model } satisfies ModelName;
 });
 
+/** What `keepsake login` needs to know besides the key. */
+const loginOptions: Partial<Record<Provider, string>> = {
+  azure: ' --endpoint <address of the resource>',
+  vertex: ' --project <project ID>',
+};
+
 export const accessTo = Effect.fn('accessTo')(function* (provider: Provider) {
   const { [provider]: access } = yield* readCredentials;
   if (access === undefined) {
     return yield* new NotSignedIn({
-      message: `This machine has no API key for ${provider}. Run \`keepsake login ${provider}\` and paste one.`,
+      message: `This machine has no API key for ${provider}. Run \`keepsake login ${provider}${loginOptions[provider] ?? ''}\` and paste one.`,
     });
   }
   return access;
@@ -179,7 +185,7 @@ const tellingWhenAnswered = (client: HttpClient.HttpClient) =>
 
 /** Where a provider's API that understands OpenAI's requests is. */
 export const openAiUrl = (
-  provider: Exclude<Provider, 'anthropic'>,
+  provider: Exclude<Provider, 'anthropic' | 'vertex'>,
   access: Access,
 ): string => {
   switch (provider) {
@@ -197,6 +203,11 @@ export const openAiUrl = (
 const apiLayer = (provider: Provider, model: string) =>
   Layer.unwrap(
     Effect.gen(function* () {
+      if (provider === 'vertex') {
+        return yield* new InvalidInput({
+          message: `keepsake uses Vertex AI only to edit photos. Name ${model} as --image-model, or another model to look at photos.`,
+        });
+      }
       const access = yield* accessTo(provider);
       const apiKey = Redacted.make(access.apiKey);
       if (provider === 'anthropic') {

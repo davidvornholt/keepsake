@@ -1,28 +1,24 @@
-// biome-ignore-all lint/style/useNamingConvention: the API's names for what it answers
-import { Context, Effect, Layer, Schedule, Schema, Semaphore } from 'effect';
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientRequest,
-  type HttpClientResponse,
-} from 'effect/http';
+import { Context, Effect, Layer, Result, Schedule, Semaphore } from 'effect';
+import { FetchHttpClient, HttpClient } from 'effect/http';
+import { ChildProcessSpawner } from 'effect/process';
 import {
   InvalidInput,
   ModelFailed,
   type OverBudget,
-  PhotoRefused,
+  type PhotoRefused,
   type StoreFailed,
   TryLater,
 } from '../../shared/errors/errors.ts';
-import {
-  accessTo,
-  mayBePaidFor,
-  modelName,
-  openAiUrl,
-} from '../../shared/models.ts';
+import { accessTo, mayBePaidFor, modelName } from '../../shared/models.ts';
 import type { Size } from '../../shared/pictures.ts';
-import { bytesOf, type Usage } from '../../shared/prices.ts';
+import { bytesOf } from '../../shared/prices.ts';
 import { type Paid, Spending } from '../../shared/spending.ts';
+import { toolBytes } from '../../shared/tools.ts';
+import type { Asking, ImageEdit, Reached } from './image-api/asking.ts';
+import { openAiAsking } from './image-api/openai.ts';
+import { vertexAsking } from './image-api/vertex.ts';
+
+export type { ImageEdit } from './image-api/asking.ts';
 
 /** How many requests run at once; image models allow only a few. */
 const concurrency = 3;
@@ -32,109 +28,132 @@ const backoff = Schedule.exponential('10 seconds', growth).pipe(
   Schedule.jittered,
 );
 
-const Images = Schema.Struct({
-  data: Schema.Array(Schema.Struct({ b64_json: Schema.Uint8ArrayFromBase64 })),
-  usage: Schema.optionalKey(
-    Schema.Struct({
-      input_tokens: Schema.Int,
-      output_tokens: Schema.Int,
-    }),
-  ),
-});
-
-const Problem = Schema.Struct({
-  error: Schema.Struct({
-    code: Schema.optionalKey(Schema.NullOr(Schema.String)),
-    message: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  }),
-});
-
-export type ImageEdit = {
-  /** The photo to edit, as a JPEG. */
-  readonly picture: Uint8Array<ArrayBuffer>;
-  readonly prompt: string;
-  readonly size: Size;
-  readonly versions: number;
-};
-
 const okStatus = 200;
-const badRequest = 400;
-const tooManyRequests = 429;
-const firstServerError = 500;
 
-const refusalCodes = new Set([
-  'moderation_blocked',
-  'content_policy_violation',
-  'content_filter',
-]);
+/** The levels an image model works at, and the one it works at by default. */
+const levels = {
+  // How carefully OpenAI's image models draw.
+  openai: { all: ['low', 'medium', 'high', 'xhigh'], usual: 'xhigh' },
+  azure: { all: ['low', 'medium', 'high', 'xhigh'], usual: 'xhigh' },
+  // How long Gemini's image models think before they draw.
+  vertex: { all: ['minimal', 'medium', 'high'], usual: 'high' },
+} as const;
 
-type Images = typeof Images.Type;
+type ImageProvider = keyof typeof levels;
 
-/**
- * Reads the images of a successful answer, and counts what it cost. One that
- * breaks off or can't be read may have been paid for all the same, so it
- * stays counted at the most, and isn't asked for again.
- */
-const readImages = (
-  model: string,
-  response: HttpClientResponse.HttpClientResponse,
-  paid: Paid,
-) =>
-  response.json.pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(Images)),
-    Effect.mapError(
-      (error) =>
-        new ModelFailed({
-          message: `${model} answered, but its answer couldn't be read (${error.message}). It may have cost up to $${paid.most.toFixed(2)}, which is counted as spent, so keepsake didn't ask again.`,
-        }),
-    ),
-    Effect.tap((images) => paid.settle(usageOf(images))),
-  );
-
-const usageOf = ({ usage }: Images): Usage | undefined =>
-  usage === undefined
-    ? undefined
-    : { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens };
-
-/** Says what went wrong with an answer that isn't a success. */
-const readProblem = (
-  model: string,
-  response: HttpClientResponse.HttpClientResponse,
-) =>
-  Effect.gen(function* () {
-    const body = yield* response.json.pipe(Effect.orElseSucceed(() => null));
-    const problem = yield* Schema.decodeUnknownEffect(Problem)(body).pipe(
-      Effect.map(({ error }) => error),
-      Effect.orElseSucceed(() => ({ code: null, message: null })),
-    );
-    const message = `${model} answered ${response.status}: ${problem.message ?? 'no reason given'}`;
-    if (
-      response.status === badRequest &&
-      refusalCodes.has(problem.code ?? '')
-    ) {
-      return yield* new PhotoRefused({ message });
-    }
-    return yield* response.status === tooManyRequests ||
-    response.status >= firstServerError
-      ? new TryLater({ message })
-      : new ModelFailed({ message });
-  });
+const isImageProvider = (provider: string): provider is ImageProvider =>
+  Object.hasOwn(levels, provider);
 
 /**
- * The provider and key an image model is reached with, so a command can stop
- * before what costs money when it couldn't edit afterwards.
+ * The provider, key and level an image model is reached with, so a command can
+ * stop before what costs money when it couldn't edit afterwards. A name may end
+ * with the level, such as `openai/gpt-image-2.6-sunburst@high`.
  */
 export const imageModelAccess = Effect.fn('imageModelAccess')(function* (
   model: string,
 ) {
   const name = yield* modelName(model);
-  if (name.provider !== 'azure' && name.provider !== 'openai') {
+  const { provider } = name;
+  if (!isImageProvider(provider)) {
     return yield* new InvalidInput({
-      message: `keepsake can't edit photos with ${model}. Use an image model of azure or openai.`,
+      message: `keepsake can't edit photos with ${model}. Use an image model of ${Object.keys(levels).join(', ')}.`,
     });
   }
-  const { provider } = name;
-  return { provider, model: name.model, access: yield* accessTo(provider) };
+  const { all, usual } = levels[provider];
+  const [bare = '', level = usual, ...rest] = name.model.split('@');
+  if (
+    bare === '' ||
+    rest.length > 0 ||
+    !(all as ReadonlyArray<string>).includes(level)
+  ) {
+    return yield* new InvalidInput({
+      message: `${JSON.stringify(model)} is not an image model. Write the model, and @ with a level if it should be another one than ${usual}. The levels of ${provider} are ${all.join(', ')}.`,
+    });
+  }
+  return {
+    provider,
+    model: bare,
+    level,
+    access: yield* accessTo(provider),
+  } satisfies Reached;
+});
+
+const askingFor = (model: string, name: Reached): Asking =>
+  name.provider === 'vertex'
+    ? vertexAsking(model, name)
+    : openAiAsking(model, { ...name, provider: name.provider });
+
+/** A version scaled to the size asked for, as PNG. */
+const scaledTo = (version: Uint8Array, { width, height }: Size) =>
+  toolBytes('magick', ['-', '-resize', `${width}x${height}!`, 'png:-'], {
+    input: version,
+  });
+
+/** How many versions each request asks for, so that all are asked for. */
+const split = (versions: number, perRequest: number) =>
+  Array.from({ length: Math.ceil(versions / perRequest) }, (_, index) =>
+    Math.min(perRequest, versions - index * perRequest),
+  );
+
+/** One request for some of the versions, within the budget and the turns. */
+const asker = Effect.fn('asker')(function* (model: string, asking: Asking) {
+  const client = yield* HttpClient.HttpClient;
+  const spending = yield* Spending;
+  const turns = yield* Semaphore.make(concurrency);
+  return (wanted: ImageEdit, versions: number, name: string) => {
+    const size = {
+      text: bytesOf(wanted.prompt) + bytesOf(name),
+      pictures: 1,
+      versions,
+    };
+    // Each try is paid for, so each has to fit into the budget.
+    const once = (paid: Paid) =>
+      Effect.uninterruptibleMask((restore) =>
+        restore(client.execute(asking.request(wanted, versions))).pipe(
+          // One that ends without an answer may have been paid for, so it is
+          // counted at the most before it is asked for again.
+          Effect.onInterrupt(() => Effect.ignore(paid.answered)),
+          Effect.catch((error) =>
+            (mayBePaidFor(error) ? paid.answered : Effect.void).pipe(
+              Effect.andThen(
+                Effect.fail(
+                  new TryLater({ message: `${model}: ${error.message}` }),
+                ),
+              ),
+            ),
+          ),
+          // It is counted once its answer begins, so that it stays counted
+          // when reading the answer is interrupted.
+          Effect.tap((response) =>
+            response.status === okStatus ? paid.answered : Effect.void,
+          ),
+        ),
+      ).pipe(
+        Effect.flatMap(
+          (
+            response,
+          ): Effect.Effect<
+            ReadonlyArray<Uint8Array>,
+            ModelFailed | PhotoRefused | TryLater | StoreFailed
+          > =>
+            response.status === okStatus
+              ? asking.read(response, paid)
+              : asking.problem(response),
+        ),
+      );
+    return spending.paying(model, size, once).pipe(
+      // Only the request takes a turn, not the wait before another try.
+      turns.withPermits(1),
+      Effect.retry({
+        while: (error) => error._tag === 'TryLater',
+        schedule: backoff,
+        times: retries,
+      }),
+      Effect.catchTag('TryLater', ({ message }) =>
+        Effect.fail(new ModelFailed({ message })),
+      ),
+    );
+  };
 });
 
 /** The model that edits photos in this command. */
@@ -157,93 +176,56 @@ export class ImageModel extends Context.Service<
       ImageModel,
       Effect.gen(function* () {
         const name = yield* imageModelAccess(model);
-        const { access } = name;
-        const client = yield* HttpClient.HttpClient;
-        const spending = yield* Spending;
-        const turns = yield* Semaphore.make(concurrency);
-        const address = `${openAiUrl(name.provider, access)}/images/edits${
-          name.provider === 'azure' ? '?api-version=preview' : ''
-        }`;
-        const request = ({ picture, prompt, size, versions }: ImageEdit) => {
-          const form = new FormData();
-          form.append('model', name.model);
-          form.append('prompt', prompt);
-          form.append('n', String(versions));
-          form.append('size', `${size.width}x${size.height}`);
-          form.append('quality', 'xhigh');
-          form.append('output_format', 'png');
-          form.append(
-            'image[]',
-            new Blob([picture], { type: 'image/jpeg' }),
-            'photo.jpg',
-          );
-          return HttpClientRequest.post(address).pipe(
-            HttpClientRequest.bearerToken(access.apiKey),
-            HttpClientRequest.bodyFormData(form),
-          );
-        };
+        const asking = askingFor(model, name);
+        const ask = yield* asker(model, asking);
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        // A model that draws in sizes of its own has its versions scaled.
+        const sized = (made: ReadonlyArray<Uint8Array>, size: Size) =>
+          name.provider === 'vertex'
+            ? Effect.forEach(made, (version) => scaledTo(version, size)).pipe(
+                Effect.provideService(
+                  ChildProcessSpawner.ChildProcessSpawner,
+                  spawner,
+                ),
+                Effect.mapError(
+                  ({ message }) =>
+                    new ModelFailed({
+                      message: `${model} made a version that couldn't be scaled: ${message}`,
+                    }),
+                ),
+              )
+            : Effect.succeed(made);
         const edit = Effect.fn('ImageModel.edit')(function* (
           wanted: ImageEdit,
         ) {
-          const size = {
-            text: bytesOf(wanted.prompt) + bytesOf(name.model),
-            pictures: 1,
-            versions: wanted.versions,
-          };
-          // Each try is paid for, so each has to fit into the budget.
-          const once = (paid: Paid) =>
-            Effect.uninterruptibleMask((restore) =>
-              restore(client.execute(request(wanted))).pipe(
-                // One that ends without an answer may have been paid for, so
-                // it is counted at the most before it is asked for again.
-                Effect.onInterrupt(() => Effect.ignore(paid.answered)),
-                Effect.catch((error) =>
-                  (mayBePaidFor(error) ? paid.answered : Effect.void).pipe(
-                    Effect.andThen(
-                      Effect.fail(
-                        new TryLater({ message: `${model}: ${error.message}` }),
-                      ),
-                    ),
-                  ),
-                ),
-                // It is counted once its answer begins, so that it stays
-                // counted when reading the answer is interrupted.
-                Effect.tap((response) =>
-                  response.status === okStatus ? paid.answered : Effect.void,
+          // Each request's versions are scaled on their own, so one that
+          // can't be read doesn't cost the others.
+          const answers = yield* Effect.forEach(
+            split(wanted.versions, asking.perRequest(wanted.versions)),
+            (versions) =>
+              Effect.result(
+                ask(wanted, versions, name.model).pipe(
+                  Effect.flatMap((drawn) => sized(drawn, wanted.size)),
                 ),
               ),
-            ).pipe(
-              Effect.flatMap(
-                (
-                  response,
-                ): Effect.Effect<
-                  Images,
-                  ModelFailed | PhotoRefused | TryLater | StoreFailed
-                > =>
-                  response.status === okStatus
-                    ? readImages(model, response, paid)
-                    : readProblem(model, response),
-              ),
-            );
-          const answer = yield* spending.paying(model, size, once).pipe(
-            // Only the request takes a turn, not the wait before another try.
-            turns.withPermits(1),
-            Effect.retry({
-              while: (error) => error._tag === 'TryLater',
-              schedule: backoff,
-              times: retries,
-            }),
-            Effect.catchTag('TryLater', ({ message }) =>
-              Effect.fail(new ModelFailed({ message })),
-            ),
+            { concurrency: 'unbounded' },
           );
+          // What was made is kept although another request failed, since it
+          // was paid for.
+          const made = answers.flatMap((answer) =>
+            Result.isSuccess(answer) ? answer.success : [],
+          );
+          const failure = answers.find(Result.isFailure);
+          if (made.length === 0 && failure !== undefined) {
+            return yield* Effect.fail(failure.failure);
+          }
           // Also an answer without images, which is counted as paid for.
-          if (answer.data.length === 0) {
+          if (made.length === 0) {
             return yield* new ModelFailed({
               message: `${model} answered without an image.`,
             });
           }
-          return answer.data.map(({ b64_json: image }) => image);
+          return made;
         });
         return ImageModel.of({ model, edit });
       }),

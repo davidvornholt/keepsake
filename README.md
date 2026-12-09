@@ -47,6 +47,10 @@ It asks for the key without showing it, or reads it from stdin, checks it, and s
 
 Azure works too, with `--image-model azure/<deployment>`, such as `azure/gpt-image-2.5-sunburst` for a deployment of that model under its own name, after `keepsake login azure --endpoint https://example.openai.azure.com`.
 
+Google's Nano Banana 3 edits through Vertex AI with `--image-model vertex/gemini-nano-banana-3`, after `keepsake login vertex --project <project ID>` with an API key of that Google Cloud project that is bound to a service account allowed to use Vertex AI.
+
+An image model's name may end with how carefully it works: `@low`, `@medium`, `@high` or `@xhigh` for how carefully OpenAI's models draw, which is `xhigh` unless you give another, and `@minimal`, `@medium` or `@high` for how long Nano Banana thinks before it draws, which is `high` unless you give another.
+
 Other models can choose and crop with `--model`, and do the rest with `--review-model`. `azure`, `openai`, `anthropic` and `google` use an API key, such as `azure/gpt-6-astra`. A subscription's model thinks with medium effort unless its name ends with another one, such as `claude/claude-opus-5-5@high`. The model that culled a shoot also picks and crops its photos.
 
 ## Use

@@ -3,10 +3,19 @@ import { Effect, FileSystem, Option, Path, Schema } from 'effect';
 import { StoreFailed } from './errors/errors.ts';
 import { xdgDirectory } from './xdg.ts';
 
-export const providers = ['azure', 'openai', 'anthropic', 'google'] as const;
+export const providers = [
+  'azure',
+  'openai',
+  'anthropic',
+  'google',
+  'vertex',
+] as const;
 export type Provider = (typeof providers)[number];
 
-/** A provider's API key and, for Azure, the address of the resource. */
+/**
+ * A provider's API key and, for Azure, the address of the resource, or for
+ * Vertex AI that of the Google Cloud project's models.
+ */
 const Access = Schema.Struct({
   endpoint: Schema.NullOr(Schema.String),
   apiKey: Schema.String,
