@@ -28,8 +28,9 @@ export const otherEdits: ReadonlyArray<Wanted> = [
 ];
 
 const shoots = ['tomar', ...otherEdits.map(({ name }) => name)];
-/** A comparison of two of them, for journeys that mustn't share answers. */
+/** Comparisons of two of them, for journeys that mustn't share answers. */
 const twoShoots = ['tomar', 'tomar-high'];
+const mouseShoots = ['tomar', 'tomar-flat'];
 
 /** The name keepsake gives the comparison of these shoots. */
 const nameOf = (compared: ReadonlyArray<string>) =>
@@ -40,6 +41,7 @@ const nameOf = (compared: ReadonlyArray<string>) =>
 
 export const comparison = nameOf(shoots);
 export const twoComparison = nameOf(twoShoots);
+export const mouseComparison = nameOf(mouseShoots);
 
 /**
  * Notes the comparisons of two of the photos, one that fell back to the
@@ -47,7 +49,7 @@ export const twoComparison = nameOf(twoShoots);
  */
 export const writeComparison = (data: string) =>
   Promise.all(
-    [shoots, twoShoots].map((compared) =>
+    [shoots, twoShoots, mouseShoots].map((compared) =>
       Bun.write(
         join(
           data,

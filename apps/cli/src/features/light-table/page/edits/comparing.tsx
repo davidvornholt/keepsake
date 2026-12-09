@@ -6,16 +6,19 @@ import { goBack } from '../app/router.ts';
 import { readComparison } from '../data/api.ts';
 import { useLoaded } from '../new/use-loaded.ts';
 import { iconButton, mainButton, sideButton } from '../ui/classes.ts';
-import { Key, Meter } from '../ui/controls.tsx';
-import { useKeys } from '../ui/keys.ts';
+import { type Keys, useKeys } from '../ui/keys.ts';
 import { useSize } from '../ui/use-size.ts';
 import { useTitle } from '../ui/use-title.ts';
-import { Answer, Zoom } from './answer-bar.tsx';
+import { Answer } from './answer-bar.tsx';
 import { FullScreen } from './full-screen.tsx';
+import { hideShortcuts, toggleShortcuts } from './keyboard.ts';
+import { PhotoSteps } from './photo-steps.tsx';
 import { Pictures } from './pictures.tsx';
 import { Results } from './results.tsx';
+import { Shortcuts, ShortcutsButton } from './shortcuts.tsx';
 import { keysOf, useComparing, useFiles, useHeld } from './use-comparing.ts';
-import { isAtPixels, whole } from './zoom.ts';
+import { atPixels, whole } from './zoom.ts';
+import { ZoomControls } from './zoom-controls.tsx';
 
 // Comparing what image models made of the same photos, without knowing which
 // made which: for each photo, the edits the owner would keep, and the best.
@@ -47,9 +50,10 @@ const Done = ({
           aria-keyshortcuts="Backspace"
           className={sideButton}
           onClick={onBack}
+          title="The photo before (Backspace)"
           type="button"
         >
-          The photo before <Key>Backspace</Key>
+          The photo before
         </button>
       </div>
     </div>
@@ -73,22 +77,31 @@ const Comparison = ({
   const mainRef = useRef<HTMLDivElement>(null);
   const space = useSize(mainRef);
   const questionId = useId();
-  const { photos, at, look } = comparing;
-  const pixel = 1 / globalThis.devicePixelRatio;
-  const isClose = look.scale !== null;
+  const shortcutsId = useId();
+  const { photos, at } = comparing;
   // From the whole picture to its own pixels in the middle, and back.
   const zoom = () =>
     comparing.setLook((before) =>
       before.scale === null
-        ? { scale: pixel, x: before.x, y: before.y }
+        ? atPixels(1 / globalThis.devicePixelRatio)(before)
         : whole,
     );
   useTitle('Compare edits');
-  useKeys(keysOf(comparing, { onClose: close, onZoom: zoom, isHeld }));
+  const keys = keysOf(comparing, {
+    onClose: close,
+    onZoom: zoom,
+    onHelp: () => toggleShortcuts(shortcutsId),
+    isHeld,
+  });
+  // Esc puts the list of keys away before it leaves anything.
+  useKeys(
+    keys.map(([name, act]): Keys[number] =>
+      name === 'Escape' && act !== undefined
+        ? [name, () => hideShortcuts(shortcutsId) || act()]
+        : [name, act],
+    ),
+  );
   useFiles(comparing.photo);
-  const answered = photos.filter((one) =>
-    comparing.answers.has(one.photo),
-  ).length;
 
   const { photo, shown } = comparing;
   const isFull = photo !== undefined && shown !== null;
@@ -104,9 +117,14 @@ const Comparison = ({
           isHeld={isHeld}
           onHold={setIsHeld}
           photo={photo}
+          shortcuts={shortcutsId}
           shown={shown}
         />
       ) : null}
+      <Shortcuts
+        id={shortcutsId}
+        labels={photo?.edits.map(({ label }) => label) ?? []}
+      />
       <div className="flex min-h-0 flex-1 flex-col" inert={isFull}>
         <header className="flex shrink-0 flex-wrap items-center gap-x-2 px-1.5 sm:min-h-[52px] sm:px-3">
           <button
@@ -125,16 +143,12 @@ const Comparison = ({
           >
             {questionOf(at, photos.length)}
           </h1>
-          <p className="type-edge tabular flex shrink-0 items-center gap-3 px-2 text-quiet max-sm:ml-auto">
-            <Meter
-              className="w-20 sm:w-28"
-              label={`${answered} of ${photos.length} judged`}
-              share={photos.length === 0 ? 0 : answered / photos.length}
-            />
-            <span>
-              Photo {Math.min(at + 1, photos.length)} of {photos.length}
-            </span>
-          </p>
+          {photo === undefined ? null : (
+            <div className="flex shrink-0 py-1.5 max-sm:ml-auto">
+              <PhotoSteps comparing={comparing} />
+            </div>
+          )}
+          <ShortcutsButton id={shortcutsId} />
         </header>
         <div className="relative min-h-0 flex-1" ref={mainRef}>
           {photo === undefined ? (
@@ -145,8 +159,8 @@ const Comparison = ({
           ) : null}
         </div>
         {photo === undefined ? null : (
-          <footer className="flex shrink-0 flex-col gap-1 px-2 pt-1 pb-2">
-            <Zoom isClose={isClose && isAtPixels(look, pixel)} onZoom={zoom} />
+          <footer className="flex shrink-0 flex-col items-center gap-1 px-2 pt-1 pb-2">
+            <ZoomControls look={comparing.look} onLook={comparing.setLook} />
             <Answer comparing={comparing} labelledBy={questionId} />
           </footer>
         )}

@@ -47,6 +47,13 @@ export const useComparing = (
   const [problem, setProblem] = useState<string | null>(null);
   const order = orderOf(photo);
   const given = answers.get(photo?.photo ?? '');
+  const answered = photos.filter((one) => answers.has(one.photo)).length;
+  /**
+   * Where the next photo is: the one after, or past the last the first that
+   * is open. That is this photo when no other is open, and the results,
+   * the number of photos, when none is.
+   */
+  const ahead = at + 1 < photos.length ? at + 1 : nextOpen(photos, answers, at);
 
   /** Another photo, full screen still if it was, and seen whole. */
   const goTo = (index: number) => {
@@ -108,6 +115,9 @@ export const useComparing = (
     order,
     /** What was answered about the photo, if anything. */
     given,
+    /** How many photos are answered. */
+    answered,
+    ahead,
     show: setShown,
     turn: (by: -1 | 1) =>
       setShown((now) => (now === null ? null : turned(order, now, by))),
@@ -138,12 +148,16 @@ export const useComparing = (
         goTo(at - 1);
       }
     },
-    /** The photo after, or past the last the first that is open, if any. */
     forward: () => {
-      if (isSaving || photo === undefined) {
-        return;
+      if (!isSaving && photo !== undefined && ahead !== at) {
+        goTo(ahead);
       }
-      goTo(at + 1 < photos.length ? at + 1 : nextOpen(photos, answers, at));
+    },
+    /** To the results, once every photo is answered. */
+    finish: () => {
+      if (!isSaving && answered === photos.length) {
+        goTo(photos.length);
+      }
     },
   };
 };
@@ -206,10 +220,13 @@ export const keysOf = (
   {
     onClose,
     onZoom,
+    onHelp,
     isHeld,
   }: {
     readonly onClose: () => void;
     readonly onZoom: () => void;
+    /** Shows or hides the list of keys. */
+    readonly onHelp: () => void;
     /** Whether the camera's crop is held in place of the picture shown. */
     readonly isHeld: boolean;
   },
@@ -219,6 +236,7 @@ export const keysOf = (
     return [
       ['Backspace', comparing.back],
       ['Escape', onClose],
+      ['?', onHelp],
     ];
   }
   const labels = photo.edits.map(({ label }) => label);
@@ -228,6 +246,7 @@ export const keysOf = (
     ['shift+ArrowRight', comparing.forward],
     ['n', () => comparing.choose(null)],
     ['z', onZoom],
+    ['?', onHelp],
     [cameraKey, () => comparing.show('camera')],
     ...labels.map(
       (label) => [label.toLowerCase(), () => comparing.show(label)] as const,

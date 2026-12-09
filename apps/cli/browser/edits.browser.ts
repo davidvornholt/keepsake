@@ -1,6 +1,10 @@
 import { mobileDeviceTag } from '@davidvornholt/browser-testing/playwright-config';
 import { expect, test } from '@playwright/test';
-import { comparison, twoComparison } from './made-up/comparison.ts';
+import {
+  comparison,
+  mouseComparison,
+  twoComparison,
+} from './made-up/comparison.ts';
 import { type Page, pressed, scan, title } from './page.ts';
 
 // Comparing the edits that image models made of the same photos, blind: the
@@ -13,7 +17,11 @@ const cameraName = 'The camera’s crop';
 /** A copy of a picture at a width, rather than its file. */
 const aCopy = /width=/u;
 
-const fullScreen = (page: Page) => page.getByRole('dialog');
+const fullScreenName = /, full screen$/u;
+const nextVersion = /^Next version/u;
+
+const fullScreen = (page: Page) =>
+  page.getByRole('dialog', { name: fullScreenName });
 
 /** Which picture the label in the corner says is on screen, and its marks. */
 const label = (page: Page) => fullScreen(page).locator('[aria-live] .sr-only');
@@ -222,6 +230,10 @@ test('turns to another edit full screen with a finger, and marks it', {
     },
   );
   await expect(label(page)).toHaveText('Edit A');
+  await fullScreen(page).getByRole('button', { name: 'Next version' }).click();
+  await expect(label(page)).toHaveText('Edit B');
+  await fullScreen(page).getByRole('button', { name: 'Show Edit A' }).click();
+  await expect(label(page)).toHaveText('Edit A');
 
   await fullScreen(page).getByRole('button', { name: 'Keep edit A' }).click();
   await expect(label(page)).toHaveText('Edit A, kept');
@@ -231,4 +243,159 @@ test('turns to another edit full screen with a finger, and marks it', {
   await expect(fullScreen(page)).toBeHidden();
   await expect(pressed(page, 'Keep edit A')).toBeVisible();
   await scan(page);
+});
+
+/** Turns the wheel over the picture on screen, as to zoom in. */
+const wheelIn = async (page: Page, name: string) => {
+  const box = await fullScreen(page).getByRole('img', { name }).boundingBox();
+  if (box === null) {
+    throw new Error('The picture isn’t on screen.');
+  }
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -900);
+};
+
+/** Drags the picture on screen by so many pixels with the mouse. */
+const drag = async (
+  page: Page,
+  name: string,
+  by: { readonly x: number; readonly y: number },
+) => {
+  const box = await fullScreen(page).getByRole('img', { name }).boundingBox();
+  if (box === null) {
+    throw new Error('The picture isn’t on screen.');
+  }
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 5 });
+  await page.mouse.up();
+};
+
+/**
+ * Zooms with the wheel and moves with a drag, then switches versions with
+ * the thumbnails and the arrows, which keep the zoom, and fits again.
+ */
+const zoomsAndSwitches = async (
+  page: Page,
+  fitted: Awaited<ReturnType<typeof placeOf>>,
+) => {
+  await wheelIn(page, 'Edit B');
+  await expect.poll(() => placeOf(page)).not.toEqual(fitted);
+  await expect(lit(page, 'Fit')).toHaveCount(0);
+  const zoomed = await placeOf(page);
+  await drag(page, 'Edit B', { x: 60, y: 40 });
+  await expect.poll(() => placeOf(page)).not.toEqual(zoomed);
+  const moved = await placeOf(page);
+  await fullScreen(page).getByRole('button', { name: 'Show Edit A' }).click();
+  await expect(label(page)).toHaveText('Edit A');
+  expect(await placeOf(page)).toEqual(moved);
+  await fullScreen(page)
+    .getByRole('button', { name: 'Show The camera’s crop' })
+    .click();
+  await expect(label(page)).toHaveText(cameraName);
+  expect(await placeOf(page)).toEqual(moved);
+  await fullScreen(page).getByRole('button', { name: nextVersion }).click();
+  await expect(label(page)).toHaveText('Edit A');
+  await fullScreen(page).getByRole('button', { name: nextVersion }).click();
+  await expect(label(page)).toHaveText('Edit B');
+  expect(await placeOf(page)).toEqual(moved);
+  await fullScreen(page).getByRole('button', { name: 'Fit' }).click();
+  await expect.poll(() => placeOf(page)).toEqual(fitted);
+  await expect(lit(page, 'Fit')).toBeVisible();
+};
+
+/** Holds the camera's crop in place, and marks edit B with the buttons. */
+const marksWithButtons = async (page: Page) => {
+  // The camera's crop shows in place for as long as its button is held.
+  await fullScreen(page)
+    .getByRole('button', { name: 'Hold for the camera' })
+    .hover();
+  await page.mouse.down();
+  await expect(label(page)).toHaveText(cameraName);
+  await page.mouse.up();
+  await expect(label(page)).toHaveText('Edit B');
+
+  // Keep and Best mark the version on screen, and show it on its thumbnail.
+  await fullScreen(page).getByRole('button', { name: 'Keep edit B' }).click();
+  await expect(lit(page, 'Keep edit B')).toBeVisible();
+  await expect(
+    fullScreen(page).getByRole('button', { name: 'Show Edit B, kept' }),
+  ).toBeVisible();
+  await fullScreen(page).getByRole('button', { name: 'Keep edit B' }).click();
+  await expect(lit(page, 'Keep edit B')).toHaveCount(0);
+  await fullScreen(page).getByRole('button', { name: 'Best: edit B' }).click();
+  await expect(lit(page, 'Best: edit B')).toBeVisible();
+  await expect(lit(page, 'Keep edit B')).toBeVisible();
+  await expect(
+    fullScreen(page).getByRole('button', { name: 'Show Edit B, kept, best' }),
+  ).toBeVisible();
+  await expect(
+    fullScreen(page).getByText('Answered', { exact: true }),
+  ).toBeVisible();
+};
+
+test('judges the edits of two photos with the mouse alone', async ({
+  page,
+}) => {
+  await page.goto(`/?edits=${mouseComparison}`);
+  await expect(title(page)).toHaveText(question);
+  await expect(page.getByText('Needs a best to count')).toBeVisible();
+
+  // A click anywhere on a picture shows it full screen.
+  await page.getByRole('img', { name: 'Edit B' }).click();
+  await expect(label(page)).toHaveText('Edit B');
+  await expect.poll(() => isWholeScreen(page)).toBe(true);
+  await zoomsAndSwitches(page, await placeOf(page));
+  await marksWithButtons(page);
+  await scan(page);
+
+  // The keys are a click away, for whoever wants them.
+  await fullScreen(page)
+    .getByRole('button', { name: 'Keyboard shortcuts' })
+    .click();
+  const keys = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(keys).toBeVisible();
+  await scan(page);
+  await page.keyboard.press('?');
+  await expect(keys).toBeHidden();
+
+  // The next photo is a step of its own, in the top bar, and leads on to
+  // the results once each photo has a best.
+  await fullScreen(page).getByRole('button', { name: 'Next photo' }).click();
+  await expect(fullScreen(page)).toContainText('Photo 2 of 2');
+  await expect(
+    fullScreen(page).getByText('Needs a best to count'),
+  ).toBeVisible();
+  await expect(label(page)).toHaveText('Edit B');
+  await fullScreen(page)
+    .getByRole('button', { name: 'Show The camera’s crop' })
+    .click();
+  await expect(
+    fullScreen(page).getByRole('button', { name: 'Keep', exact: true }),
+  ).toBeDisabled();
+  await fullScreen(page)
+    .getByRole('button', { name: 'No edit beats the camera' })
+    .click();
+  await expect(lit(page, 'No edit beats the camera')).toBeVisible();
+  await expect(label(page)).toHaveText(`${cameraName}, no edit beats it`);
+  await fullScreen(page)
+    .getByRole('button', { name: 'Previous photo' })
+    .click();
+  await expect(fullScreen(page)).toContainText('Photo 1 of 2');
+  await fullScreen(page)
+    .getByRole('button', { name: 'Back to all pictures' })
+    .click();
+  await expect(fullScreen(page)).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'Show Edit B full screen, kept, best' }),
+  ).toBeVisible();
+  await scan(page);
+  await page
+    .getByRole('button', { name: 'All answered: see the results' })
+    .click();
+  await expect(title(page)).toHaveText('All 2 photos are judged.');
+  await expect(page.getByRole('table')).toContainText(
+    'vertex/made-up-image@medium',
+  );
 });

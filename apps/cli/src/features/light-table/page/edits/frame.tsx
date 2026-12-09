@@ -38,6 +38,8 @@ type Props = {
   readonly isFull?: boolean;
   /** A finger moved sideways over the whole picture: to the one after, or before. */
   readonly onSwipe?: (by: -1 | 1) => void;
+  /** A click on the picture opens it, rather than zooming. */
+  readonly onOpen?: () => void;
   /** The size all pictures of the photo are shown in. */
   readonly size: Size;
   readonly rect: Rect;
@@ -48,10 +50,37 @@ type Props = {
 
 type Drag = {
   readonly pointer: number;
+  readonly isMouse: boolean;
   readonly from: { readonly x: number; readonly y: number };
   x: number;
   y: number;
   isMoving: boolean;
+};
+
+/** Which way a finger swept sideways over the picture, if it did. */
+const swipeOf = (
+  drag: Drag,
+  to: { readonly clientX: number; readonly clientY: number },
+): -1 | 1 | null => {
+  const by = to.clientX - drag.from.x;
+  const isSideways =
+    Math.abs(by) > swipeFrom &&
+    Math.abs(by) > Math.abs(to.clientY - drag.from.y);
+  if (drag.isMouse || !isSideways) {
+    return null;
+  }
+  return by < 0 ? 1 : -1;
+};
+
+/** What the pointer looks like over the picture, by what a click or drag does. */
+const cursorOf = (look: Look, opens: boolean, isDragging: boolean) => {
+  if (isDragging) {
+    return 'cursor-grabbing';
+  }
+  if (look.scale !== null) {
+    return 'cursor-grab';
+  }
+  return opens ? 'cursor-pointer' : 'cursor-zoom-in';
 };
 
 /** The picture's place, at the pixels of the screen it covers. */
@@ -86,6 +115,7 @@ export const Frame = ({
   seen,
   isFull = false,
   onSwipe,
+  onOpen,
   size,
   rect,
   name,
@@ -129,9 +159,11 @@ export const Frame = ({
     <Placed className="overflow-hidden bg-sheet" rect={rect}>
       <div
         aria-label={name}
-        className={`relative size-full touch-none select-none ${
-          look.scale === null ? 'cursor-zoom-in' : 'cursor-grab'
-        } ${isDragging ? 'cursor-grabbing' : ''}`}
+        className={`relative size-full touch-none select-none ${cursorOf(
+          look,
+          onOpen !== undefined,
+          isDragging,
+        )}`}
         onPointerCancel={() => {
           dragRef.current = null;
           setIsDragging(false);
@@ -143,6 +175,7 @@ export const Frame = ({
           event.currentTarget.setPointerCapture(event.pointerId);
           dragRef.current = {
             pointer: event.pointerId,
+            isMouse: event.pointerType === 'mouse',
             from: { x: event.clientX, y: event.clientY },
             x: event.clientX,
             y: event.clientY,
@@ -174,17 +207,19 @@ export const Frame = ({
             return;
           }
           if (!was.isMoving) {
+            if (onOpen !== undefined) {
+              onOpen();
+              return;
+            }
             const at = pointIn(event);
             onLook((before) => toggled(before, at, sizes));
             return;
           }
-          const by = event.clientX - was.from.x;
-          const isSideways =
-            Math.abs(by) > swipeFrom &&
-            Math.abs(by) > Math.abs(event.clientY - was.from.y);
-          // Over the whole picture a drag moves nothing, so it turns.
-          if (onSwipe !== undefined && look.scale === null && isSideways) {
-            onSwipe(by < 0 ? 1 : -1);
+          // Over the whole picture a finger's drag moves nothing, so it
+          // turns. A mouse has the arrows and the strip for that.
+          const by = swipeOf(was, event);
+          if (onSwipe !== undefined && look.scale === null && by !== null) {
+            onSwipe(by);
           }
         }}
         ref={frameRef}
