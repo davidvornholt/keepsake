@@ -262,10 +262,14 @@ export class ImageModel extends Context.Service<
             const failures = answers.flatMap((answer) =>
               Result.isFailure(answer) ? [answer.failure] : [],
             );
-            // A file that can't be written stops the edit all the same.
+            // A file that can't be written stops the edit all the same, and so
+            // does a budget that covered only some of the requests: the owner
+            // is asked for more, and the next command asks only for the
+            // versions that are missing.
             const failure =
-              failures.find(({ _tag }) => _tag === 'StoreFailed') ??
-              (made.length === 0 ? failures[0] : undefined);
+              failures.find(
+                ({ _tag }) => _tag === 'StoreFailed' || _tag === 'OverBudget',
+              ) ?? (made.length === 0 ? failures[0] : undefined);
             if (failure !== undefined) {
               return yield* Effect.fail(failure);
             }
