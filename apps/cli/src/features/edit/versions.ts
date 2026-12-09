@@ -15,6 +15,9 @@ import { changedSigns } from './signs/changed-signs.ts';
 /** A failed edit is tried once more, with what was wrong with it. */
 export const mostAttempts = 2;
 
+/** The most versions an attempt makes. */
+export const mostVersions = 4;
+
 type Attempt = {
   readonly number: number;
   /** How many versions an attempt makes. */
@@ -80,12 +83,13 @@ export const versionsOf = <E, R>(
     }
     // A command that asked for more versions of the attempt may have saved
     // more, which belong to it too, so that no later attempt takes them.
-    const there = yield* Effect.filter(numbers, isMade);
-    let next = first + versions;
-    while (yield* isMade(next)) {
-      there.push(next);
-      next += 1;
-    }
+    const there = yield* Effect.filter(
+      Array.from(
+        { length: Math.max(versions, mostVersions) },
+        (_, index) => first + index,
+      ),
+      isMade,
+    );
     yield* writeJson(Batch, files.batch(number), there);
     return there;
   });

@@ -109,6 +109,22 @@ describe('an edit with Nano Banana that was stopped', () => {
     expect(fakeModels.edits.length - asked).toBe(1);
   });
 
+  it('keeps every version it saved for an attempt, also past one it couldn’t', async () => {
+    await pickLisbon();
+    // An earlier command of three versions saved the first and the third.
+    await Promise.all(
+      [1, 3].map((number) => Bun.write(versionFile(number), 'a png')),
+    );
+    fakeModels.answers.assessment = {
+      assessments: [1, 3].map((number) =>
+        assessment(number, { withoutErrors: false }),
+      ),
+    };
+    await editLisbon('B', '--image-model', nanoBanana, '--versions', '1');
+    expect(await shootJson('edits', 'B', 'attempt-1.json')).toEqual([1, 3]);
+    expect(await shootJson('edits', 'B', 'attempt-2.json')).toEqual([4]);
+  });
+
   it('cuts a version back from the frame another image model made it in', async () => {
     // A panorama, edited at 3840 by 640.
     fakeTools.cameraSize = '7008 1168';
