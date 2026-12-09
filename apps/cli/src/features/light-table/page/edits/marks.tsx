@@ -40,7 +40,6 @@ export const Badges = ({
   if (!(isKept || isBest)) {
     return null;
   }
-  // The camera's crop is best when no edit beats it.
   const best = one.shown === 'camera' ? 'No edit beats it' : 'Best';
   return (
     <span

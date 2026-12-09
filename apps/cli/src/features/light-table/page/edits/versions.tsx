@@ -29,7 +29,10 @@ export const Strip = ({
   readonly isHeld: boolean;
   readonly comparing: Comparing;
 }) => (
-  <ul aria-label="Versions of this photo" className="flex gap-1.5">
+  <ul
+    aria-label="Versions of this photo"
+    className="flex max-w-full flex-wrap justify-center gap-1.5"
+  >
     {pictures.map((one) => {
       const marked = marksOf(one, comparing);
       const isChosen = shown === one.shown;

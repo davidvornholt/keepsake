@@ -123,6 +123,7 @@ const Comparison = ({
       ) : null}
       <Shortcuts
         id={shortcutsId}
+        isFull={isFull}
         labels={photo?.edits.map(({ label }) => label) ?? []}
       />
       <div className="flex min-h-0 flex-1 flex-col" inert={isFull}>

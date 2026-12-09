@@ -45,10 +45,13 @@ const Row = ({
 export const Shortcuts = ({
   id,
   labels,
+  isFull,
 }: {
   readonly id: string;
   /** The letters of the edits of the photo. */
   readonly labels: ReadonlyArray<string>;
+  /** Whether a version is shown full screen, where more keys work. */
+  readonly isFull: boolean;
 }) => {
   const letters =
     labels.length > 1 ? `${labels[0]}–${labels.at(-1)}` : (labels[0] ?? 'A');
@@ -68,18 +71,28 @@ export const Shortcuts = ({
       </h2>
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2">
         <Row
-          does="Show a version full screen, or switch to it"
+          does={isFull ? 'Switch to a version' : 'Show a version full screen'}
           keys={[cameraKey, letters]}
         />
-        <Row does="Previous or next version of this photo" keys={['←', '→']} />
-        <Row does="See the camera’s crop while held" keys={['Space']} />
-        <Row does="Keep the edit on screen" keys={['K']} />
-        <Row does="Make the version on screen best" keys={['Enter']} />
+        {isFull ? (
+          <>
+            <Row
+              does="Previous or next version of this photo"
+              keys={['←', '→']}
+            />
+            <Row does="See the camera’s crop while held" keys={['Space']} />
+            <Row does="Keep the edit on screen" keys={['K']} />
+            <Row does="Make the version on screen best" keys={['Enter']} />
+          </>
+        ) : null}
         <Row does="No edit beats the camera" keys={['N']} />
         <Row does="Fit, or full size" keys={['Z']} />
         <Row does="Previous or next photo" keys={['Shift+←', 'Shift+→']} />
         <Row does="Previous photo" keys={['Backspace']} />
-        <Row does="Back to all pictures" keys={['Esc']} />
+        <Row
+          does={isFull ? 'Back to all pictures' : 'Back to the albums'}
+          keys={['Esc']}
+        />
         <Row does="Show or hide this list" keys={['?']} />
       </dl>
     </div>

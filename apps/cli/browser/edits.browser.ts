@@ -1,5 +1,6 @@
 import { mobileDeviceTag } from '@davidvornholt/browser-testing/playwright-config';
 import { expect, test } from '@playwright/test';
+import { drag, swipe, wheelIn } from './gestures.ts';
 import {
   comparison,
   mouseComparison,
@@ -101,6 +102,13 @@ test('judges the edits of two photos blind, then shows which model did best', as
   await expect(page.getByRole('img', { name: 'Edit C' })).toBeVisible();
   await expect(page.getByText(otherModel)).toHaveCount(0);
   await scan(page);
+  // The list of keys has only those that work where it is opened.
+  await page.keyboard.press('?');
+  const keys = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(keys).toContainText('Back to the albums');
+  await expect(keys).not.toContainText('Keep the edit on screen');
+  await page.keyboard.press('?');
+  await expect(keys).toBeHidden();
 
   // One edit fills the screen, and the others take its place as they are
   // turned to, as closely looked at and at the same spot.
@@ -174,33 +182,6 @@ test('judges the edits of two photos blind, then shows which model did best', as
   await scan(page);
 });
 
-/** A finger moving across the screen from one point to another. */
-const swipe = async (
-  page: Page,
-  from: { readonly x: number; readonly y: number },
-  to: { readonly x: number; readonly y: number },
-) => {
-  const session = await page.context().newCDPSession(page);
-  const steps = 6;
-  const touch = (
-    type: 'touchStart' | 'touchMove' | 'touchEnd',
-    at: typeof from | null,
-  ) =>
-    session.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: at === null ? [] : [{ x: at.x, y: at.y }],
-    });
-  await touch('touchStart', from);
-  for (let step = 1; step <= steps; step += 1) {
-    await touch('touchMove', {
-      x: from.x + ((to.x - from.x) * step) / steps,
-      y: from.y + ((to.y - from.y) * step) / steps,
-    });
-  }
-  await touch('touchEnd', null);
-  await session.detach();
-};
-
 test('turns to another edit full screen with a finger, and marks it', {
   tag: mobileDeviceTag,
 }, async ({ page }) => {
@@ -243,34 +224,21 @@ test('turns to another edit full screen with a finger, and marks it', {
   await expect(fullScreen(page)).toBeHidden();
   await expect(pressed(page, 'Keep edit A')).toBeVisible();
   await scan(page);
+
+  // On the narrowest screens the versions wrap rather than run off it.
+  const narrow = 160;
+  await page.setViewportSize({ width: narrow, height: size.height });
+  await page.getByRole('button', { name: 'Show Edit A full screen' }).click();
+  const thumbnails = fullScreen(page)
+    .getByRole('list', { name: 'Versions of this photo' })
+    .getByRole('button');
+  await expect(thumbnails).toHaveCount(3);
+  for (const thumbnail of await thumbnails.all()) {
+    const box = await thumbnail.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(narrow);
+  }
 });
-
-/** Turns the wheel over the picture on screen, as to zoom in. */
-const wheelIn = async (page: Page, name: string) => {
-  const box = await fullScreen(page).getByRole('img', { name }).boundingBox();
-  if (box === null) {
-    throw new Error('The picture isn’t on screen.');
-  }
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.wheel(0, -900);
-};
-
-/** Drags the picture on screen by so many pixels with the mouse. */
-const drag = async (
-  page: Page,
-  name: string,
-  by: { readonly x: number; readonly y: number },
-) => {
-  const box = await fullScreen(page).getByRole('img', { name }).boundingBox();
-  if (box === null) {
-    throw new Error('The picture isn’t on screen.');
-  }
-  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 5 });
-  await page.mouse.up();
-};
 
 /**
  * Zooms with the wheel and moves with a drag, then switches versions with
@@ -280,11 +248,14 @@ const zoomsAndSwitches = async (
   page: Page,
   fitted: Awaited<ReturnType<typeof placeOf>>,
 ) => {
-  await wheelIn(page, 'Edit B');
+  await wheelIn(page, fullScreen(page).getByRole('img', { name: 'Edit B' }));
   await expect.poll(() => placeOf(page)).not.toEqual(fitted);
   await expect(lit(page, 'Fit')).toHaveCount(0);
   const zoomed = await placeOf(page);
-  await drag(page, 'Edit B', { x: 60, y: 40 });
+  await drag(page, fullScreen(page).getByRole('img', { name: 'Edit B' }), {
+    x: 60,
+    y: 40,
+  });
   await expect.poll(() => placeOf(page)).not.toEqual(zoomed);
   const moved = await placeOf(page);
   await fullScreen(page).getByRole('button', { name: 'Show Edit A' }).click();
