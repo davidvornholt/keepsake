@@ -224,6 +224,16 @@ const routesOf = Effect.fn('routesOf')(function* (
         change(answers.rating(request.params.shoot, request)),
       ),
     },
+    '/api/comparisons/:comparison': {
+      GET: ours<'/api/comparisons/:comparison'>(({ params }) =>
+        answer(answers.comparison(params.comparison)),
+      ),
+    },
+    '/api/comparisons/:comparison/answers': {
+      POST: ours<'/api/comparisons/:comparison/answers'>((request) =>
+        change(answers.editAnswer(request.params.comparison, request)),
+      ),
+    },
     '/pictures/:shoot/:photo/:kind/:version': {
       GET: ours<'/pictures/:shoot/:photo/:kind/:version'>((request) =>
         answer(answers.picture(request.params, request)),

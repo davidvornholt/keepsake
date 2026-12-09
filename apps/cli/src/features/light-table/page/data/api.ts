@@ -2,6 +2,8 @@ import type {
   AlbumList,
   Changed,
   Chosen,
+  ComparisonView,
+  EditAnswer,
   Favorite,
   FolderList,
   FolderLook,
@@ -176,6 +178,20 @@ export const saveRating = async (
   rating: Rating,
 ): Promise<void> => {
   await send('POST', pathOf(shoot, '/ratings'), rating);
+};
+
+const comparisonPath = (id: string, rest = '') =>
+  `/api/comparisons/${encodeURIComponent(id)}${rest}`;
+
+export const readComparison = async (id: string): Promise<ComparisonView> =>
+  (await ask(comparisonPath(id))).json();
+
+/** Saves what the owner says of the edits of a photo, by their labels. */
+export const saveEditAnswer = async (
+  id: string,
+  answer: EditAnswer,
+): Promise<void> => {
+  await send('POST', comparisonPath(id, '/answers'), answer);
 };
 
 type Listening = {

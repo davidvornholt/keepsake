@@ -6,6 +6,7 @@ import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
+import { otherEdits, writeComparison } from './made-up/comparison.ts';
 import { writeFolders } from './made-up/folders.ts';
 import { type Wanted, writeShoot } from './made-up/shoot.ts';
 import { warm } from './warm.ts';
@@ -123,9 +124,10 @@ const wanted: ReadonlyArray<Wanted> = [
     seed: 23,
   },
 ];
-for (const shoot of wanted) {
+for (const shoot of [...wanted, ...otherEdits]) {
   await writeShoot(join(home, 'keepsake', 'shoots'), shoot);
 }
+await writeComparison(home);
 
 /** Puts a program where the server finds it: one of the stand-ins here. */
 const standIn = async (name: string, script: string) => {

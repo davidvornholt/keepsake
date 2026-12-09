@@ -2,7 +2,6 @@
 import { join } from 'node:path';
 import type {
   Album,
-  EditRecord,
   Moment,
   Photo,
   PickList,
@@ -12,6 +11,8 @@ import type {
   Verdict,
 } from '../../src/shared/domain.ts';
 import { ordering, orderOf, stoppedAt } from './carrying.ts';
+import { usualModel, writeEdit } from './edits.ts';
+import { write } from './files.ts';
 import { handed, marks } from './marks.ts';
 import { type MadeUp, moments } from './moments.ts';
 import { drawn } from './pictures.ts';
@@ -36,11 +37,12 @@ export type Wanted = {
   readonly seed: number;
   /** Why taking out the photo in front of D60 failed, when the page tried. */
   readonly failedTakeOut?: string;
+  /** The image model that edited it, and how strong its colours come out. */
+  readonly imageModel?: { readonly name: string; readonly strength: number };
 };
 
 const model = 'claude/claude-opus-5-5';
 const minimumScore = 7;
-const size = { width: 720, height: 480 };
 const previewSize = { width: 480, height: 320 };
 const readAt = '2026-05-09T12:00:00.000Z';
 
@@ -160,66 +162,6 @@ const albumOf = ({ title, name }: Wanted): Album => ({
   })),
 });
 
-const whole = { left: 0, top: 0, right: 1, bottom: 1 };
-const subject = { left: 0.3, top: 0.3, right: 0.7, bottom: 0.75 };
-
-const recordOf = (told: Told): EditRecord => ({
-  photo: bestOf(told),
-  version: told.version ?? 'ai',
-  model: 'azure/gpt-image-2.5-sunburst',
-  crop: {
-    box: told.crop ?? whole,
-    subject,
-    reason: 'It leaves out the empty edge and gives the subject room.',
-  },
-  review:
-    told.version === undefined
-      ? 'The light is warmer, and everything is where it was.'
-      : 'Both versions changed the trees, so this is the camera’s picture.',
-  attempts: 2,
-});
-
-const write = (root: string, path: string, value: unknown) =>
-  Bun.write(
-    join(root, path),
-    value instanceof Buffer ? new Uint8Array(value) : JSON.stringify(value),
-  );
-
-const writeEdit = (root: string, told: Told, seed: number) => {
-  const id = bestOf(told);
-  const folder = join('edits', id);
-  const { crop = whole, version, removed: gone = [], earlier = 0 } = told;
-  const own = {
-    seed,
-    part: crop,
-    width: Math.round(size.width * (crop.right - crop.left)),
-    height: Math.round(size.height * (crop.bottom - crop.top)),
-  };
-  const look = version === 'camera' ? 'camera' : 'edited';
-  const replaced = Array.from({ length: earlier }, (_, index) =>
-    write(
-      root,
-      join(folder, 'earlier', `${Date.parse(readAt) + index}.jpg`),
-      drawn({ ...own, look: 'camera' }),
-    ),
-  );
-  return Promise.all([
-    write(root, join(folder, 'edit.json'), recordOf(told)),
-    write(root, join(folder, 'removals.json'), gone),
-    write(root, join(folder, 'wish.json'), { wish: told.wish ?? '' }),
-    write(root, join(folder, 'description.json'), {
-      description: told.description,
-    }),
-    write(
-      root,
-      join(folder, `${id}.jpg`),
-      drawn({ ...size, seed, look: 'camera' }),
-    ),
-    write(root, join(folder, `${id}-keepsake.jpg`), drawn({ ...own, look })),
-    ...replaced,
-  ]);
-};
-
 /** The frames before the best one show a little less of it. */
 const partOf = ({ photos }: Told, frame: number) => {
   const off = (photos.length - 1 - frame) * 0.02;
@@ -260,15 +202,24 @@ const writeChosen = (root: string, wanted: Wanted) => {
 
 const writeEdited = (root: string, wanted: Wanted) =>
   Promise.all([
-    write(root, 'spending.json', {
-      'azure/gpt-image-2.5-sunburst': {
-        calls: 24,
-        inputTokens: 90_000,
-        outputTokens: 210_000,
-        dollars: 7.02,
-      },
-    }),
-    ...edited.map((told) => writeEdit(root, told, wanted.seed + told.index)),
+    write(
+      root,
+      'spending.json',
+      Object.fromEntries([
+        [
+          (wanted.imageModel ?? usualModel).name,
+          {
+            calls: 24,
+            inputTokens: 90_000,
+            outputTokens: 210_000,
+            dollars: 7.02 * (wanted.imageModel?.strength ?? 1),
+          },
+        ],
+      ]),
+    ),
+    ...edited.map((told) =>
+      writeEdit(root, { ...told, id: bestOf(told) }, wanted),
+    ),
   ]);
 
 const writePublished = (root: string, wanted: Wanted) =>

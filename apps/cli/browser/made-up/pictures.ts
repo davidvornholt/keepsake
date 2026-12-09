@@ -83,11 +83,20 @@ export type Drawing = {
   readonly part?: Box;
   /** Whether its colours are as dull as a camera's or as strong as an edit's. */
   readonly look: 'camera' | 'edited';
+  /** How strong an edit's colours are, in place of the usual. */
+  readonly strength?: number;
 };
 
 /** A picture of a landscape, as a PNG. */
-export const drawn = ({ seed, width, height, part = whole, look }: Drawing) => {
-  const strength = look === 'edited' ? 1.12 : 0.72;
+export const drawn = ({
+  seed,
+  width,
+  height,
+  part = whole,
+  look,
+  strength: edited = 1.12,
+}: Drawing) => {
+  const strength = look === 'edited' ? edited : 0.72;
   const line = width * channels + 1;
   const pixels = Buffer.alloc(line * height);
   for (let row = 0; row < height; row += 1) {

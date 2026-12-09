@@ -30,6 +30,13 @@ describe('routeOf', () => {
     });
   });
 
+  it('reads a comparison of edits', () => {
+    const route = routeOf('/', '?edits=0123456789');
+    expect(route).toEqual({ screen: 'edits', comparison: '0123456789' });
+    expect(hrefOf(route)).toBe('/?edits=0123456789');
+    expect(routeOf('/', '?edits=')).toEqual({ screen: 'shoots' });
+  });
+
   it('reads a walk through what is new in all the albums', () => {
     const walk = routeOf('/lisbon/news', '?show=album&across');
     expect(walk).toEqual({
