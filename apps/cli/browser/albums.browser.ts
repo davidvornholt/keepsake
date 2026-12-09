@@ -8,7 +8,7 @@ import { large, lay, type Page, scan, shelf, title } from './page.ts';
 // against one server.
 
 const albumCount = /^\d+ albums$/u;
-const editAll = /^Edit 10 photos, about \$7\.50$/u;
+const editAll = /^Edit 10 photos, about \$3\.00$/u;
 const coimbra = /Coimbra/u;
 const tavira = /Tavira/u;
 const stopped = /has stopped$/u;
@@ -19,7 +19,7 @@ const joinsTavira =
   /Immich has an album called Tavira already, with photos of 2 October to 4 October 2025\. The photos join it/u;
 const newAlbumWithKey = /^New album N$/u;
 const newThings = /^\d+ new things? to look at$/u;
-const goOnForMore = /^Go on, at most \$11\.25 more$/u;
+const goOnForMore = /^Go on, at most \$4\.50 more$/u;
 const usedUp = /^What you agreed to pay is used up/u;
 const sintraNews = /\/sintra\/news\?across$/u;
 const albumsAnswer = '**/api/albums';
@@ -263,7 +263,7 @@ test('goes over what was chosen for an album', {
   const order = page.getByRole('region', { name: 'Order the album' });
   await expect(order).toContainText('10 photos are chosen.');
   // It says what the edits come to, and the most it may cost.
-  await expect(order).toContainText('About $0.75, at most $1.13');
+  await expect(order).toContainText('About $0.30, at most $1.23');
   await expect(order).toContainText('Keepsake starts at once');
   await scan(page);
 });
