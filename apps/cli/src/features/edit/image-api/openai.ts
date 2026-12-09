@@ -51,13 +51,8 @@ const usageOf = ({ usage }: Images): Usage | undefined =>
  * breaks off or can't be read may have been paid for all the same, so it
  * stays counted at the most, and isn't asked for again.
  */
-const readImages = (
-  model: string,
-  response: HttpClientResponse.HttpClientResponse,
-  paid: Paid,
-) =>
-  response.json.pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(Images)),
+const readImages = (model: string, body: unknown, paid: Paid) =>
+  Schema.decodeUnknownEffect(Images)(body).pipe(
     Effect.mapError(unreadable(model, paid)),
     Effect.tap((images) => paid.settle(usageOf(images))),
     Effect.map(({ data }) => data.map(({ b64_json: image }) => image)),
@@ -117,7 +112,7 @@ export const openAiAsking = (
         HttpClientRequest.bodyFormData(form),
       );
     },
-    read: (response, paid) => readImages(model, response, paid),
+    read: (body, paid) => readImages(model, body, paid),
     problem: (response) => readProblem(model, response),
   };
 };

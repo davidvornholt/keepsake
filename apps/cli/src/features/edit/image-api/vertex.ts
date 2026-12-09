@@ -170,10 +170,9 @@ export const vertexAsking = (model: string, name: Reached): Asking => ({
         requestBody(picture, prompt, size, name.level),
       ),
     ),
-  read: (response, paid) =>
+  read: (body, paid) =>
     Effect.gen(function* () {
-      const answer = yield* response.json.pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Answer)),
+      const answer = yield* Schema.decodeUnknownEffect(Answer)(body).pipe(
         Effect.mapError(unreadable(model, paid)),
       );
       yield* paid.settle(usageOf(answer));

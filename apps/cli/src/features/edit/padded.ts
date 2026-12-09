@@ -1,12 +1,20 @@
 import { Effect } from 'effect';
 import { wholePicture } from '../../shared/boxes.ts';
 import type { Box } from '../../shared/domain.ts';
-import { cutOut, rendered, type Size, sizeOf } from '../../shared/pictures.ts';
+import type { StoreFailed } from '../../shared/errors/errors.ts';
+import {
+  cutOut,
+  type Frame,
+  rendered,
+  type Size,
+  sizeOf,
+} from '../../shared/pictures.ts';
 import { atomically, readBytes } from '../../shared/store.ts';
 import { ImageModel } from './image-model.ts';
 import { versionsOf } from './versions.ts';
 
 const inputQuality = 95;
+const half = 2;
 
 type Wanted = {
   /** The picture, a JPEG of the given size. */
@@ -23,43 +31,71 @@ const isPadded = (size: Size, frame: Size): boolean =>
   frame.width !== size.width || frame.height !== size.height;
 
 /** The versions the image model makes, at the size of its frame. */
-const edited = Effect.fn('edited')(function* (
+const edited = Effect.fn('edited')(function* <R>(
   { input, size, prompt }: Wanted,
   versions: number,
+  keep: (version: Uint8Array) => Effect.Effect<void, StoreFailed, R>,
 ) {
   const image = yield* ImageModel;
   const frame = image.frameOf(size);
   if (!isPadded(size, frame)) {
-    return yield* image.edit({
-      picture: new Uint8Array(yield* readBytes(input)),
-      prompt: prompt(wholePicture),
-      size,
-      versions,
-    });
+    return yield* image.edit(
+      {
+        picture: new Uint8Array(yield* readBytes(input)),
+        prompt: prompt(wholePicture),
+        size,
+        versions,
+      },
+      keep,
+    );
   }
-  return yield* image.edit({
-    picture: new Uint8Array(
-      yield* rendered(input, { frame, quality: inputQuality }),
-    ),
-    prompt: prompt({
-      left: frame.left / size.width,
-      top: frame.top / size.height,
-      right: (frame.left + frame.width) / size.width,
-      bottom: (frame.top + frame.height) / size.height,
-    }),
-    size: { width: frame.width, height: frame.height },
-    versions,
-  });
+  return yield* image.edit(
+    {
+      picture: new Uint8Array(
+        yield* rendered(input, { frame, quality: inputQuality }),
+      ),
+      prompt: prompt({
+        left: frame.left / size.width,
+        top: frame.top / size.height,
+        right: (frame.left + frame.width) / size.width,
+        bottom: (frame.top + frame.height) / size.height,
+      }),
+      size: { width: frame.width, height: frame.height },
+      versions,
+    },
+    keep,
+  );
 });
+
+/**
+ * The frame a version was made in around a picture of the given size, or
+ * nothing when it shows just the picture. It is read from the version, since
+ * an earlier command may have saved it with another image model: the
+ * version's shape, scaled to just cover the picture. One that is less than one
+ * of the version's pixels off the picture shows just the picture.
+ */
+export const paddingOf = (size: Size, made: Size): Frame | undefined => {
+  const scale = Math.max(size.width / made.width, size.height / made.height);
+  const width = Math.round(made.width * scale);
+  const height = Math.round(made.height * scale);
+  if (
+    Math.abs(width - size.width) < scale &&
+    Math.abs(height - size.height) < scale
+  ) {
+    return undefined;
+  }
+  return {
+    left: Math.ceil((size.width - width) / half),
+    top: Math.ceil((size.height - height) / half),
+    width,
+    height,
+  };
+};
 
 /** Cuts a version back to the picture, unless it is already. */
 const cutBack = Effect.fn('cutBack')(function* (version: string, size: Size) {
-  const frame = (yield* ImageModel).frameOf(size);
-  if (!isPadded(size, frame)) {
-    return;
-  }
-  const made = yield* sizeOf(version);
-  if (made.width === size.width && made.height === size.height) {
+  const frame = paddingOf(size, yield* sizeOf(version));
+  if (frame === undefined) {
     return;
   }
   yield* atomically(version, (draft) =>
@@ -83,8 +119,8 @@ export const pictureVersions = Effect.fn('pictureVersions')(function* (
   attempt: Parameters<typeof versionsOf>[1],
   wanted: Wanted,
 ) {
-  const numbers = yield* versionsOf(files, attempt, (count) =>
-    edited(wanted, count),
+  const numbers = yield* versionsOf(files, attempt, (count, keep) =>
+    edited(wanted, count, keep),
   );
   yield* Effect.forEach(numbers, (number) =>
     cutBack(files.version(number), wanted.size),

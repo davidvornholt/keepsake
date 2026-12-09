@@ -15,7 +15,12 @@ import { bytesOf } from '../../shared/prices.ts';
 import { type Paid, Spending } from '../../shared/spending.ts';
 import { toolBytes } from '../../shared/tools.ts';
 import { modelFrame, widestForGptImage } from './geometry.ts';
-import type { Asking, ImageEdit, Reached } from './image-api/asking.ts';
+import {
+  type Asking,
+  type ImageEdit,
+  type Reached,
+  unreadable,
+} from './image-api/asking.ts';
 import { openAiAsking } from './image-api/openai.ts';
 import { geminiFrame, vertexAsking } from './image-api/vertex.ts';
 
@@ -101,7 +106,14 @@ const asker = Effect.fn('asker')(function* (model: string, asking: Asking) {
   const client = yield* HttpClient.HttpClient;
   const spending = yield* Spending;
   const turns = yield* Semaphore.make(concurrency);
-  return (wanted: ImageEdit, versions: number, name: string) => {
+  return <A, R>(
+    wanted: ImageEdit,
+    versions: number,
+    name: string,
+    kept: (
+      drawn: ReadonlyArray<Uint8Array>,
+    ) => Effect.Effect<A, ModelFailed | StoreFailed, R>,
+  ) => {
     const size = {
       text: bytesOf(wanted.prompt) + bytesOf(name),
       pictures: 1,
@@ -128,18 +140,24 @@ const asker = Effect.fn('asker')(function* (model: string, asking: Asking) {
           Effect.tap((response) =>
             response.status === okStatus ? paid.answered : Effect.void,
           ),
-        ),
-      ).pipe(
-        Effect.flatMap(
-          (
-            response,
-          ): Effect.Effect<
-            ReadonlyArray<Uint8Array>,
-            ModelFailed | PhotoRefused | TryLater | StoreFailed
-          > =>
-            response.status === okStatus
-              ? asking.read(response, paid)
-              : asking.problem(response),
+          Effect.flatMap(
+            (
+              response,
+            ): Effect.Effect<
+              A,
+              ModelFailed | PhotoRefused | TryLater | StoreFailed,
+              R
+            > =>
+              response.status === okStatus
+                ? restore(response.json).pipe(
+                    Effect.mapError(unreadable(model, paid)),
+                    // Once the answer is read, nothing stops it before its
+                    // versions are kept, since they were paid for.
+                    Effect.flatMap((body) => asking.read(body, paid)),
+                    Effect.flatMap(kept),
+                  )
+                : restore(asking.problem(response)),
+          ),
         ),
       );
     return spending.paying(model, size, once).pipe(
@@ -174,12 +192,18 @@ export class ImageModel extends Context.Service<
      * stretched.
      */
     readonly frameOf: (size: Size) => Frame;
-    /** Edits a photo and returns the versions as PNG files. */
-    readonly edit: (
+    /**
+     * Edits a photo and hands each version to `keep` as PNG as soon as its
+     * request ends, so that a version that was paid for is kept also when the
+     * command stops before the photo's other requests end.
+     */
+    readonly edit: <R>(
       edit: ImageEdit,
+      keep: (version: Uint8Array) => Effect.Effect<void, StoreFailed, R>,
     ) => Effect.Effect<
-      ReadonlyArray<Uint8Array>,
-      ModelFailed | PhotoRefused | OverBudget | StoreFailed
+      void,
+      ModelFailed | PhotoRefused | OverBudget | StoreFailed,
+      R
     >;
   }
 >()('@keepsake/cli/features/edit/ImageModel') {
@@ -192,7 +216,10 @@ export class ImageModel extends Context.Service<
         const ask = yield* asker(model, asking);
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         // A model that draws in sizes of its own has its versions scaled.
-        const sized = (made: ReadonlyArray<Uint8Array>, size: Size) =>
+        const sized = (
+          made: ReadonlyArray<Uint8Array>,
+          size: Size,
+        ): Effect.Effect<ReadonlyArray<Uint8Array>, ModelFailed> =>
           name.provider === 'vertex'
             ? Effect.forEach(made, (version) => scaledTo(version, size)).pipe(
                 Effect.provideService(
@@ -207,38 +234,48 @@ export class ImageModel extends Context.Service<
                 ),
               )
             : Effect.succeed(made);
-        const edit = Effect.fn('ImageModel.edit')(function* (
+        const edit = <R>(
           wanted: ImageEdit,
-        ) {
-          // Each request's versions are scaled on their own, so one that
-          // can't be read doesn't cost the others.
-          const answers = yield* Effect.forEach(
-            split(wanted.versions, asking.perRequest(wanted.versions)),
-            (versions) =>
-              Effect.result(
-                ask(wanted, versions, name.model).pipe(
-                  Effect.flatMap((drawn) => sized(drawn, wanted.size)),
+          keep: (version: Uint8Array) => Effect.Effect<void, StoreFailed, R>,
+        ) =>
+          Effect.gen(function* () {
+            // Each request's versions are scaled and kept on their own, so one
+            // that can't be read doesn't cost the others, and none is lost
+            // while another request still waits.
+            const answers = yield* Effect.forEach(
+              split(wanted.versions, asking.perRequest(wanted.versions)),
+              (versions) =>
+                Effect.result(
+                  ask(wanted, versions, name.model, (drawn) =>
+                    sized(drawn, wanted.size).pipe(
+                      Effect.tap((scaled) => Effect.forEach(scaled, keep)),
+                    ),
+                  ),
                 ),
-              ),
-            { concurrency: 'unbounded' },
-          );
-          // What was made is kept although another request failed, since it
-          // was paid for.
-          const made = answers.flatMap((answer) =>
-            Result.isSuccess(answer) ? answer.success : [],
-          );
-          const failure = answers.find(Result.isFailure);
-          if (made.length === 0 && failure !== undefined) {
-            return yield* Effect.fail(failure.failure);
-          }
-          // Also an answer without images, which is counted as paid for.
-          if (made.length === 0) {
-            return yield* new ModelFailed({
-              message: `${model} answered without an image.`,
-            });
-          }
-          return made;
-        });
+              { concurrency: 'unbounded' },
+            );
+            const made = answers.flatMap((answer) =>
+              Result.isSuccess(answer) ? answer.success : [],
+            );
+            // What was made is kept although another request failed, since it
+            // was paid for.
+            const failures = answers.flatMap((answer) =>
+              Result.isFailure(answer) ? [answer.failure] : [],
+            );
+            // A file that can't be written stops the edit all the same.
+            const failure =
+              failures.find(({ _tag }) => _tag === 'StoreFailed') ??
+              (made.length === 0 ? failures[0] : undefined);
+            if (failure !== undefined) {
+              return yield* Effect.fail(failure);
+            }
+            // Also an answer without images, which is counted as paid for.
+            if (made.length === 0) {
+              return yield* new ModelFailed({
+                message: `${model} answered without an image.`,
+              });
+            }
+          }).pipe(Effect.withSpan('ImageModel.edit'));
         return ImageModel.of({
           model,
           timid: name.provider === 'vertex',

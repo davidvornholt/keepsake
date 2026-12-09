@@ -7,6 +7,7 @@ import {
   type Keep,
 } from '../features/edit/edit.ts';
 import { ImageModel } from '../features/edit/image-model.ts';
+import { mostVersions } from '../features/edit/versions.ts';
 import { explain as explainShoot } from '../features/explain/explain.ts';
 import { allowanceOf } from '../features/light-table/carry-out.ts';
 import { pick as pickShoot } from '../features/pick/pick.ts';
@@ -40,7 +41,6 @@ const defaultMinimum = 6;
 const mostPicks = 10_000;
 const defaultBudget = 25;
 const mostDollars = 10_000;
-const mostVersions = 4;
 
 const again = flag('again', 'Start over instead of keeping what is done');
 

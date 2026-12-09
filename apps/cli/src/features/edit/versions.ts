@@ -15,6 +15,9 @@ import { changedSigns } from './signs/changed-signs.ts';
 /** A failed edit is tried once more, with what was wrong with it. */
 export const mostAttempts = 2;
 
+/** The most versions an attempt makes. */
+export const mostVersions = 4;
+
 type Attempt = {
   readonly number: number;
   /** How many versions an attempt makes. */
@@ -39,13 +42,18 @@ const firstOf = (files: EditFiles, number: number) =>
 
 /**
  * The numbers of an attempt's versions, which are made unless they are there.
- * Each attempt keeps the versions it has, even when a command that goes on
- * with it asks for another number, and makes those that weren't saved.
+ * `make` hands each version to `keep` as it arrives, which saves it at once,
+ * since it was paid for. Each attempt keeps the versions it has, even when a
+ * command that goes on with it asks for another number, and makes those that
+ * weren't saved.
  */
 export const versionsOf = <E, R>(
   files: EditFiles,
   { number, versions }: Attempt,
-  make: (count: number) => Effect.Effect<ReadonlyArray<Uint8Array>, E, R>,
+  make: (
+    count: number,
+    keep: (version: Uint8Array) => ReturnType<typeof writeBytes>,
+  ) => Effect.Effect<unknown, E, R>,
 ) =>
   Effect.gen(function* () {
     const isMade = (version: number) => exists(files.version(version));
@@ -62,15 +70,26 @@ export const versionsOf = <E, R>(
       Effect.map(isMade(version), (isThere) => !isThere),
     );
     if (missing.length > 0) {
-      const made = yield* make(missing.length);
-      yield* Effect.forEach(missing, (version, index) => {
-        const bytes = made[index];
-        return bytes === undefined
-          ? Effect.void
-          : writeBytes(files.version(version), bytes);
-      });
+      // Each version that arrives takes the next number that is missing.
+      const free = [...missing];
+      yield* make(missing.length, (bytes) =>
+        Effect.suspend(() => {
+          const version = free.shift();
+          return version === undefined
+            ? Effect.void
+            : writeBytes(files.version(version), bytes);
+        }),
+      );
     }
-    const there = yield* Effect.filter(numbers, isMade);
+    // A command that asked for more versions of the attempt may have saved
+    // more, which belong to it too, so that no later attempt takes them.
+    const there = yield* Effect.filter(
+      Array.from(
+        { length: Math.max(versions, mostVersions) },
+        (_, index) => first + index,
+      ),
+      isMade,
+    );
     yield* writeJson(Batch, files.batch(number), there);
     return there;
   });
