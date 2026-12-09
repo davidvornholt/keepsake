@@ -201,8 +201,14 @@ const images = async (request: Request): Promise<Response> => {
     return fakeModels.editAnswer();
   }
   const count = Number(form.get('n'));
+  // A version says the size it was drawn at, as ImageMagick would find it.
+  const [width, height] = String(form.get('size')).split('x').map(Number);
+  const version =
+    width === undefined || height === undefined
+      ? 'a png'
+      : `a png#size=${width} ${height}`;
   return Response.json({
-    data: Array.from({ length: count }, () => ({ b64_json: btoa('a png') })),
+    data: Array.from({ length: count }, () => ({ b64_json: btoa(version) })),
     usage: { input_tokens: 1500, output_tokens: 14_000 },
   });
 };

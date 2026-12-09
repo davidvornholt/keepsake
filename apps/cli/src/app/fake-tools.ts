@@ -32,6 +32,8 @@ const rgbChannels = 3;
 /** Small, since pixels of it are computed with. */
 const editSize = '48 32';
 const editBytes = 4608;
+/** The longer side of an edit. */
+const smallSide = 48;
 const editPattern =
   /(?:input(?:-\d+)?\.jpe?g|version-\d+(?:-kept|-mended)?\.png|(?:candidate-\d+|result)-\d+\.png|-keepsake\.jpg)$/u;
 
@@ -161,19 +163,55 @@ const pixelsOf = (file: string, args: ReadonlyArray<string>): Uint8Array => {
     : new Uint8Array(editBytes);
 };
 
-/** A picture as PNG, unless it isn't one. */
-const pngOf = ({ inputBytes }: Run) => {
-  if (new TextDecoder().decode(inputBytes) === 'not a png') {
+/** A picture as PNG, scaled to the size asked for, unless it isn't one. */
+const pngOf = ({ inputBytes, args }: Run) => {
+  const picture = new TextDecoder().decode(inputBytes);
+  if (picture === 'not a png') {
     throw new Error('improper image header');
   }
-  return inputBytes;
+  const { width, height } = wantedSize.exec(args.join(' '))?.groups ?? {};
+  return width === undefined
+    ? inputBytes
+    : sizedPicture(picture.replace(sizeMark, ''), {
+        width: Number(width),
+        height: Number(height),
+      });
 };
+
+/**
+ * What a picture says its size is, after its bytes, as a version the image
+ * model drew does, until it is cut back.
+ */
+const sizeMark = /#size=(?<size>\d+ \d+)$/u;
+
+/**
+ * How large ImageMagick finds a picture. One that says its size is found in
+ * its shape, but as small as the other edits, since pixels of it are computed
+ * with.
+ */
+const identified = (file: string): string => {
+  const marked = existsSync(file)
+    ? sizeMark.exec(readFileSync(file, 'utf8'))?.groups?.size
+    : undefined;
+  if (marked === undefined) {
+    return editPattern.test(file) ? editSize : fakeTools.cameraSize;
+  }
+  const [width = 1, height = 1] = marked.split(' ').map(Number);
+  const scale = smallSide / Math.max(width, height);
+  return `${Math.round(width * scale)} ${Math.round(height * scale)}`;
+};
+
+/** A picture of the given size, which says its size. */
+export const sizedPicture = (
+  bytes: string,
+  { width, height }: { readonly width: number; readonly height: number },
+) => `${bytes}#size=${width} ${height}`;
 
 const magick = (run: Run): string | Uint8Array => {
   const { args } = run;
   const target = args.at(-1) ?? '';
   if (args[0] === 'identify') {
-    return editPattern.test(target) ? editSize : fakeTools.cameraSize;
+    return identified(target);
   }
   if (target === 'rgb:-') {
     return pixelsOf(args[0] ?? '', args);
