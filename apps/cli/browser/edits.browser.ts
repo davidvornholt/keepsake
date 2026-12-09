@@ -328,7 +328,8 @@ test('judges the edits of two photos with the mouse alone', async ({
   const keys = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await expect(keys).toBeVisible();
   await scan(page);
-  await page.keyboard.press('?');
+  // Enter closes the list rather than answering.
+  await page.keyboard.press('Enter');
   await expect(keys).toBeHidden();
 
   // The next photo is a step of its own, in the top bar, and leads on to

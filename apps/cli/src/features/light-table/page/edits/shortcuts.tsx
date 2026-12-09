@@ -1,4 +1,5 @@
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { iconButton } from '../ui/classes.ts';
 import { keepFocus } from './keyboard.ts';
 import { cameraKey } from './use-comparing.ts';
@@ -57,20 +58,44 @@ export const Shortcuts = ({
 }) => {
   const letters =
     labels.length > 1 ? `${labels[0]}–${labels.at(-1)}` : (labels[0] ?? 'A');
+  const listRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // The keyboard goes to the list while it is shown, so Enter closes it
+  // rather than answering, and goes back to where it was after.
+  useEffect(() => {
+    const list = listRef.current;
+    const onToggle = (event: Event) => {
+      if (event instanceof ToggleEvent && event.newState === 'open') {
+        closeRef.current?.focus();
+      }
+    };
+    list?.addEventListener('toggle', onToggle);
+    return () => list?.removeEventListener('toggle', onToggle);
+  }, []);
   return (
     <div
       aria-labelledby={`${id}-title`}
       className="m-auto max-w-[min(30rem,calc(100vw-2rem))] border border-rule bg-sheet p-5 text-sm backdrop:bg-shade"
       id={id}
       popover="auto"
+      ref={listRef}
       role="dialog"
     >
-      <h2
-        className="type-name mb-3 text-[1.0625rem] text-lamp"
-        id={`${id}-title`}
-      >
-        Keyboard shortcuts
-      </h2>
+      <div className="mb-3 flex items-start justify-between gap-4">
+        <h2 className="type-name text-[1.0625rem] text-lamp" id={`${id}-title`}>
+          Keyboard shortcuts
+        </h2>
+        <button
+          aria-label="Close"
+          className={`${iconButton} -mt-2 -mr-2`}
+          popoverTarget={id}
+          popoverTargetAction="hide"
+          ref={closeRef}
+          type="button"
+        >
+          <X aria-hidden="true" size={20} />
+        </button>
+      </div>
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2">
         <Row
           does={isFull ? 'Switch to a version' : 'Show a version full screen'}

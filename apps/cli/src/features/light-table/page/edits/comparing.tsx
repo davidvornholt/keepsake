@@ -121,11 +121,14 @@ const Comparison = ({
           shown={shown}
         />
       ) : null}
-      <Shortcuts
-        id={shortcutsId}
-        isFull={isFull}
-        labels={photo?.edits.map(({ label }) => label) ?? []}
-      />
+      {/* Full screen has its own, as nothing outside it can take the keyboard. */}
+      {isFull ? null : (
+        <Shortcuts
+          id={shortcutsId}
+          isFull={false}
+          labels={photo?.edits.map(({ label }) => label) ?? []}
+        />
+      )}
       <div className="flex min-h-0 flex-1 flex-col" inert={isFull}>
         <header className="flex shrink-0 flex-wrap items-center gap-x-2 px-1.5 sm:min-h-[52px] sm:px-3">
           <button

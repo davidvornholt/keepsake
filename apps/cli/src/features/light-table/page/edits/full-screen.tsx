@@ -15,7 +15,7 @@ import { keepFocus } from './keyboard.ts';
 import { marksOf, saidOf } from './marked.ts';
 import { Badges } from './marks.tsx';
 import { PhotoSteps } from './photo-steps.tsx';
-import { ShortcutsButton } from './shortcuts.tsx';
+import { Shortcuts, ShortcutsButton } from './shortcuts.tsx';
 import type { Comparing } from './use-comparing.ts';
 import { Arrows, Strip } from './versions.tsx';
 import { ZoomControls } from './zoom-controls.tsx';
@@ -314,6 +314,11 @@ export const FullScreen = ({
           </p>
         )}
       </footer>
+      <Shortcuts
+        id={shortcuts}
+        isFull={true}
+        labels={photo.edits.map(({ label }) => label)}
+      />
     </div>
   );
 };
