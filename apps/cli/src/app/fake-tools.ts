@@ -201,8 +201,7 @@ const identified = (file: string): string => {
   return `${Math.round(width * scale)} ${Math.round(height * scale)}`;
 };
 
-/** A picture of the given size, which says its size. */
-export const sizedPicture = (
+const sizedPicture = (
   bytes: string,
   { width, height }: { readonly width: number; readonly height: number },
 ) => `${bytes}#size=${width} ${height}`;

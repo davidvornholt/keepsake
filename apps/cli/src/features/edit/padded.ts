@@ -30,14 +30,6 @@ type Wanted = {
 const isPadded = (size: Size, frame: Size): boolean =>
   frame.width !== size.width || frame.height !== size.height;
 
-/**
- * Whether a frame read from a version is the picture's, within one of the
- * version's own pixels.
- */
-const isPictureWithin = (size: Size, frame: Size, pixel: number): boolean =>
-  Math.abs(frame.width - size.width) <= pixel &&
-  Math.abs(frame.height - size.height) <= pixel;
-
 /** The versions the image model makes, at the size of its frame. */
 const edited = Effect.fn('edited')(function* <R>(
   { input, size, prompt }: Wanted,
@@ -76,28 +68,34 @@ const edited = Effect.fn('edited')(function* <R>(
 });
 
 /**
- * The frame a version was made in around a picture of the given size: the
- * version's shape, scaled to just cover the picture. It is read from the
- * version, since an earlier command may have saved it with another image model.
- * `scale` is how many of the picture's pixels one of the version's spans.
+ * The frame a version was made in around a picture of the given size, or
+ * nothing when it shows just the picture. It is read from the version, since
+ * an earlier command may have saved it with another image model: the
+ * version's shape, scaled to just cover the picture. One that is less than one
+ * of the version's pixels off the picture shows just the picture.
  */
-const frameOfVersion = (size: Size, made: Size) => {
+export const paddingOf = (size: Size, made: Size): Frame | undefined => {
   const scale = Math.max(size.width / made.width, size.height / made.height);
   const width = Math.round(made.width * scale);
   const height = Math.round(made.height * scale);
-  const frame: Frame = {
+  if (
+    Math.abs(width - size.width) < scale &&
+    Math.abs(height - size.height) < scale
+  ) {
+    return undefined;
+  }
+  return {
     left: Math.ceil((size.width - width) / half),
     top: Math.ceil((size.height - height) / half),
     width,
     height,
   };
-  return { frame, scale };
 };
 
 /** Cuts a version back to the picture, unless it is already. */
 const cutBack = Effect.fn('cutBack')(function* (version: string, size: Size) {
-  const { frame, scale } = frameOfVersion(size, yield* sizeOf(version));
-  if (isPictureWithin(size, frame, scale)) {
+  const frame = paddingOf(size, yield* sizeOf(version));
+  if (frame === undefined) {
     return;
   }
   yield* atomically(version, (draft) =>

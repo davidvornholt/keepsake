@@ -35,9 +35,12 @@ export type Asking = {
     edit: ImageEdit,
     versions: number,
   ) => HttpClientRequest.HttpClientRequest;
-  /** The versions of a successful answer, with what it cost settled. */
+  /**
+   * The versions in the body of a successful answer, with what it cost
+   * settled.
+   */
   readonly read: (
-    response: HttpClientResponse.HttpClientResponse,
+    body: unknown,
     paid: Paid,
   ) => Effect.Effect<
     ReadonlyArray<Uint8Array>,

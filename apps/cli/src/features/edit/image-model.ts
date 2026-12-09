@@ -15,7 +15,12 @@ import { bytesOf } from '../../shared/prices.ts';
 import { type Paid, Spending } from '../../shared/spending.ts';
 import { toolBytes } from '../../shared/tools.ts';
 import { modelFrame, widestForGptImage } from './geometry.ts';
-import type { Asking, ImageEdit, Reached } from './image-api/asking.ts';
+import {
+  type Asking,
+  type ImageEdit,
+  type Reached,
+  unreadable,
+} from './image-api/asking.ts';
 import { openAiAsking } from './image-api/openai.ts';
 import { geminiFrame, vertexAsking } from './image-api/vertex.ts';
 
@@ -101,7 +106,14 @@ const asker = Effect.fn('asker')(function* (model: string, asking: Asking) {
   const client = yield* HttpClient.HttpClient;
   const spending = yield* Spending;
   const turns = yield* Semaphore.make(concurrency);
-  return (wanted: ImageEdit, versions: number, name: string) => {
+  return <A, R>(
+    wanted: ImageEdit,
+    versions: number,
+    name: string,
+    kept: (
+      drawn: ReadonlyArray<Uint8Array>,
+    ) => Effect.Effect<A, ModelFailed | StoreFailed, R>,
+  ) => {
     const size = {
       text: bytesOf(wanted.prompt) + bytesOf(name),
       pictures: 1,
@@ -128,18 +140,24 @@ const asker = Effect.fn('asker')(function* (model: string, asking: Asking) {
           Effect.tap((response) =>
             response.status === okStatus ? paid.answered : Effect.void,
           ),
-        ),
-      ).pipe(
-        Effect.flatMap(
-          (
-            response,
-          ): Effect.Effect<
-            ReadonlyArray<Uint8Array>,
-            ModelFailed | PhotoRefused | TryLater | StoreFailed
-          > =>
-            response.status === okStatus
-              ? asking.read(response, paid)
-              : asking.problem(response),
+          Effect.flatMap(
+            (
+              response,
+            ): Effect.Effect<
+              A,
+              ModelFailed | PhotoRefused | TryLater | StoreFailed,
+              R
+            > =>
+              response.status === okStatus
+                ? restore(response.json).pipe(
+                    Effect.mapError(unreadable(model, paid)),
+                    // Once the answer is read, nothing stops it before its
+                    // versions are kept, since they were paid for.
+                    Effect.flatMap((body) => asking.read(body, paid)),
+                    Effect.flatMap(kept),
+                  )
+                : restore(asking.problem(response)),
+          ),
         ),
       );
     return spending.paying(model, size, once).pipe(
@@ -228,12 +246,9 @@ export class ImageModel extends Context.Service<
               split(wanted.versions, asking.perRequest(wanted.versions)),
               (versions) =>
                 Effect.result(
-                  ask(wanted, versions, name.model).pipe(
-                    Effect.flatMap((drawn) =>
-                      sized(drawn, wanted.size).pipe(
-                        Effect.tap((scaled) => Effect.forEach(scaled, keep)),
-                        Effect.uninterruptible,
-                      ),
+                  ask(wanted, versions, name.model, (drawn) =>
+                    sized(drawn, wanted.size).pipe(
+                      Effect.tap((scaled) => Effect.forEach(scaled, keep)),
                     ),
                   ),
                 ),

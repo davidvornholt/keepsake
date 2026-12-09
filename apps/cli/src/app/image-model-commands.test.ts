@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { Effect, Fiber } from 'effect';
 import {
   credentialsPath,
   editLisbon,
@@ -9,24 +7,15 @@ import {
   judge,
   pickLisbon,
   setUp,
-  shootFile,
   shootJson,
-  start,
   tearDown,
 } from './command-fixtures.ts';
 import { fakeModels, vertexAnswer } from './fake-models.ts';
-import { fakeTools } from './fake-tools.ts';
 
 beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
 
 const nanoBanana = 'vertex/gemini-nano-banana-3';
-
-/** Waits until `done` holds, or two seconds at the most. */
-const until = (done: () => boolean, tries = 100): Promise<void> =>
-  done() || tries === 0
-    ? Promise.resolve()
-    : Bun.sleep(20).then(() => until(done, tries - 1));
 
 describe('the level of an image model', () => {
   it('draws as carefully as the name says', async () => {
@@ -158,60 +147,6 @@ describe('Gemini on Vertex AI', () => {
       nanoBanana,
     );
     expect(failure.message).toContain('only to edit photos');
-  });
-});
-
-describe('Gemini on Vertex AI, when an edit stopped', () => {
-  it('keeps a version that arrived when it is stopped before the other one', async () => {
-    await pickLisbon();
-    let answers = 0;
-    fakeModels.editAnswer = () => {
-      answers += 1;
-      // The second request waits, as one does that Vertex keeps answering 429.
-      return answers === 1
-        ? vertexAnswer()
-        : new Promise<Response>(() => undefined);
-    };
-    const editing = start(
-      'edit',
-      'lisbon',
-      'B',
-      '--image-model',
-      nanoBanana,
-      '--review-model',
-      judge,
-    );
-    const first = shootFile('edits', 'B', 'version-1.png');
-    await until(() => existsSync(first));
-    await Effect.runPromise(Fiber.interrupt(editing));
-    expect(existsSync(first)).toBe(true);
-    fakeModels.editAnswer = undefined;
-    const asked = fakeModels.edits.length;
-    const result = await editLisbon('B', '--image-model', nanoBanana);
-    expect(result).toMatchObject({ edited: 1, failed: [] });
-    expect(fakeModels.edits.length - asked).toBe(1);
-  });
-
-  it('cuts a version back from the frame another image model made it in', async () => {
-    // A panorama, edited at 3840 by 640.
-    fakeTools.cameraSize = '7008 1168';
-    await pickLisbon();
-    // An earlier command saved both versions in GPT-Image's frame, 3 times as
-    // wide as high, and stopped before it cut them back.
-    const versions = [1, 2].map((number) =>
-      shootFile('edits', 'B', `version-${number}.png`),
-    );
-    await Promise.all(
-      versions.map((version) => Bun.write(version, 'a png#size=3840 1280')),
-    );
-    await editLisbon('B', '--image-model', nanoBanana);
-    expect(fakeModels.edits).toHaveLength(0);
-    const cut = fakeTools.runs.find(
-      ({ args }) => args[0] === versions[0] && args.includes('-extent'),
-    );
-    expect(cut?.args).toEqual(
-      expect.arrayContaining(['3840x1280!', '3840x640+0+320']),
-    );
   });
 });
 

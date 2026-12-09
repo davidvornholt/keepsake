@@ -78,7 +78,14 @@ export const versionsOf = <E, R>(
         }),
       );
     }
+    // A command that asked for more versions of the attempt may have saved
+    // more, which belong to it too, so that no later attempt takes them.
     const there = yield* Effect.filter(numbers, isMade);
+    let next = first + versions;
+    while (yield* isMade(next)) {
+      there.push(next);
+      next += 1;
+    }
     yield* writeJson(Batch, files.batch(number), there);
     return there;
   });
