@@ -84,7 +84,7 @@ const Comparison = ({
         : whole,
     );
   useTitle('Compare edits');
-  useKeys(keysOf(comparing, { onClose: close, onZoom: zoom }));
+  useKeys(keysOf(comparing, { onClose: close, onZoom: zoom, isHeld }));
   useFiles(comparing.photo);
   const answered = photos.filter((one) =>
     comparing.answers.has(one.photo),

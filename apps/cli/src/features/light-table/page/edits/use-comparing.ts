@@ -112,7 +112,8 @@ export const useComparing = (
     turn: (by: -1 | 1) =>
       setShown((now) => (now === null ? null : turned(order, now, by))),
     toggleKept: (label: string) => {
-      if (photo === undefined) {
+      // The answer being saved would put back what the marks were before.
+      if (photo === undefined || isSaving) {
         return;
       }
       const next = new Set(kept);
@@ -205,7 +206,13 @@ export const keysOf = (
   {
     onClose,
     onZoom,
-  }: { readonly onClose: () => void; readonly onZoom: () => void },
+    isHeld,
+  }: {
+    readonly onClose: () => void;
+    readonly onZoom: () => void;
+    /** Whether the camera's crop is held in place of the picture shown. */
+    readonly isHeld: boolean;
+  },
 ): Keys => {
   const { photo, shown } = comparing;
   if (photo === undefined) {
@@ -230,13 +237,16 @@ export const keysOf = (
     return [...both, ['Escape', onClose]];
   }
   const isEdit = labels.includes(shown);
+  // While the camera's crop is held, the picture marked would be another
+  // than the one on screen, so nothing is marked.
+  const marks = (act: () => void) => (isHeld ? undefined : act);
   return [
     ...both,
     ['Escape', () => comparing.show(null)],
     ['ArrowLeft', () => comparing.turn(-1)],
     ['ArrowRight', () => comparing.turn(1)],
-    ['k', isEdit ? () => comparing.toggleKept(shown) : undefined],
+    ['k', isEdit ? marks(() => comparing.toggleKept(shown)) : undefined],
     // The best of the camera's crop is that no edit beats it.
-    ['Enter', () => comparing.choose(isEdit ? shown : null)],
+    ['Enter', marks(() => comparing.choose(isEdit ? shown : null))],
   ];
 };

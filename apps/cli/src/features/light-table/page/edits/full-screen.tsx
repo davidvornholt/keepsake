@@ -320,8 +320,9 @@ export const FullScreen = ({
   const seen = isHeld && shown !== 'camera' ? 'camera' : shown;
   const one = pictures.find((each) => each.shown === seen);
   const marked = pictures.find((each) => each.shown === shown);
+  // A problem saving stays in sight, also when the pointer rests.
   const fade = `transition-opacity duration-300 motion-reduce:duration-[1ms] focus-within:opacity-100 hover:opacity-100 ${
-    isQuiet ? 'pointer-events-none opacity-0' : ''
+    isQuiet && comparing.problem === null ? 'pointer-events-none opacity-0' : ''
   }`;
 
   return (

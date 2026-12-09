@@ -10,6 +10,9 @@ const question = 'Which edits would you keep, and which is best?';
 const otherModel = 'openai/gpt-image-2.6@high';
 const cameraName = 'The camera’s crop';
 
+/** A copy of a picture at a width, rather than its file. */
+const aCopy = /width=/u;
+
 const fullScreen = (page: Page) => page.getByRole('dialog');
 
 /** Which picture the label in the corner says is on screen, and its marks. */
@@ -23,8 +26,63 @@ const lit = (page: Page, name: string) =>
 const placeOf = (page: Page) =>
   fullScreen(page).locator('img:visible').boundingBox();
 
+/** The file the picture on screen is shown from, once it is the file itself. */
+const fileOf = async (page: Page) => {
+  const src = fullScreen(page).locator('img:visible');
+  await expect(src).not.toHaveAttribute('src', aCopy);
+  return src.getAttribute('src');
+};
+
+/** Lets the page draw what the last key changed. */
+const drawn = (page: Page) =>
+  page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+
 const isWholeScreen = (page: Page) =>
   page.evaluate(() => document.fullscreenElement?.role === 'dialog');
+
+/**
+ * Marks edit A of the first photo best, full screen, past two ways a mark
+ * could go astray: while the camera's crop is held in its place, which is
+ * then on screen, and while the best is being saved, which would put the
+ * marks back as they were.
+ */
+const marksBestFullScreen = async (page: Page) => {
+  const saves: Array<string> = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') {
+      saves.push(request.url());
+    }
+  });
+  await page.keyboard.down('Space');
+  await expect(label(page)).toHaveText(cameraName);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('k');
+  await page.keyboard.up('Space');
+  await expect(label(page)).toHaveText('Edit A, kept');
+
+  let letSaveGo: () => void = () => undefined;
+  const saveWaits = new Promise<void>((done) => {
+    letSaveGo = done;
+  });
+  const answers = `**/api/comparisons/${comparison}/answers`;
+  await page.route(answers, async (route) => {
+    await saveWaits;
+    await route.continue();
+  });
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('b');
+  await page.keyboard.press('k');
+  await drawn(page);
+  await expect(lit(page, 'Keep edit B')).toHaveCount(0);
+  letSaveGo();
+  await page.keyboard.press('a');
+  await expect(lit(page, 'Best: edit A')).toBeVisible();
+  await page.unroute(answers);
+  await page.keyboard.press('b');
+  await expect(lit(page, 'Keep edit B')).toHaveCount(0);
+  await page.keyboard.press('a');
+  expect(saves).toHaveLength(1);
+};
 
 test('judges the edits of two photos blind, then shows which model did best', async ({
   page,
@@ -42,13 +100,17 @@ test('judges the edits of two photos blind, then shows which model did best', as
   await expect(fullScreen(page)).toBeVisible();
   await expect(label(page)).toHaveText('Edit B');
   await expect.poll(() => isWholeScreen(page)).toBe(true);
+  const fitted = await placeOf(page);
+  const fileB = await fileOf(page);
   await fullScreen(page)
     .getByRole('img', { name: 'Edit B' })
     .click({ position: { x: 500, y: 300 } });
+  await expect.poll(() => placeOf(page)).not.toEqual(fitted);
   const zoomed = await placeOf(page);
   await page.keyboard.press('ArrowRight');
   await expect(label(page)).toHaveText('Edit C');
   expect(await placeOf(page)).toEqual(zoomed);
+  expect(await fileOf(page)).not.toBe(fileB);
   await page.keyboard.press('0');
   await expect(label(page)).toHaveText(cameraName);
   expect(await placeOf(page)).toEqual(zoomed);
@@ -70,8 +132,8 @@ test('judges the edits of two photos blind, then shows which model did best', as
   await expect(label(page)).toHaveText('Edit A');
   await page.keyboard.press('Shift+ArrowLeft');
   await expect(fullScreen(page)).toContainText('Photo 1 of 2');
-  await page.keyboard.press('Enter');
-  await expect(lit(page, 'Best: edit A')).toBeVisible();
+
+  await marksBestFullScreen(page);
   await expect(label(page)).toHaveText('Edit A, kept, best');
   await expect(fullScreen(page)).toContainText('Photo 1 of 2');
 
