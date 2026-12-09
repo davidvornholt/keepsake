@@ -175,6 +175,21 @@ const asker = Effect.fn('asker')(function* (model: string, asking: Asking) {
   };
 });
 
+/**
+ * What stops an edit of which `made` versions were made, despite the failures
+ * of its other requests. A file that can't be written stops it all the same,
+ * before anything else, and so does a budget that covered only some of the
+ * requests: the owner is asked for more, and the next command asks only for
+ * the versions that are missing. Any failure stops an edit that made nothing.
+ */
+export const stopOf = <E extends { readonly _tag: string }>(
+  failures: ReadonlyArray<E>,
+  made: number,
+): E | undefined =>
+  failures.find(({ _tag }) => _tag === 'StoreFailed') ??
+  failures.find(({ _tag }) => _tag === 'OverBudget') ??
+  (made === 0 ? failures[0] : undefined);
+
 /** The model that edits photos in this command. */
 export class ImageModel extends Context.Service<
   ImageModel,
@@ -262,10 +277,7 @@ export class ImageModel extends Context.Service<
             const failures = answers.flatMap((answer) =>
               Result.isFailure(answer) ? [answer.failure] : [],
             );
-            // A file that can't be written stops the edit all the same.
-            const failure =
-              failures.find(({ _tag }) => _tag === 'StoreFailed') ??
-              (made.length === 0 ? failures[0] : undefined);
+            const failure = stopOf(failures, made.length);
             if (failure !== undefined) {
               return yield* Effect.fail(failure);
             }
