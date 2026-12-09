@@ -28,13 +28,43 @@ export type { ImageEdit } from './image-api/asking.ts';
 
 /** How many requests run at once; image models allow only a few. */
 const concurrency = 3;
-const retries = 8;
 const growth = 1.5;
-const backoff = Schedule.exponential('10 seconds', growth).pipe(
-  Schedule.jittered,
-);
+const firstWait = '10 seconds';
+const usualRetries = 8;
+
+/** How often and how long a request is asked again while the model is busy. */
+type Patience = {
+  readonly retries: number;
+  readonly schedule: Schedule.Schedule<unknown>;
+  /** How long that takes, for the owner. */
+  readonly spread: string;
+};
+
+/**
+ * Vertex AI shares its capacity among everyone who uses it, and answers 429
+ * for many minutes at a time, so it is asked again for about half an hour, at
+ * most every two minutes. Others are asked again for about eight minutes.
+ */
+export const patienceWith = (provider: ImageProvider): Patience =>
+  provider === 'vertex'
+    ? {
+        retries: 20,
+        schedule: Schedule.min([
+          Schedule.exponential(firstWait, growth),
+          Schedule.spaced('2 minutes'),
+        ]).pipe(Schedule.jittered),
+        spread: 'about half an hour',
+      }
+    : {
+        retries: usualRetries,
+        schedule: Schedule.exponential(firstWait, growth).pipe(
+          Schedule.jittered,
+        ),
+        spread: 'about eight minutes',
+      };
 
 const okStatus = 200;
+const lastStop = /\.$/u;
 
 /** The levels an image model works at, and the one it works at by default. */
 const levels = {
@@ -102,7 +132,11 @@ const split = (versions: number, perRequest: number) =>
   );
 
 /** One request for some of the versions, within the budget and the turns. */
-const asker = Effect.fn('asker')(function* (model: string, asking: Asking) {
+const asker = Effect.fn('asker')(function* (
+  model: string,
+  asking: Asking,
+  { retries, schedule, spread }: Patience,
+) {
   const client = yield* HttpClient.HttpClient;
   const spending = yield* Spending;
   const turns = yield* Semaphore.make(concurrency);
@@ -119,6 +153,9 @@ const asker = Effect.fn('asker')(function* (model: string, asking: Asking) {
       pictures: 1,
       versions,
     };
+    // A try whose connection broke off may have been paid for, so it is
+    // asked again only as often as other models are, even of a patient one.
+    let broken = 0;
     // Each try is paid for, so each has to fit into the budget.
     const once = (paid: Paid) =>
       Effect.uninterruptibleMask((restore) =>
@@ -126,15 +163,19 @@ const asker = Effect.fn('asker')(function* (model: string, asking: Asking) {
           // One that ends without an answer may have been paid for, so it is
           // counted at the most before it is asked for again.
           Effect.onInterrupt(() => Effect.ignore(paid.answered)),
-          Effect.catch((error) =>
-            (mayBePaidFor(error) ? paid.answered : Effect.void).pipe(
+          Effect.catch((error) => {
+            broken += 1;
+            const message = `${model}: ${error.message}`;
+            return (mayBePaidFor(error) ? paid.answered : Effect.void).pipe(
               Effect.andThen(
                 Effect.fail(
-                  new TryLater({ message: `${model}: ${error.message}` }),
+                  broken > usualRetries
+                    ? new ModelFailed({ message })
+                    : new TryLater({ message }),
                 ),
               ),
-            ),
-          ),
+            );
+          }),
           // It is counted once its answer begins, so that it stays counted
           // when reading the answer is interrupted.
           Effect.tap((response) =>
@@ -165,11 +206,15 @@ const asker = Effect.fn('asker')(function* (model: string, asking: Asking) {
       turns.withPermits(1),
       Effect.retry({
         while: (error) => error._tag === 'TryLater',
-        schedule: backoff,
+        schedule,
         times: retries,
       }),
       Effect.catchTag('TryLater', ({ message }) =>
-        Effect.fail(new ModelFailed({ message })),
+        Effect.fail(
+          new ModelFailed({
+            message: `${message.replace(lastStop, '')}. keepsake asked ${retries + 1} times over ${spread}; asking again later usually works.`,
+          }),
+        ),
       ),
     );
   };
@@ -228,7 +273,7 @@ export class ImageModel extends Context.Service<
       Effect.gen(function* () {
         const name = yield* imageModelAccess(model);
         const asking = askingFor(model, name);
-        const ask = yield* asker(model, asking);
+        const ask = yield* asker(model, asking, patienceWith(name.provider));
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         // A model that draws in sizes of its own has its versions scaled.
         const sized = (
