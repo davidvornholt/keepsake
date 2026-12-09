@@ -3,6 +3,7 @@ import type { ComparisonView, EditAnswer } from '../../contract.ts';
 import { saveEditAnswer } from '../data/api.ts';
 import type { Keys } from '../ui/keys.ts';
 import { answerOf, nextOpen, type Shown, turned } from './answering.ts';
+import { draftOf, keepDraft } from './drafts.ts';
 import { type Look, whole } from './zoom.ts';
 
 // Where the owner is in the comparison, what is shown, and what each answer
@@ -27,8 +28,10 @@ export const useComparing = (
   );
   const [at, setAt] = useState(() => nextOpen(photos, answers, -1));
   const photo = photos[at];
-  const keptOf = (index: number) =>
-    new Set(answers.get(photos[index]?.photo ?? '')?.kept ?? []);
+  const keptOf = (index: number): ReadonlySet<string> => {
+    const name = photos[index]?.photo ?? '';
+    return draftOf(view.id, name) ?? new Set(answers.get(name)?.kept ?? []);
+  };
   const [kept, setKept] = useState<ReadonlySet<string>>(() => keptOf(at));
   /** The picture shown large, or null while all lie side by side. */
   const [shown, setShown] = useState<Shown | null>(null);
@@ -53,6 +56,7 @@ export const useComparing = (
     setIsSaving(true);
     try {
       await saveEditAnswer(view.id, given);
+      keepDraft(view.id, photo.photo, null);
       const known = new Map(answers).set(photo.photo, given);
       setAnswers(known);
       const next = nextOpen(photos, known, at);
@@ -86,14 +90,16 @@ export const useComparing = (
     show: setShown,
     turn: (by: -1 | 1) =>
       setShown((now) => (now === null ? null : turned(order, now, by))),
-    toggleKept: (label: string) =>
-      setKept((now) => {
-        const next = new Set(now);
-        if (!next.delete(label)) {
-          next.add(label);
-        }
-        return next;
-      }),
+    toggleKept: (label: string) => {
+      const next = new Set(kept);
+      if (!next.delete(label)) {
+        next.add(label);
+      }
+      setKept(next);
+      if (photo !== undefined) {
+        keepDraft(view.id, photo.photo, next);
+      }
+    },
     choose: (best: string | null) => {
       answer(best).catch(() => setIsSaving(false));
     },

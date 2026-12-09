@@ -33,10 +33,13 @@ test('judges the edits of two photos blind, then shows which model did best', as
   await page.keyboard.press('k');
   await expect(pressed(page, 'Keep edit B')).toBeVisible();
   await scan(page);
+  await page.reload();
+  await expect(page.getByText('Photo 1 of 2')).toBeVisible();
+  await expect(pressed(page, 'Keep edit B')).toBeVisible();
+  await page.keyboard.press('b');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Photo 2 of 2')).toBeVisible();
 
-  // What was said is kept.
   await page.reload();
   await expect(page.getByText('Photo 2 of 2')).toBeVisible();
   await page.keyboard.press('Backspace');
