@@ -1,5 +1,6 @@
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { mainButton, sideButton } from '../ui/classes.ts';
+import { keepFocus } from './keyboard.ts';
 import type { Comparing } from './use-comparing.ts';
 
 // Going from one photo to another, which is a step through the comparison,
@@ -103,6 +104,7 @@ export const PhotoSteps = ({
         className={step}
         disabled={at === 0 || isSaving}
         onClick={comparing.back}
+        onMouseDown={keepFocus}
         title="Previous photo (Shift+← or Backspace)"
         type="button"
       >
@@ -128,6 +130,7 @@ export const PhotoSteps = ({
         className={`${step} ${ahead === count ? 'invisible' : ''}`}
         disabled={ahead === at || ahead === count || isSaving}
         onClick={comparing.forward}
+        onMouseDown={keepFocus}
         title={`${next} photo (Shift+→)`}
         type="button"
       >

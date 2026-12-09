@@ -1,5 +1,6 @@
 import { CircleHelp } from 'lucide-react';
 import { iconButton } from '../ui/classes.ts';
+import { keepFocus } from './keyboard.ts';
 import { cameraKey } from './use-comparing.ts';
 
 // The keys, for whoever wants them: everything they do can be done with the
@@ -11,6 +12,7 @@ export const ShortcutsButton = ({ id }: { readonly id: string }) => (
     aria-keyshortcuts="?"
     aria-label="Keyboard shortcuts"
     className={`${iconButton} pointer-coarse:hidden`}
+    onMouseDown={keepFocus}
     popoverTarget={id}
     title="Keyboard shortcuts (?)"
     type="button"

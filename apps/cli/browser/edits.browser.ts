@@ -335,6 +335,9 @@ test('judges the edits of two photos with the mouse alone', async ({
   // the results once each photo has a best.
   await fullScreen(page).getByRole('button', { name: 'Next photo' }).click();
   await expect(fullScreen(page)).toContainText('Photo 2 of 2');
+  // A click leaves the keyboard on the picture, so Enter answers rather
+  // than going to the next photo again.
+  await expect(fullScreen(page)).toBeFocused();
   await expect(
     fullScreen(page).getByText('Needs a best to count'),
   ).toBeVisible();
