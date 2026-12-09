@@ -1,13 +1,30 @@
+import { mobileDeviceTag } from '@davidvornholt/browser-testing/playwright-config';
 import { expect, test } from '@playwright/test';
-import { comparison } from './made-up/comparison.ts';
-import { pressed, scan, title } from './page.ts';
+import { comparison, twoComparison } from './made-up/comparison.ts';
+import { type Page, pressed, scan, title } from './page.ts';
 
 // Comparing the edits that image models made of the same photos, blind: the
 // owner sees which model made which only once every photo is answered.
 
 const question = 'Which edits would you keep, and which is best?';
 const otherModel = 'openai/gpt-image-2.6@high';
-const fullSize = /^Full size/u;
+const cameraName = 'The camera’s crop';
+
+const fullScreen = (page: Page) => page.getByRole('dialog');
+
+/** Which picture the label in the corner says is on screen, and its marks. */
+const label = (page: Page) => fullScreen(page).locator('[aria-live] .sr-only');
+
+/** A button full screen that is pressed. */
+const lit = (page: Page, name: string) =>
+  fullScreen(page).getByRole('button', { name, pressed: true });
+
+/** Where the picture on screen lies, which turning must not move. */
+const placeOf = (page: Page) =>
+  fullScreen(page).locator('img:visible').boundingBox();
+
+const isWholeScreen = (page: Page) =>
+  page.evaluate(() => document.fullscreenElement?.role === 'dialog');
 
 test('judges the edits of two photos blind, then shows which model did best', async ({
   page,
@@ -19,37 +36,137 @@ test('judges the edits of two photos blind, then shows which model did best', as
   await expect(page.getByText(otherModel)).toHaveCount(0);
   await scan(page);
 
-  // One edit large, at its own pixels, with the camera's crop held in place.
+  // One edit fills the screen, and the others take its place as they are
+  // turned to, as closely looked at and at the same spot.
   await page.keyboard.press('b');
-  await expect(page.getByRole('img', { name: 'Edit B' })).toBeVisible();
-  await page.keyboard.press('z');
-  await expect(pressed(page, fullSize)).toBeVisible();
+  await expect(fullScreen(page)).toBeVisible();
+  await expect(label(page)).toHaveText('Edit B');
+  await expect.poll(() => isWholeScreen(page)).toBe(true);
+  await fullScreen(page)
+    .getByRole('img', { name: 'Edit B' })
+    .click({ position: { x: 500, y: 300 } });
+  const zoomed = await placeOf(page);
+  await page.keyboard.press('ArrowRight');
+  await expect(label(page)).toHaveText('Edit C');
+  expect(await placeOf(page)).toEqual(zoomed);
+  await page.keyboard.press('0');
+  await expect(label(page)).toHaveText(cameraName);
+  expect(await placeOf(page)).toEqual(zoomed);
+  await page.keyboard.press('a');
+  await expect(label(page)).toHaveText('Edit A');
+  expect(await placeOf(page)).toEqual(zoomed);
   await page.keyboard.down('Space');
-  await expect(
-    page.getByRole('img', { name: 'The camera’s crop' }),
-  ).toBeVisible();
+  await expect(label(page)).toHaveText(cameraName);
   await page.keyboard.up('Space');
-  await expect(page.getByRole('img', { name: 'Edit B' })).toBeVisible();
+  await expect(label(page)).toHaveText('Edit A');
   await page.keyboard.press('k');
-  await expect(pressed(page, 'Keep edit B')).toBeVisible();
+  await expect(label(page)).toHaveText('Edit A, kept');
+  await expect(lit(page, 'Keep edit A')).toBeVisible();
   await scan(page);
-  await page.reload();
-  await expect(page.getByText('Photo 1 of 2')).toBeVisible();
-  await expect(pressed(page, 'Keep edit B')).toBeVisible();
-  await page.keyboard.press('b');
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('Photo 2 of 2')).toBeVisible();
 
+  // To the other photo and back, still full screen, with the mark kept.
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(fullScreen(page)).toContainText('Photo 2 of 2');
+  await expect(label(page)).toHaveText('Edit A');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(fullScreen(page)).toContainText('Photo 1 of 2');
+  await page.keyboard.press('Enter');
+  await expect(lit(page, 'Best: edit A')).toBeVisible();
+  await expect(label(page)).toHaveText('Edit A, kept, best');
+  await expect(fullScreen(page)).toContainText('Photo 1 of 2');
+
+  // Back to all of them, marked the same.
+  await page.keyboard.press('Escape');
+  await expect(fullScreen(page)).toBeHidden();
+  expect(await isWholeScreen(page)).toBe(false);
+  await expect(
+    page.getByRole('button', { name: 'Show Edit A full screen, kept' }),
+  ).toBeFocused();
+  await expect(pressed(page, 'Keep edit A')).toBeVisible();
+  await expect(pressed(page, 'Best: edit A')).toBeVisible();
+  await scan(page);
+
+  // A mark made before the best is chosen outlasts a reload.
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(page.getByText('Photo 2 of 2')).toBeVisible();
+  await page.getByRole('button', { name: 'Keep edit B' }).click();
   await page.reload();
   await expect(page.getByText('Photo 2 of 2')).toBeVisible();
+  await expect(pressed(page, 'Keep edit B')).toBeVisible();
   await page.keyboard.press('Backspace');
-  await expect(pressed(page, 'Best: edit B')).toBeVisible();
+  await expect(pressed(page, 'Best: edit A')).toBeVisible();
   await page.keyboard.press('n');
   await expect(page.getByText('Photo 2 of 2')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Keep edit A' }).click();
   await page.getByRole('button', { name: 'None beats the camera' }).click();
   await expect(title(page)).toHaveText('All 2 photos are judged.');
   await expect(page.getByRole('table')).toContainText(otherModel);
+  await scan(page);
+});
+
+/** A finger moving across the screen from one point to another. */
+const swipe = async (
+  page: Page,
+  from: { readonly x: number; readonly y: number },
+  to: { readonly x: number; readonly y: number },
+) => {
+  const session = await page.context().newCDPSession(page);
+  const steps = 6;
+  const touch = (
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    at: typeof from | null,
+  ) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: at === null ? [] : [{ x: at.x, y: at.y }],
+    });
+  await touch('touchStart', from);
+  for (let step = 1; step <= steps; step += 1) {
+    await touch('touchMove', {
+      x: from.x + ((to.x - from.x) * step) / steps,
+      y: from.y + ((to.y - from.y) * step) / steps,
+    });
+  }
+  await touch('touchEnd', null);
+  await session.detach();
+};
+
+test('turns to another edit full screen with a finger, and marks it', {
+  tag: mobileDeviceTag,
+}, async ({ page }) => {
+  await page.goto(`/?edits=${twoComparison}`);
+  await expect(title(page)).toHaveText(question);
+  await page.getByRole('button', { name: 'Show Edit A full screen' }).click();
+  await expect(label(page)).toHaveText('Edit A');
+  await scan(page);
+
+  const size = page.viewportSize() ?? { width: 0, height: 0 };
+  const middle = { x: size.width / 2, y: size.height / 2 };
+  await swipe(
+    page,
+    { ...middle, x: middle.x + 100 },
+    {
+      ...middle,
+      x: middle.x - 100,
+    },
+  );
+  await expect(label(page)).toHaveText('Edit B');
+  await swipe(
+    page,
+    { ...middle, x: middle.x - 100 },
+    {
+      ...middle,
+      x: middle.x + 100,
+    },
+  );
+  await expect(label(page)).toHaveText('Edit A');
+
+  await fullScreen(page).getByRole('button', { name: 'Keep edit A' }).click();
+  await expect(label(page)).toHaveText('Edit A, kept');
+  await fullScreen(page)
+    .getByRole('button', { name: 'Back to all pictures' })
+    .click();
+  await expect(fullScreen(page)).toBeHidden();
+  await expect(pressed(page, 'Keep edit A')).toBeVisible();
   await scan(page);
 });

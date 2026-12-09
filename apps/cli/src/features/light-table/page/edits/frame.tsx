@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Picture } from '../../contract.ts';
 import { blurOf } from '../data/pictures.ts';
-import { usePicture } from '../photo/use-picture.ts';
+import { useFile, usePicture } from '../photo/use-picture.ts';
 import type { Rect } from '../sheet/layout.ts';
 import { Img, Placed } from '../ui/placed.tsx';
 import {
@@ -14,20 +14,30 @@ import {
 } from './zoom.ts';
 
 // A picture in a frame that is dragged and zoomed like the others: what is
-// done to one look is done to all of them.
+// done to one look is done to all of them. A frame can hold several pictures
+// in the same place, one of them seen, so that turning to another moves
+// nothing and waits for nothing.
 
 /** How far a pointer moves before a click becomes a drag, in pixels. */
 const dragFrom = 4;
+/** How far a finger moves sideways over the whole picture to turn to another. */
+const swipeFrom = 48;
 /** How much one step of the wheel zooms. */
 const wheelStep = 1.0015;
 
 type Size = { readonly width: number; readonly height: number };
 
+/** A picture the frame holds, by what it is. */
+export type Layered = { readonly id: string; readonly picture: Picture };
+
 type Props = {
-  readonly picture: Picture;
-  /** Shown in its place while `isUnder` is true, from the same pixels on. */
-  readonly under: Picture | null;
-  readonly isUnder: boolean;
+  readonly pictures: ReadonlyArray<Layered>;
+  /** The id of the picture seen; the others wait unseen in the same place. */
+  readonly seen: string;
+  /** Whether the pictures are shown from their files, at every pixel they have. */
+  readonly isFull?: boolean;
+  /** A finger moved sideways over the whole picture: to the one after, or before. */
+  readonly onSwipe?: (by: -1 | 1) => void;
   /** The size all pictures of the photo are shown in. */
   readonly size: Size;
   readonly rect: Rect;
@@ -38,6 +48,7 @@ type Props = {
 
 type Drag = {
   readonly pointer: number;
+  readonly from: { readonly x: number; readonly y: number };
   x: number;
   y: number;
   isMoving: boolean;
@@ -47,13 +58,18 @@ type Drag = {
 const Layer = ({
   picture,
   place,
-  isHidden = false,
+  isHidden,
+  isFull,
 }: {
   readonly picture: Picture;
   readonly place: ReturnType<typeof placeOf>;
-  readonly isHidden?: boolean;
+  readonly isHidden: boolean;
+  readonly isFull: boolean;
 }) => {
-  const src = usePicture(picture, place.width * globalThis.devicePixelRatio);
+  const copy = usePicture(picture, place.width * globalThis.devicePixelRatio);
+  // The file itself shows what a copy may smooth over, such as artifacts.
+  const file = useFile(isFull ? picture : null, true);
+  const src = file ?? copy;
   return (
     <Placed
       blur={blurOf(picture)}
@@ -66,9 +82,10 @@ const Layer = ({
 };
 
 export const Frame = ({
-  picture,
-  under,
-  isUnder,
+  pictures,
+  seen,
+  isFull = false,
+  onSwipe,
   size,
   rect,
   name,
@@ -126,6 +143,7 @@ export const Frame = ({
           event.currentTarget.setPointerCapture(event.pointerId);
           dragRef.current = {
             pointer: event.pointerId,
+            from: { x: event.clientX, y: event.clientY },
             x: event.clientX,
             y: event.clientY,
             isMoving: false,
@@ -152,16 +170,35 @@ export const Frame = ({
           const was = dragRef.current;
           dragRef.current = null;
           setIsDragging(false);
-          if (was !== null && !was.isMoving) {
+          if (was === null) {
+            return;
+          }
+          if (!was.isMoving) {
             const at = pointIn(event);
             onLook((before) => toggled(before, at, sizes));
+            return;
+          }
+          const by = event.clientX - was.from.x;
+          const isSideways =
+            Math.abs(by) > swipeFrom &&
+            Math.abs(by) > Math.abs(event.clientY - was.from.y);
+          // Over the whole picture a drag moves nothing, so it turns.
+          if (onSwipe !== undefined && look.scale === null && isSideways) {
+            onSwipe(by < 0 ? 1 : -1);
           }
         }}
         ref={frameRef}
         role="img"
       >
-        {under === null ? null : <Layer picture={under} place={place} />}
-        <Layer isHidden={isUnder} picture={picture} place={place} />
+        {pictures.map(({ id, picture }) => (
+          <Layer
+            isFull={isFull}
+            isHidden={id !== seen}
+            key={id}
+            picture={picture}
+            place={place}
+          />
+        ))}
       </div>
     </Placed>
   );

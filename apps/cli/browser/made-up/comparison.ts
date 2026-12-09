@@ -28,16 +28,35 @@ export const otherEdits: ReadonlyArray<Wanted> = [
 ];
 
 const shoots = ['tomar', ...otherEdits.map(({ name }) => name)];
+/** A comparison of two of them, for journeys that mustn't share answers. */
+const twoShoots = ['tomar', 'tomar-high'];
 
 /** The name keepsake gives the comparison of these shoots. */
-export const comparison = createHash('sha256')
-  .update(shoots.toSorted().join('\n'))
-  .digest('hex')
-  .slice(0, 10);
+const nameOf = (compared: ReadonlyArray<string>) =>
+  createHash('sha256')
+    .update(compared.toSorted().join('\n'))
+    .digest('hex')
+    .slice(0, 10);
 
-/** Notes the comparison of two of the photos, one that fell back to the camera. */
+export const comparison = nameOf(shoots);
+export const twoComparison = nameOf(twoShoots);
+
+/**
+ * Notes the comparisons of two of the photos, one that fell back to the
+ * camera.
+ */
 export const writeComparison = (data: string) =>
-  Bun.write(
-    join(data, 'keepsake', 'comparisons', comparison, 'comparison.json'),
-    JSON.stringify({ shoots, photos: ['D12', 'D111'] }),
+  Promise.all(
+    [shoots, twoShoots].map((compared) =>
+      Bun.write(
+        join(
+          data,
+          'keepsake',
+          'comparisons',
+          nameOf(compared),
+          'comparison.json',
+        ),
+        JSON.stringify({ shoots: compared, photos: ['D12', 'D111'] }),
+      ),
+    ),
   );

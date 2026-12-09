@@ -77,3 +77,13 @@ export const picturesOf = (photo: Photo): ReadonlyArray<One> => [
     model,
   })),
 ];
+
+type Size = { readonly width: number; readonly height: number };
+
+/** The size all pictures of a photo are shown in: that of the largest. */
+export const sizeOf = (pictures: ReadonlyArray<One>): Size =>
+  pictures.reduce<Size>(
+    (largest, { picture }) =>
+      picture.width > largest.width ? picture : largest,
+    { width: 1, height: 1 },
+  );
