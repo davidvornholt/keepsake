@@ -10,14 +10,14 @@ import {
   TryLater,
 } from '../../shared/errors/errors.ts';
 import { accessTo, mayBePaidFor, modelName } from '../../shared/models.ts';
-import type { Size } from '../../shared/pictures.ts';
+import type { Frame, Size } from '../../shared/pictures.ts';
 import { bytesOf } from '../../shared/prices.ts';
 import { type Paid, Spending } from '../../shared/spending.ts';
 import { toolBytes } from '../../shared/tools.ts';
-import { widestForGptImage } from './geometry.ts';
+import { modelFrame, widestForGptImage } from './geometry.ts';
 import type { Asking, ImageEdit, Reached } from './image-api/asking.ts';
 import { openAiAsking } from './image-api/openai.ts';
-import { vertexAsking, widestForGemini } from './image-api/vertex.ts';
+import { geminiFrame, vertexAsking } from './image-api/vertex.ts';
 
 export type { ImageEdit } from './image-api/asking.ts';
 
@@ -169,11 +169,11 @@ export class ImageModel extends Context.Service<
      */
     readonly timid: boolean;
     /**
-     * How many times its shorter side it draws the longer one at most, so
-     * that a longer picture gets grey on both sides instead of being
+     * The frame it edits a picture of the given size in: the picture, or the
+     * picture with grey on two sides in a shape it draws, so that nothing is
      * stretched.
      */
-    readonly widest: number;
+    readonly frameOf: (size: Size) => Frame;
     /** Edits a photo and returns the versions as PNG files. */
     readonly edit: (
       edit: ImageEdit,
@@ -242,8 +242,10 @@ export class ImageModel extends Context.Service<
         return ImageModel.of({
           model,
           timid: name.provider === 'vertex',
-          widest:
-            name.provider === 'vertex' ? widestForGemini : widestForGptImage,
+          frameOf:
+            name.provider === 'vertex'
+              ? geminiFrame
+              : (size) => modelFrame(size, widestForGptImage),
           edit,
         });
       }),

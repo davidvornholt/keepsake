@@ -110,6 +110,16 @@ describe('keepsake edit, a panorama', () => {
       grey: '2160x3840-760+0',
       kept: '640x3840+760+0',
     },
+    // Gemini draws 3:2 nearest to 16:10, and would stretch it to that.
+    {
+      shape: '16:10',
+      camera: '6000 3750',
+      input: '3632x2272!',
+      edited: '3:2 4K',
+      edges: 'top and bottom edges',
+      grey: '3632x2421+0-74',
+      kept: '3632x2272+0+74',
+    },
   ])(
     'edits all of a $shape one with grey beside it, which it cuts away again',
     async ({ camera, input, edited, edges, grey, kept }) => {

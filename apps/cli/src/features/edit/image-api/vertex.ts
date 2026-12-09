@@ -6,19 +6,41 @@ import {
   PhotoRefused,
   TryLater,
 } from '../../../shared/errors/errors.ts';
-import type { Size } from '../../../shared/pictures.ts';
+import type { Frame, Size } from '../../../shared/pictures.ts';
 import type { Usage } from '../../../shared/prices.ts';
 import { type Asking, isPassing, type Reached, unreadable } from './asking.ts';
-
-/** How many times its shorter side Gemini draws the longer one at most. */
-export const widestForGemini = Math.max(...aspectNames.map(ratioOf));
 
 /** The nearest of the shapes keepsake crops to, which Gemini all draws. */
 const shapeOf = ({ width, height }: Size) => {
   const ratio = Math.log(width / height);
   const distance = (aspect: (typeof aspectNames)[number]) =>
     Math.abs(Math.log(ratioOf(aspect)) - ratio);
-  return [...aspectNames].sort((a, b) => distance(a) - distance(b))[0];
+  return [...aspectNames].sort((a, b) => distance(a) - distance(b))[0] ?? '1:1';
+};
+
+/** A shape this far off Gemini's can be drawn in it without being seen. */
+const unseen = 0.01;
+const half = 2;
+
+/**
+ * The frame Gemini edits a picture of the given size in: the picture itself
+ * when it has one of Gemini's shapes, or else the picture with as much grey on
+ * two sides as makes it the nearest of them, which it is drawn in and would
+ * otherwise be stretched to.
+ */
+export const geminiFrame = ({ width, height }: Size): Frame => {
+  const ratio = ratioOf(shapeOf({ width, height }));
+  if (Math.abs(width / height / ratio - 1) <= unseen) {
+    return { left: 0, top: 0, width, height };
+  }
+  const frameWidth = Math.max(width, Math.round(height * ratio));
+  const frameHeight = Math.max(height, Math.round(width / ratio));
+  return {
+    left: Math.ceil((width - frameWidth) / half),
+    top: Math.ceil((height - frameHeight) / half),
+    width: frameWidth,
+    height: frameHeight,
+  };
 };
 
 // Gemini's sizes by the longest side they have at least. keepsake asks for
