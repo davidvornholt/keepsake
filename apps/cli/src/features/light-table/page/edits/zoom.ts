@@ -138,3 +138,8 @@ const nearly = 0.01;
 /** Whether the picture is shown at its own pixels. */
 export const isAtPixels = (look: Look, pixel: number) =>
   look.scale !== null && Math.abs(look.scale - pixel) < pixel * nearly;
+
+/** The look at the picture's own pixels, at the same point of it. */
+export const atPixels =
+  (pixel: number) =>
+  (look: Look): Look => ({ scale: pixel, x: look.x, y: look.y });

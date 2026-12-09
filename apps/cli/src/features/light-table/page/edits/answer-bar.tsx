@@ -1,35 +1,11 @@
-import { Maximize } from 'lucide-react';
+import { Check, Star } from 'lucide-react';
 import { quietButton } from '../ui/classes.ts';
-import { Key } from '../ui/controls.tsx';
 import type { Comparing } from './use-comparing.ts';
 
-// Below the pictures: how closely they are looked at, and the answer about
-// the photo.
+// Below the pictures side by side: the answer about the photo.
 
-const iconSize = 18;
-const tool = `${quietButton} h-10 whitespace-nowrap px-2.5 text-sm hover:bg-raised`;
-
-/** From the whole pictures to their own pixels, and back. */
-export const Zoom = ({
-  isClose,
-  onZoom,
-}: {
-  readonly isClose: boolean;
-  readonly onZoom: () => void;
-}) => (
-  <div className="flex flex-wrap items-center justify-center gap-x-2">
-    <button
-      aria-keyshortcuts="Z"
-      aria-pressed={isClose}
-      className={tool}
-      onClick={onZoom}
-      type="button"
-    >
-      <Maximize aria-hidden="true" size={iconSize} />
-      Full size <Key>Z</Key>
-    </button>
-  </div>
-);
+const iconSize = 16;
+const tool = `${quietButton} h-10 whitespace-nowrap px-2.5 text-sm hover:bg-raised aria-pressed:bg-raised`;
 
 /** Which edits the owner would keep, and the best of them. */
 export const Answer = ({
@@ -59,6 +35,7 @@ export const Answer = ({
             onClick={() => comparing.toggleKept(label)}
             type="button"
           >
+            <Check aria-hidden="true" size={iconSize} strokeWidth={2.5} />
             Keep<span className="sr-only"> edit {label}</span>
           </button>
           <button
@@ -68,6 +45,11 @@ export const Answer = ({
             onClick={() => comparing.choose(label)}
             type="button"
           >
+            <Star
+              aria-hidden="true"
+              fill={given?.best === label ? 'currentColor' : 'none'}
+              size={iconSize}
+            />
             <span className="sr-only">Best: edit {label}</span>
             <span aria-hidden="true">Best</span>
           </button>
@@ -79,9 +61,10 @@ export const Answer = ({
         className={tool}
         disabled={isSaving}
         onClick={() => comparing.choose(null)}
+        title="None beats the camera (N)"
         type="button"
       >
-        None beats the camera <Key>N</Key>
+        None beats the camera
       </button>
       {problem === null ? null : (
         <p className="basis-full text-center text-sm text-wax-red" role="alert">
