@@ -1,6 +1,6 @@
 ---
 name: keepsake
-description: Turn a folder of the user's photos, such as a trip or a birding day, into a small album of finished ones with the keepsake command, which lets vision models choose the best frames, crops and edits them with an image model, and publishes them to Immich. Use when the user wants a shoot culled, its best photos chosen, rated, cropped or edited with AI, or finished photos published, wants to know why a photo is or isn't in the album, has marked, ordered or handed over something on keepsake's page or asks how far that is, gives you a link to that page, or wants to compare how well vision models judge their photos. Not for photos already in Immich, which the photos skill covers.
+description: Turn a folder of the user's photos, such as a trip or a birding day, into a small album of finished ones with the keepsake command, which lets vision models choose the best frames, crops and edits them with an image model, and publishes them to Immich. Use when the user wants a shoot culled, its best photos chosen, rated, cropped or edited with AI, or finished photos published, wants to know why a photo is or isn't in the album, has marked, ordered or handed over something on keepsake's page or asks how far that is, gives you a link to that page, or wants to compare how well vision models judge their photos or how well image models edit them. Not for photos already in Immich, which the photos skill covers.
 ---
 
 # keepsake
@@ -68,3 +68,9 @@ After each of these, and after a mark, `publish` moves the earlier upload to Imm
 - `rankCorrelation` compares the order of all scores with the order of the stars, from -1 to 1.
 
 When two models come out close, let the user rate the moments those two judge differently. Run `cull <shoot> --model <model>` with both, last with the one that should stay the judge of the shoot, then `rate <shoot> --between <model> --between <model>`, and `bench` with both. Only the difference between the two says something then: both get lower numbers on these moments, and a third model looks better than it is next to them.
+
+## Comparing image models
+
+Copy a shoot once per image model, such as with `cp -r`, give each copy its own `name` in its `shoot.json`, and run `edit <copy> --image-model <provider/model>` on each with the same photos. `keepsake rate-edits <shoot> <shoot> …` then asks the user on the page to judge the edits of every photo the shoots all edited: which they would keep in the album and which is best, or that none beats the camera's crop. The edits are labelled A, B, C in an order of their own for each photo, and the page names the models only once every photo is answered. Give them the printed `link`, and never judge for them. The same shoots make the same comparison in any order, so run it again after more edits finished: it adds their photos and keeps the answers.
+
+`--results` adds what the answers so far say about each shoot: how many of its edits the user would keep, how often its edit was best, what the image model cost per edit and per kept edit, and how often the user agreed with keepsake's own review, which keeps an edit as `final` or falls back to the camera.

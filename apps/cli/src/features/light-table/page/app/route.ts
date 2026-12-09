@@ -27,6 +27,8 @@ export type Route =
   | { readonly screen: 'shoots' }
   /** Making an album: of a folder still to be chosen, or of this one. */
   | { readonly screen: 'new'; readonly folder: string | null }
+  /** Comparing the edits that image models made of the same photos. */
+  | { readonly screen: 'edits'; readonly comparison: string }
   | {
       readonly screen: 'sheet' | 'hand-over' | 'news' | 'rate';
       readonly shoot: string;
@@ -89,6 +91,18 @@ const formerly: Readonly<Record<string, (typeof screens)[number]>> = {
   answers: 'news',
 };
 
+/** What the address of the start page shows, by what it asks for. */
+const startOf = (search: URLSearchParams): Route => {
+  const comparison = search.get('edits');
+  if (comparison !== null && comparison !== '') {
+    return { screen: 'edits', comparison };
+  }
+  const folder = search.get('new');
+  return folder === null
+    ? { screen: 'shoots' }
+    : { screen: 'new', folder: folder === '' ? null : folder };
+};
+
 /** What an address shows. */
 export const routeOf = (pathname: string, query: string): Route => {
   const [shoot, kind, ...rest] = pathname
@@ -97,10 +111,7 @@ export const routeOf = (pathname: string, query: string): Route => {
     .map(decoded);
   const search = new URLSearchParams(query);
   if (shoot === undefined) {
-    const folder = search.get('new');
-    return folder === null
-      ? { screen: 'shoots' }
-      : { screen: 'new', folder: folder === '' ? null : folder };
+    return startOf(search);
   }
   const filters = filtersOf(search);
   if (kind === 'photos' && rest.length > 0) {
@@ -142,6 +153,9 @@ const queryOf = (filters: Filters, isPlaced: boolean): string => {
 export const hrefOf = (route: Route): string => {
   if (route.screen === 'shoots') {
     return '/';
+  }
+  if (route.screen === 'edits') {
+    return `/?edits=${encodeURIComponent(route.comparison)}`;
   }
   if (route.screen === 'new') {
     return route.folder === null

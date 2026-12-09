@@ -1,4 +1,6 @@
 import type { Box } from '../../shared/domain.ts';
+import type { EditAnswer } from '../../shared/edit-comparisons.ts';
+import type { EditResults } from '../../shared/edit-results.ts';
 import type { Standing } from '../../shared/standing.ts';
 import type { Choice, Mark } from './schemas.ts';
 
@@ -6,6 +8,8 @@ import type { Choice, Mark } from './schemas.ts';
 // the page needs nothing of the rest of keepsake.
 
 export type { Box } from '../../shared/domain.ts';
+export type { EditAnswer } from '../../shared/edit-comparisons.ts';
+export type { EditResults } from '../../shared/edit-results.ts';
 export type { Standing } from '../../shared/standing.ts';
 export type {
   Choice,
@@ -332,4 +336,27 @@ export type FolderLook = {
     readonly width: number;
     readonly height: number;
   }>;
+};
+
+/**
+ * GET /api/comparisons/<id>: the edits of the same photos by shoots with
+ * other image models, labelled A, B, C… in an order of each photo's own.
+ * Which shoot made an edit is said once every photo is answered.
+ */
+export type ComparisonView = {
+  readonly id: string;
+  readonly photos: ReadonlyArray<{
+    readonly photo: string;
+    /** The camera's picture, cropped as the image model got it. */
+    readonly camera: Picture;
+    readonly edits: ReadonlyArray<{
+      readonly label: string;
+      readonly picture: Picture;
+      readonly shoot: string | null;
+      readonly model: string | null;
+    }>;
+  }>;
+  readonly answers: ReadonlyArray<EditAnswer>;
+  /** Null until every photo is answered. */
+  readonly results: EditResults | null;
 };

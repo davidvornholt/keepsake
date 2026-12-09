@@ -9,6 +9,7 @@ import {
 } from 'effect';
 import { rgbaToThumbHash } from 'thumbhash';
 import { developed } from '../../shared/develop.ts';
+import type { EditFiles } from '../../shared/edit-files.ts';
 import { StoreFailed } from '../../shared/errors/errors.ts';
 import { sizeOf } from '../../shared/pictures.ts';
 import {
@@ -22,10 +23,35 @@ import { toolBytes } from '../../shared/tools.ts';
 import { xdgDirectory } from '../../shared/xdg.ts';
 import { type Picture, pictureWidths } from './contract.ts';
 
-/** The pictures there are of a photo. An earlier one has its file's name. */
-export type Kind = 'preview' | 'camera' | 'final' | `earlier-${string}`;
+/**
+ * The pictures there are of a photo. An earlier one has its file's name; a
+ * version is one that the image model drew, as `edit-files.ts` names it.
+ */
+export type Kind =
+  | 'preview'
+  | 'camera'
+  | 'input'
+  | 'final'
+  | `earlier-${string}`
+  | `version-${string}`;
 
 const earlierPattern = /^earlier-(?<stamp>\d+)$/u;
+const versionPattern = /^version-(?<number>\d+)(?<made>-kept|-mended)?$/u;
+
+/** The file of a version the image model drew, or nothing when it isn't one. */
+const versionFile = (files: EditFiles, kind: string) => {
+  const found = versionPattern.exec(kind)?.groups;
+  if (found?.number === undefined) {
+    return;
+  }
+  const number = Number(found.number);
+  if (found.made === '-kept') {
+    return files.versionWithOriginals(number);
+  }
+  return found.made === '-mended'
+    ? files.versionMended(number)
+    : files.version(number);
+};
 
 /** The file of a picture, or nothing when there can't be one. */
 const fileOf = (open: OpenShoot, photo: string, kind: string) => {
@@ -36,10 +62,11 @@ const fileOf = (open: OpenShoot, photo: string, kind: string) => {
   }
   return kind === 'preview'
     ? open.files.preview(photo)
-    : new Map([
+    : (new Map([
         ['camera', files.camera],
+        ['input', files.input],
         ['final', files.final],
-      ]).get(kind);
+      ]).get(kind) ?? versionFile(files, kind));
 };
 
 const versionBase = 36;

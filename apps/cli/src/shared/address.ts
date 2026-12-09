@@ -57,6 +57,12 @@ export const ratingLink = (shoot: string) =>
     base === null ? null : new URL(`/${shoot}/rate`, base).href,
   );
 
+/** The address where the owner compares the edits of shoots. */
+export const comparisonLink = (id: string) =>
+  Effect.map(address, (base) =>
+    base === null ? null : new URL(`/?edits=${id}`, base).href,
+  );
+
 /** Makes the addresses of photos on the page, if it is being served. */
 export const photoLinks = (shoot: string) =>
   Effect.map(

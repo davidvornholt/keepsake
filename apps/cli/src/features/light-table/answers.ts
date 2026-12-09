@@ -1,10 +1,12 @@
 import { Effect, Option, Schema, type Semaphore } from 'effect';
+import { EditAnswer, saveEditAnswer } from '../../shared/edit-comparisons.ts';
 import { InvalidInput } from '../../shared/errors/errors.ts';
 import { judgeOf } from '../../shared/judge.ts';
 import { RatingAnswer, saveRating } from '../../shared/ratings.ts';
 import { standings } from '../../shared/standing.ts';
 import { type OpenShoot, openShoot } from '../../shared/store.ts';
 import { choose, dismissChoice } from './choices.ts';
+import { comparisonView } from './comparisons.ts';
 import { type Chosen, pictureWidths } from './contract.ts';
 import { setFavorite } from './favorites.ts';
 import { type Folders, lookAtFolder } from './folders.ts';
@@ -251,6 +253,15 @@ export const makeAnswers = (has: Has) => ({
     Effect.gen(function* () {
       const answer = yield* sent(RatingAnswer, request);
       yield* saveRating(yield* openShoot(name), answer);
+      return nothing();
+    }),
+  comparison: (id: string) =>
+    Effect.map(comparisonView(has.shoots, id), (view) =>
+      Response.json(view, { headers: { 'cache-control': 'no-store' } }),
+    ),
+  editAnswer: (id: string, request: Request) =>
+    Effect.gen(function* () {
+      yield* saveEditAnswer(id, yield* sent(EditAnswer, request));
       return nothing();
     }),
 });

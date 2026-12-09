@@ -1,11 +1,13 @@
 import { Effect, Option } from 'effect';
-import { Command, Flag } from 'effect/cli';
+import { Argument, Command, Flag } from 'effect/cli';
 import { compareWithOwner } from '../features/benchmark/benchmark.ts';
 import { judgeMoments } from '../features/cull/cull.ts';
 import { disputedBetween } from '../features/rating/disputed.ts';
 import { sampleOf } from '../features/rating/sample.ts';
-import { ratingLink } from '../shared/address.ts';
+import { comparisonLink, ratingLink } from '../shared/address.ts';
 import type { Moment } from '../shared/domain.ts';
+import { askToCompare } from '../shared/edit-comparisons.ts';
+import { comparisonResults } from '../shared/edit-results.ts';
 import { StepMissing } from '../shared/errors/errors.ts';
 import { judgeOf } from '../shared/judge.ts';
 import { askToRate, readRatings } from '../shared/ratings.ts';
@@ -168,5 +170,37 @@ export const bench = Command.make(
 ).pipe(
   Command.withDescription(
     'Measure how well vision models agree with the ratings: whether they find the best frame of a burst, and whether they score what the owner would keep above the rest',
+  ),
+);
+
+export const rateEdits = Command.make(
+  'rate-edits',
+  {
+    shoots: Argument.String('shoot').pipe(
+      Argument.withDescription(
+        'A shoot that edited the same photos as the others, with another image model or level',
+      ),
+      Argument.variadic({ min: 2 }),
+    ),
+    results: flag(
+      'results',
+      'Also print what the answers so far say about each shoot',
+    ),
+  },
+  ({ shoots, results }) =>
+    Effect.gen(function* () {
+      const comparison = yield* askToCompare(shoots);
+      yield* emit({
+        comparison: comparison.id,
+        link: yield* comparisonLink(comparison.id),
+        shoots: comparison.shoots,
+        photos: comparison.photos.length,
+        answered: comparison.answers.length,
+        ...(results ? yield* comparisonResults(comparison) : {}),
+      });
+    }),
+).pipe(
+  Command.withDescription(
+    "Ask the owner on the page to judge the edits that shoots made of the same photos, without knowing which image model made which: whether they would keep each one, and which is best. With --results, says for each shoot how many edits they would keep, how often its edit was best, what a kept edit cost, and how often they agreed with keepsake's review.",
   ),
 );

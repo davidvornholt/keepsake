@@ -1,3 +1,4 @@
+import { Comparing } from '../edits/comparing.tsx';
 import { NewAlbum } from '../new/new-album.tsx';
 import { Arriving } from '../shoots/arriving.tsx';
 import { Shelf } from '../shoots/shelf.tsx';
@@ -11,6 +12,9 @@ export const App = () => {
     <>
       {route.screen === 'shoots' ? <Shelf /> : null}
       {route.screen === 'new' ? <NewAlbum folder={route.folder} /> : null}
+      {route.screen === 'edits' ? (
+        <Comparing comparison={route.comparison} key={route.comparison} />
+      ) : null}
       {'shoot' in route ? <Shoot key={route.shoot} route={route} /> : null}
       <Arriving shoot={shoot} />
     </>
