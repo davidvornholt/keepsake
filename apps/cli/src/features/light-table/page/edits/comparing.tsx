@@ -10,10 +10,11 @@ import { Key, Meter } from '../ui/controls.tsx';
 import { useKeys } from '../ui/keys.ts';
 import { useSize } from '../ui/use-size.ts';
 import { useTitle } from '../ui/use-title.ts';
-import { Answer, Tools } from './answer-bar.tsx';
+import { Answer, Zoom } from './answer-bar.tsx';
+import { FullScreen } from './full-screen.tsx';
 import { Pictures } from './pictures.tsx';
 import { Results } from './results.tsx';
-import { keysOf, useComparing, useHeld } from './use-comparing.ts';
+import { keysOf, useComparing, useFiles, useHeld } from './use-comparing.ts';
 import { isAtPixels, whole } from './zoom.ts';
 
 // Comparing what image models made of the same photos, without knowing which
@@ -83,64 +84,73 @@ const Comparison = ({
         : whole,
     );
   useTitle('Compare edits');
-  useKeys(keysOf(comparing, { onClose: close, onZoom: zoom }));
-  const answered = photos.filter(({ photo }) =>
-    comparing.answers.has(photo),
+  useKeys(keysOf(comparing, { onClose: close, onZoom: zoom, isHeld }));
+  useFiles(comparing.photo);
+  const answered = photos.filter((one) =>
+    comparing.answers.has(one.photo),
   ).length;
+
+  const { photo, shown } = comparing;
+  const isFull = photo !== undefined && shown !== null;
 
   return (
     <section
       aria-labelledby={questionId}
       className="fixed inset-0 z-30 flex flex-col bg-dark"
     >
-      <header className="flex shrink-0 flex-wrap items-center gap-x-2 px-1.5 sm:min-h-[52px] sm:px-3">
-        <button
-          aria-label="Back to the albums"
-          className={iconButton}
-          onClick={close}
-          title="Back to the albums"
-          type="button"
-        >
-          <X aria-hidden="true" size={iconSize} />
-        </button>
-        <h1
-          aria-live="polite"
-          className="type-name min-w-0 flex-1 px-2 text-[1.0625rem] text-lamp max-sm:order-last max-sm:basis-full max-sm:px-3 max-sm:pb-2.5"
-          id={questionId}
-        >
-          {questionOf(at, photos.length)}
-        </h1>
-        <p className="type-edge tabular flex shrink-0 items-center gap-3 px-2 text-quiet max-sm:ml-auto">
-          <Meter
-            className="w-20 sm:w-28"
-            label={`${answered} of ${photos.length} judged`}
-            share={photos.length === 0 ? 0 : answered / photos.length}
-          />
-          <span>
-            Photo {Math.min(at + 1, photos.length)} of {photos.length}
-          </span>
-        </p>
-      </header>
-      <div className="relative min-h-0 flex-1" ref={mainRef}>
-        {comparing.photo === undefined ? (
-          <Done onBack={comparing.back} view={view} />
-        ) : null}
-        {space.width > 0 ? (
-          <Pictures comparing={comparing} isHeld={isHeld} space={space} />
-        ) : null}
+      {isFull ? (
+        <FullScreen
+          comparing={comparing}
+          isHeld={isHeld}
+          onHold={setIsHeld}
+          photo={photo}
+          shown={shown}
+        />
+      ) : null}
+      <div className="flex min-h-0 flex-1 flex-col" inert={isFull}>
+        <header className="flex shrink-0 flex-wrap items-center gap-x-2 px-1.5 sm:min-h-[52px] sm:px-3">
+          <button
+            aria-label="Back to the albums"
+            className={iconButton}
+            onClick={close}
+            title="Back to the albums"
+            type="button"
+          >
+            <X aria-hidden="true" size={iconSize} />
+          </button>
+          <h1
+            aria-live="polite"
+            className="type-name min-w-0 flex-1 px-2 text-[1.0625rem] text-lamp max-sm:order-last max-sm:basis-full max-sm:px-3 max-sm:pb-2.5"
+            id={questionId}
+          >
+            {questionOf(at, photos.length)}
+          </h1>
+          <p className="type-edge tabular flex shrink-0 items-center gap-3 px-2 text-quiet max-sm:ml-auto">
+            <Meter
+              className="w-20 sm:w-28"
+              label={`${answered} of ${photos.length} judged`}
+              share={photos.length === 0 ? 0 : answered / photos.length}
+            />
+            <span>
+              Photo {Math.min(at + 1, photos.length)} of {photos.length}
+            </span>
+          </p>
+        </header>
+        <div className="relative min-h-0 flex-1" ref={mainRef}>
+          {photo === undefined ? (
+            <Done onBack={comparing.back} view={view} />
+          ) : null}
+          {space.width > 0 ? (
+            <Pictures comparing={comparing} space={space} />
+          ) : null}
+        </div>
+        {photo === undefined ? null : (
+          <footer className="flex shrink-0 flex-col gap-1 px-2 pt-1 pb-2">
+            <Zoom isClose={isClose && isAtPixels(look, pixel)} onZoom={zoom} />
+            <Answer comparing={comparing} labelledBy={questionId} />
+          </footer>
+        )}
       </div>
-      {comparing.photo === undefined ? null : (
-        <footer className="flex shrink-0 flex-col gap-1 px-2 pt-1 pb-2">
-          <Tools
-            comparing={comparing}
-            isClose={isClose && isAtPixels(look, pixel)}
-            isHeld={isHeld}
-            onHold={setIsHeld}
-            onZoom={zoom}
-          />
-          <Answer comparing={comparing} labelledBy={questionId} />
-        </footer>
-      )}
     </section>
   );
 };

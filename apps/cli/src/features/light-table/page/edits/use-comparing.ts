@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { ComparisonView, EditAnswer } from '../../contract.ts';
 import { saveEditAnswer } from '../data/api.ts';
+import { prepare, urlOf } from '../data/pictures.ts';
 import type { Keys } from '../ui/keys.ts';
-import { answerOf, nextOpen, type Shown, turned } from './answering.ts';
+import {
+  answerOf,
+  nextOpen,
+  picturesOf,
+  type Shown,
+  turned,
+} from './answering.ts';
 import { draftOf, keepDraft } from './drafts.ts';
 import { type Look, whole } from './zoom.ts';
 
@@ -33,36 +40,47 @@ export const useComparing = (
     return draftOf(view.id, name) ?? new Set(answers.get(name)?.kept ?? []);
   };
   const [kept, setKept] = useState<ReadonlySet<string>>(() => keptOf(at));
-  /** The picture shown large, or null while all lie side by side. */
+  /** The picture shown full screen, or null while all lie side by side. */
   const [shown, setShown] = useState<Shown | null>(null);
   const [look, setLook] = useState<Look>(whole);
   const [isSaving, setIsSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const order = orderOf(photo);
+  const given = answers.get(photo?.photo ?? '');
 
+  /** Another photo, full screen still if it was, and seen whole. */
   const goTo = (index: number) => {
     setAt(index);
     setKept(keptOf(index));
-    setShown(null);
+    if (index >= photos.length) {
+      setShown(null);
+    }
     setLook(whole);
     setProblem(null);
+    if (index === photos.length) {
+      onAllAnswered();
+    }
   };
 
-  const answer = async (best: string | null) => {
+  /**
+   * Saves the answer about the photo. Side by side, the next open photo
+   * follows; full screen, the owner stays to see what they marked.
+   */
+  const save = async (wanted: EditAnswer) => {
     if (photo === undefined || isSaving) {
       return;
     }
-    const given = answerOf(photo.photo, kept, best);
     setIsSaving(true);
     try {
-      await saveEditAnswer(view.id, given);
+      await saveEditAnswer(view.id, wanted);
       keepDraft(view.id, photo.photo, null);
-      const known = new Map(answers).set(photo.photo, given);
+      const known = new Map(answers).set(photo.photo, wanted);
       setAnswers(known);
-      const next = nextOpen(photos, known, at);
-      goTo(next);
-      if (next === photos.length) {
-        onAllAnswered();
+      setProblem(null);
+      if (shown === null) {
+        goTo(nextOpen(photos, known, at));
+      } else {
+        setKept(new Set(wanted.kept));
       }
     } catch (error) {
       setProblem(
@@ -71,6 +89,9 @@ export const useComparing = (
     } finally {
       setIsSaving(false);
     }
+  };
+  const saving = (wanted: EditAnswer) => {
+    save(wanted).catch(() => setIsSaving(false));
   };
 
   return {
@@ -85,28 +106,44 @@ export const useComparing = (
     isSaving,
     problem,
     order,
-    /** What was answered about the photo before, if anything. */
-    given: answers.get(photo?.photo ?? ''),
+    /** What was answered about the photo, if anything. */
+    given,
     show: setShown,
     turn: (by: -1 | 1) =>
       setShown((now) => (now === null ? null : turned(order, now, by))),
     toggleKept: (label: string) => {
+      // The answer being saved would put back what the marks were before.
+      if (photo === undefined || isSaving) {
+        return;
+      }
       const next = new Set(kept);
       if (!next.delete(label)) {
         next.add(label);
       }
-      setKept(next);
-      if (photo !== undefined) {
-        keepDraft(view.id, photo.photo, next);
+      // An answered photo is answered again at once, its best still kept.
+      if (given !== undefined) {
+        saving(answerOf(photo.photo, next, given.best));
+        return;
       }
+      setKept(next);
+      keepDraft(view.id, photo.photo, next);
     },
     choose: (best: string | null) => {
-      answer(best).catch(() => setIsSaving(false));
+      if (photo !== undefined) {
+        saving(answerOf(photo.photo, kept, best));
+      }
     },
     back: () => {
       if (at > 0 && !isSaving) {
         goTo(at - 1);
       }
+    },
+    /** The photo after, or past the last the first that is open, if any. */
+    forward: () => {
+      if (isSaving || photo === undefined) {
+        return;
+      }
+      goTo(at + 1 < photos.length ? at + 1 : nextOpen(photos, answers, at));
     },
   };
 };
@@ -143,13 +180,39 @@ export const useHeld = (): readonly [boolean, (isHeld: boolean) => void] => {
   return [isHeld, setIsHeld];
 };
 
-/** What the keys do, depending on whether one picture is shown or all. */
+/**
+ * Has the files of all pictures of the photo ready, so that full screen
+ * shows each at every pixel it has from the moment it is turned to.
+ */
+export const useFiles = (photo: Photo | undefined): void => {
+  const urls = (photo === undefined ? [] : picturesOf(photo))
+    .map(({ picture }) => urlOf(picture, null))
+    .join('\n');
+  useEffect(() => {
+    for (const url of urls.split('\n')) {
+      if (url !== '') {
+        prepare(url).catch(() => undefined);
+      }
+    }
+  }, [urls]);
+};
+
+/** The key that shows the camera's crop, as the letters show the edits. */
+export const cameraKey = '0';
+
+/** What the keys do, side by side and full screen. */
 export const keysOf = (
   comparing: Comparing,
   {
     onClose,
     onZoom,
-  }: { readonly onClose: () => void; readonly onZoom: () => void },
+    isHeld,
+  }: {
+    readonly onClose: () => void;
+    readonly onZoom: () => void;
+    /** Whether the camera's crop is held in place of the picture shown. */
+    readonly isHeld: boolean;
+  },
 ): Keys => {
   const { photo, shown } = comparing;
   if (photo === undefined) {
@@ -159,22 +222,31 @@ export const keysOf = (
     ];
   }
   const labels = photo.edits.map(({ label }) => label);
-  const isEdit = shown !== null && labels.includes(shown);
-  return [
+  const both: Keys = [
     ['Backspace', comparing.back],
+    ['shift+ArrowLeft', comparing.back],
+    ['shift+ArrowRight', comparing.forward],
     ['n', () => comparing.choose(null)],
     ['z', onZoom],
+    [cameraKey, () => comparing.show('camera')],
     ...labels.map(
       (label) => [label.toLowerCase(), () => comparing.show(label)] as const,
     ),
-    ...(shown === null
-      ? ([['Escape', onClose]] as const)
-      : ([
-          ['Escape', () => comparing.show(null)],
-          ['ArrowLeft', () => comparing.turn(-1)],
-          ['ArrowRight', () => comparing.turn(1)],
-          ['k', isEdit ? () => comparing.toggleKept(shown) : undefined],
-          ['Enter', isEdit ? () => comparing.choose(shown) : undefined],
-        ] as const)),
+  ];
+  if (shown === null) {
+    return [...both, ['Escape', onClose]];
+  }
+  const isEdit = labels.includes(shown);
+  // While the camera's crop is held, the picture marked would be another
+  // than the one on screen, so nothing is marked.
+  const marks = (act: () => void) => (isHeld ? undefined : act);
+  return [
+    ...both,
+    ['Escape', () => comparing.show(null)],
+    ['ArrowLeft', () => comparing.turn(-1)],
+    ['ArrowRight', () => comparing.turn(1)],
+    ['k', isEdit ? marks(() => comparing.toggleKept(shown)) : undefined],
+    // The best of the camera's crop is that no edit beats it.
+    ['Enter', marks(() => comparing.choose(isEdit ? shown : null))],
   ];
 };
