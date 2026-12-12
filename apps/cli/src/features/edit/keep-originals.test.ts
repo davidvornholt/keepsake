@@ -171,9 +171,13 @@ describe('putBack', () => {
   });
 });
 
-it.each(['patch', 'texture'])(
-  'keeps a smooth background when repairing a %s',
-  (kind) => {
+it.each([
+  ['patch', 4],
+  ['patch', 18],
+  ['texture', 4],
+] as const)(
+  'keeps a smooth background when repairing a %s with noise of ±%i',
+  (kind, noise) => {
     const area = { left: 0.3, top: 0.25, right: 0.7, bottom: 0.75 };
     const outline = [
       { x: area.left, y: area.top },
@@ -188,10 +192,13 @@ it.each(['patch', 'texture'])(
       if (stripe && kind === 'patch' && y === 200) {
         return 40;
       }
+      if (kind === 'patch' && x >= 390 && x <= 410 && y === x - 200) {
+        return sky(x) - 60;
+      }
       if (stripe && kind === 'texture') {
         return sky(x) + ((x + y) % 2 === 0 ? -26 : 26);
       }
-      return sky(x) + (isBlock(x * 5, y * 5) ? 4 : -4);
+      return sky(x) + (isBlock(x * 5, y * 5) ? noise : -noise);
     });
     const edit = picture(scene, sky);
     putBack(nothing, camera, edit, {
@@ -210,6 +217,9 @@ it.each(['patch', 'texture'])(
     }
     expect(valueAt(edit, 480, 200)).toBeLessThan(
       sky(480) - (kind === 'patch' ? 45 : 15),
+    );
+    expect(valueAt(edit, 400, 200)).toBeLessThanOrEqual(
+      sky(400) - (kind === 'patch' ? 40 : 0),
     );
   },
 );

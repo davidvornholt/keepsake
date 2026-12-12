@@ -1,12 +1,18 @@
 import type { Raster } from '../../../shared/pictures.ts';
 import { fading } from '../pixels/frames.ts';
-import { channels, indexOf } from '../pixels/raster.ts';
+import { type Channel, channels, indexOf } from '../pixels/raster.ts';
 
 // Average over a few pixels so individual specks cannot select themselves.
-const radius = 2;
+const radius = 3;
+// Across a fine repeated pattern neighbours can differ every other pixel.
+const spacing = 2;
 // In 8-bit RGB, a few levels of variation are common even in a clear sky.
 const grain = 6;
 const detail = 12;
+// Keep strong changes even on diagonal lines that vary along both axes.
+const largestSpeck = 36;
+const squaredDifference = (a: number, b: number | undefined) =>
+  (a - (b ?? a)) ** 2;
 
 /**
  * How much of the edit to keep. A difference in colour or an edge in either
@@ -23,12 +29,17 @@ const smoothAt = (
   const right = Math.min(x + radius, repaired.width - 1);
   const top = Math.max(y - radius, 0);
   const bottom = Math.min(y + radius, repaired.height - 1);
-  // Measure both neighbourhoods together.
-  const count = 2 * (right - left + 1) * (bottom - top + 1);
-  let variance = 0;
-  for (const channel of channels) {
+  const width = right - left + 1;
+  const height = bottom - top + 1;
+  const count = 2 * width * height;
+  const step = spacing * channels.length;
+  const stride = step * repaired.width;
+  const varianceOf = (channel: Channel) => {
     let sum = 0;
     let squares = 0;
+    let across = 0;
+    let down = 0;
+    let edges = 0;
     for (let row = top; row <= bottom; row += 1) {
       for (let column = left; column <= right; column += 1) {
         const index = indexOf(repaired, column, row) + channel;
@@ -36,9 +47,30 @@ const smoothAt = (
         const change = repaired.pixels[index] ?? 0;
         sum += edit + change;
         squares += edit ** 2 + change ** 2;
+        const difference = Math.abs(edit - change);
+        edges +=
+          difference ** 2 * (1 - fading(difference, largestSpeck, detail));
+        if (column >= left + spacing) {
+          across += squaredDifference(change, repaired.pixels[index - step]);
+        }
+        if (row >= top + spacing) {
+          down += squaredDifference(change, repaired.pixels[index - stride]);
+        }
       }
     }
-    variance += squares / count - (sum / count) ** 2;
+    // Random grain varies in both directions. A thin line varies only across it.
+    const noise = Math.min(
+      across / Math.max(1, (width - spacing) * height),
+      down / Math.max(1, (height - spacing) * width),
+    );
+    return Math.max(
+      edges / count,
+      squares / count - (sum / count) ** 2 - noise / 2,
+    );
+  };
+  let variance = 0;
+  for (const channel of channels) {
+    variance += varianceOf(channel);
     if (variance >= detail ** 2 * channels.length) {
       return 0;
     }
