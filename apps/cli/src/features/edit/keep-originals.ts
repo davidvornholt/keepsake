@@ -17,6 +17,7 @@ import {
 import { isOnFace } from '../../shared/removed.ts';
 import { edgesBeyond, isCompleted } from './beyond.ts';
 import { within } from './geometry.ts';
+import { keepGrain } from './patches/grain.ts';
 import { keepPatch } from './patches/keep-patch.ts';
 import { changeOutside } from './patches/outside.ts';
 import { isMostlyOn } from './people/outline.ts';
@@ -102,28 +103,30 @@ const signsApart = ({
 }: Pick<Originals, 'people' | 'signs'>): ReadonlyArray<Sign> =>
   signs.filter(({ box }) => !people.some((person) => isMostlyOn(person, box)));
 
-/**
- * Puts bystanders back by their outline, and what an inspection found wrong as
- * the whole box. Changes `edit`.
- */
-const keepPatches = (
+/** Restore intentional textures separately so repairs preserve their grain. */
+const keepDetails = (
   original: Raster,
   edit: Raster,
+  { bystanders, textures }: Pick<Originals, 'bystanders' | 'textures'>,
   {
-    bystanders,
-    patches,
-  }: {
-    readonly bystanders: ReadonlyArray<Box>;
-    readonly patches: ReadonlyArray<Box>;
-  },
+    mending,
+    photo = wholePicture,
+  }: { readonly mending: Mending; readonly photo?: Box },
 ): void => {
-  const boxes = [...bystanders, ...patches];
+  keepTexture(original, edit, textures, photo);
+  const boxes = [...bystanders, ...mending.patches];
   for (const box of bystanders) {
     keepPatch(original, edit, box, { boxes, byOutline: true });
   }
-  for (const box of patches) {
+  if (mending.patches.length === 0 && mending.textures.length === 0) {
+    return;
+  }
+  const before = edit.pixels.slice();
+  keepTexture(original, edit, mending.textures, photo);
+  for (const box of mending.patches) {
     keepPatch(original, edit, box, { boxes, byOutline: false });
   }
+  keepGrain(before, edit);
 };
 
 /** Puts people and signs back where an edit has moved them. Changes `edit`. */
@@ -145,20 +148,18 @@ const keepMoved = (
   const moved = placed(original, edit, photo, placement);
   const inEdit = (box: Box) => placedBox(box, placement, original);
   const gone = originals.gone.map(inEdit);
-  const bystanders = originals.bystanders.map(inEdit);
   changeOutside(gone, edit, () => {
-    keepTexture(
+    keepDetails(
       moved,
       edit,
-      [
-        ...originals.textures.map((outline) =>
+      {
+        bystanders: originals.bystanders.map(inEdit),
+        textures: originals.textures.map((outline) =>
           placedOutline(outline, placement, original),
         ),
-        ...mending.textures,
-      ],
-      inEdit(photoBox),
+      },
+      { mending, photo: inEdit(photoBox) },
     );
-    keepPatches(moved, edit, { bystanders, patches: mending.patches });
   });
   for (const person of originals.people) {
     const rough = placedPerson(person, placement, original);
@@ -227,11 +228,7 @@ export const putBack = (
     return;
   }
   changeOutside(originals.gone, edit, () => {
-    keepTexture(original, edit, [...originals.textures, ...mending.textures]);
-    keepPatches(original, edit, {
-      bystanders: originals.bystanders,
-      patches: mending.patches,
-    });
+    keepDetails(original, edit, originals, { mending });
   });
   for (const person of originals.people) {
     const written = writtenOn(person, originals.signs);
