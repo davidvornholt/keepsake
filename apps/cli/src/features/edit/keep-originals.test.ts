@@ -171,6 +171,59 @@ describe('putBack', () => {
   });
 });
 
+it.each([
+  ['patch', 4],
+  ['patch', 18],
+  ['texture', 4],
+] as const)(
+  'keeps a smooth background when repairing a %s with noise of ±%i',
+  (kind, noise) => {
+    const area = { left: 0.3, top: 0.25, right: 0.7, bottom: 0.75 };
+    const outline = [
+      { x: area.left, y: area.top },
+      { x: area.right, y: area.top },
+      { x: area.right, y: area.bottom },
+      { x: area.left, y: area.bottom },
+    ];
+    const scene = { width: 960, height: 400 };
+    const sky = (x: number) => 140 + Math.floor(x / 20);
+    const camera = picture(scene, (x, y) => {
+      const stripe = Math.abs(y - 200) < 8 && x >= 430 && x < 530;
+      if (stripe && kind === 'patch' && y === 200) {
+        return 40;
+      }
+      if (kind === 'patch' && x >= 390 && x <= 410 && y === x - 200) {
+        return sky(x) - 60;
+      }
+      if (stripe && kind === 'texture') {
+        return sky(x) + ((x + y) % 2 === 0 ? -26 : 26);
+      }
+      return sky(x) + (isBlock(x * 5, y * 5) ? noise : -noise);
+    });
+    const edit = picture(scene, sky);
+    putBack(nothing, camera, edit, {
+      crop: wholePicture,
+      mending:
+        kind === 'patch'
+          ? { patches: [area], textures: [] }
+          : { patches: [], textures: [outline] },
+    });
+
+    // Sample both the interior and the feathered border.
+    for (const y of [90, 130, 180, 230, 290, 310]) {
+      for (let x = 250; x < 710; x += 3) {
+        expect(Math.abs(valueAt(edit, x, y) - sky(x))).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(valueAt(edit, 480, 200)).toBeLessThan(
+      sky(480) - (kind === 'patch' ? 45 : 15),
+    );
+    expect(valueAt(edit, 400, 200)).toBeLessThanOrEqual(
+      sky(400) - (kind === 'patch' ? 40 : 0),
+    );
+  },
+);
+
 /** A person whose face is the top of the place, and the edit in place. */
 const face = { ...box, bottom: box.top + (box.bottom - box.top) / 4 };
 const faceBottom = Math.round(face.bottom * size.height);
