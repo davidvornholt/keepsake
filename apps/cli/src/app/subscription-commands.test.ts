@@ -124,7 +124,7 @@ describe('claude models', () => {
 });
 
 describe('codex models', () => {
-  const astra = 'codex/gpt-6.2-astra';
+  const astra = 'codex/gpt-6.3-astra';
 
   it('judge photos on the subscription, without costing money', async () => {
     fakeTools.assistant = () => codexAnswer(verdictAnswer);
@@ -146,7 +146,10 @@ describe('codex models', () => {
     await rm(shootFile('judge.json'));
     fakeTools.assistant = () => codexAnswer(verdictAnswer);
     const { model } = await runOk('cull', 'lisbon');
-    expect(model).toBe('codex/gpt-6.2-sol');
+    expect(model).toBe(astra);
+    const { args } = aboutBurst('codex');
+    expect(args[args.indexOf('--model') + 1]).toBe('gpt-6.3-astra');
+    expect(args).toContain('model_reasoning_effort="medium"');
   });
 
   it('know their role and that they need no tools', async () => {

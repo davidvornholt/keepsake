@@ -35,7 +35,7 @@ Publishing needs the [photos](https://github.com/davidvornholt/photos) command, 
 
 ## Sign in
 
-GPT-6.2 Sol chooses and crops the photos through [Codex](https://developers.openai.com/codex). Claude Opus 5.5 describes the chosen ones, marks the people and signs in them and reviews the edits through [Claude Code](https://code.claude.com). Both run on the subscription their program is signed in to, with no tools and without saving the session. That counts towards the limits of the subscription instead of costing money per photo. In place of the sessions, keepsake records only the model, tokens, time and Claude's estimated cost of each call, in `~/.claude/projects/keepsake` and `~/.codex/sessions/keepsake`, so that usage views that read the sessions, such as T3 Code's, count those calls.
+GPT-6.3 Astra chooses and crops the photos at medium effort through [Codex](https://developers.openai.com/codex). Claude Opus 5.5 describes the chosen ones, marks the people and signs in them and reviews the edits through [Claude Code](https://code.claude.com). Both run on the subscription their program is signed in to, with no tools and without saving the session. That counts towards the limits of the subscription instead of costing money per photo. In place of the sessions, keepsake records only the model, tokens, time and Claude's estimated cost of each call, in `~/.claude/projects/keepsake` and `~/.codex/sessions/keepsake`, so that usage views that read the sessions, such as T3 Code's, count those calls.
 
 Google's Nano Banana 3 edits the photos through Vertex AI, with an API key of a Google Cloud project that is bound to a service account allowed to use Vertex AI. Give your project's ID in place of `my-project-123456`:
 

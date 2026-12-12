@@ -23,7 +23,7 @@ import {
 } from './subscriptions/subscriptions.ts';
 
 /** Judges photos unless another model is named or has judged them before. */
-export const defaultVisionModel = 'codex/gpt-6.2-sol';
+export const defaultVisionModel = 'codex/gpt-6.3-astra';
 /** Looks after the edits unless another model is named. */
 export const defaultReviewModel = 'claude/claude-opus-5-5';
 /** Edits photos unless another model is named. */
