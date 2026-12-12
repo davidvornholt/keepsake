@@ -4,8 +4,6 @@ import { type Channel, channels, indexOf } from '../pixels/raster.ts';
 
 // Average over a few pixels so individual specks cannot select themselves.
 const radius = 3;
-// Across a fine repeated pattern neighbours can differ every other pixel.
-const spacing = 2;
 // In 8-bit RGB, a few levels of variation are common even in a clear sky.
 const grain = 6;
 const detail = 12;
@@ -32,36 +30,53 @@ const smoothAt = (
   const width = right - left + 1;
   const height = bottom - top + 1;
   const count = 2 * width * height;
-  const step = spacing * channels.length;
+  const step = channels.length;
   const stride = step * repaired.width;
+  const diagonalPairs = Math.max(1, (width - 1) * (height - 1));
   const varianceOf = (channel: Channel) => {
     let sum = 0;
     let squares = 0;
     let across = 0;
     let down = 0;
+    let rising = 0;
+    let falling = 0;
     let edges = 0;
+    const sample = (row: number, column: number) => {
+      const index = indexOf(repaired, column, row) + channel;
+      const edit = before[index] ?? 0;
+      const change = repaired.pixels[index] ?? 0;
+      sum += edit + change;
+      squares += edit ** 2 + change ** 2;
+      const difference = Math.abs(edit - change);
+      edges += difference ** 2 * (1 - fading(difference, largestSpeck, detail));
+      if (column > left) {
+        across += squaredDifference(change, repaired.pixels[index - step]);
+      }
+      if (row > top) {
+        down += squaredDifference(change, repaired.pixels[index - stride]);
+      }
+      if (row > top && column > left) {
+        falling += squaredDifference(
+          change,
+          repaired.pixels[index - stride - step],
+        );
+        rising += squaredDifference(
+          repaired.pixels[index - step] ?? 0,
+          repaired.pixels[index - stride],
+        );
+      }
+    };
     for (let row = top; row <= bottom; row += 1) {
       for (let column = left; column <= right; column += 1) {
-        const index = indexOf(repaired, column, row) + channel;
-        const edit = before[index] ?? 0;
-        const change = repaired.pixels[index] ?? 0;
-        sum += edit + change;
-        squares += edit ** 2 + change ** 2;
-        const difference = Math.abs(edit - change);
-        edges +=
-          difference ** 2 * (1 - fading(difference, largestSpeck, detail));
-        if (column >= left + spacing) {
-          across += squaredDifference(change, repaired.pixels[index - step]);
-        }
-        if (row >= top + spacing) {
-          down += squaredDifference(change, repaired.pixels[index - stride]);
-        }
+        sample(row, column);
       }
     }
-    // Random grain varies in both directions. A thin line varies only across it.
+    // Grain varies in every direction. Along a line the colour stays steady.
     const noise = Math.min(
-      across / Math.max(1, (width - spacing) * height),
-      down / Math.max(1, (height - spacing) * width),
+      across / Math.max(1, (width - 1) * height),
+      down / Math.max(1, (height - 1) * width),
+      rising / diagonalPairs,
+      falling / diagonalPairs,
     );
     return Math.max(
       edges / count,
