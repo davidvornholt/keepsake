@@ -23,8 +23,7 @@ const smoothAt = (
   const right = Math.min(x + radius, repaired.width - 1);
   const top = Math.max(y - radius, 0);
   const bottom = Math.min(y + radius, repaired.height - 1);
-  // Measure both neighbourhoods together. A single noisy centre pixel
-  // should not decide whether the repair shows through.
+  // Measure both neighbourhoods together.
   const count = 2 * (right - left + 1) * (bottom - top + 1);
   let variance = 0;
   for (const channel of channels) {
