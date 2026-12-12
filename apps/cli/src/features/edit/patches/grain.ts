@@ -4,6 +4,8 @@ import { type Channel, channels, indexOf } from '../pixels/raster.ts';
 
 // Average over a few pixels so individual specks cannot select themselves.
 const radius = 3;
+// A two-pixel step also sees the repetition in a fine grid of dots.
+const spacing = 2;
 // In 8-bit RGB, a few levels of variation are common even in a clear sky.
 const grain = 6;
 const detail = 12;
@@ -49,11 +51,17 @@ const smoothAt = (
       squares += edit ** 2 + change ** 2;
       const difference = Math.abs(edit - change);
       edges += difference ** 2 * (1 - fading(difference, largestSpeck, detail));
-      if (column > left) {
-        across += squaredDifference(change, repaired.pixels[index - step]);
+      if (column >= left + spacing) {
+        across += squaredDifference(
+          change,
+          repaired.pixels[index - step * spacing],
+        );
       }
-      if (row > top) {
-        down += squaredDifference(change, repaired.pixels[index - stride]);
+      if (row >= top + spacing) {
+        down += squaredDifference(
+          change,
+          repaired.pixels[index - stride * spacing],
+        );
       }
       if (row > top && column > left) {
         falling += squaredDifference(
@@ -73,8 +81,8 @@ const smoothAt = (
     }
     // Grain varies in every direction. Along a line the colour stays steady.
     const noise = Math.min(
-      across / Math.max(1, (width - 1) * height),
-      down / Math.max(1, (height - 1) * width),
+      across / Math.max(1, (width - spacing) * height),
+      down / Math.max(1, (height - spacing) * width),
       rising / diagonalPairs,
       falling / diagonalPairs,
     );
