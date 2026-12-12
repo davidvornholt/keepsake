@@ -155,7 +155,7 @@ describe('keepsake run', () => {
       '--unedited',
     );
     expect(result).toMatchObject({
-      culled: { model: 'codex/gpt-6.2-sol', failed: [] },
+      culled: { model: 'codex/gpt-6.3-astra', failed: [] },
       picked: { picked: 3 },
       edited: null,
       dollarsSpent: 0,
