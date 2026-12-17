@@ -169,6 +169,24 @@ const addTo = <K>(
 };
 
 /**
+ * Whether another shoot's publication names an album keepsake can't tell,
+ * whose uploads `uploadsOfOthers` counts for every album.
+ */
+export const isAnyOtherAlbumUnknown = Effect.fn('isAnyOtherAlbumUnknown')(
+  function* (open: OpenShoot) {
+    const names = (yield* shootNames).filter(
+      (name) => name !== open.shoot.name,
+    );
+    const records = yield* Effect.forEach(names, (name) =>
+      Effect.flatMap(shootFiles(name), (files) =>
+        Effect.map(readPublicationOf(files), albumsOf),
+      ),
+    );
+    return records.flat().some(({ albumId }) => albumId === undefined);
+  },
+);
+
+/**
  * What the other shoots published, by album, since shoots of one place share
  * an album and Immich keeps a file only once. A record whose album keepsake
  * can't tell counts for every album.
