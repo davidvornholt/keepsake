@@ -52,6 +52,7 @@ const writeEdit = (
       crop: { box: whole, subject: whole, reason: 'All of it.' },
       review: 'Fine.',
       attempts: attempts.length,
+      removed: [],
     }),
     Bun.write(join(folder, 'input.jpeg'), crop),
     ...(version === 'ai'

@@ -6,7 +6,6 @@ import type {
 import type { NamedAlbum } from '../../shared/immich.ts';
 import {
   albumsOf,
-  isAdded,
   listed,
   madeFor,
   type Upload,
@@ -71,7 +70,7 @@ export const withSent = (
   const isReplaced =
     before !== undefined &&
     before.asset !== done.asset &&
-    isAdded(before) &&
+    before.added &&
     madeFor(publication).has(before.asset);
   return {
     ...sent,
@@ -112,17 +111,11 @@ export const publicationFor = (
     ...(album.owned === undefined ? {} : { owned: album.owned }),
     photos: current?.photos ?? [],
     ...listed({ sending: current?.sending, adopted: current?.adopted }),
-    // A new shoot has nothing that publishes named by their file's name.
-    ...(before === null || before.namesAdopted === true
-      ? { namesAdopted: true }
-      : {}),
     ...(before?.made === undefined ? {} : { made: before.made }),
     outdated: before?.outdated ?? [],
     elsewhere: records.flatMap(
       ({ album: name, albumId, owned, photos, sending, adopted }) =>
-        albumId === undefined ||
-        albumId === album.id ||
-        isDeleted(albumId, owned)
+        albumId === album.id || isDeleted(albumId, owned)
           ? []
           : [
               {

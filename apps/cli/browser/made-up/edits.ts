@@ -34,6 +34,7 @@ const recordOf = (told: ToEdit, imageModel: string): EditRecord => ({
       ? 'The light is warmer, and everything is where it was.'
       : 'Both versions changed the trees, so this is the camera’s picture.',
   attempts: 2,
+  removed: [],
 });
 
 /** Writes the edit of a photo, as `keepsake edit` would have left it. */

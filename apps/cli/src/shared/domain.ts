@@ -241,22 +241,18 @@ export const EditRecord = Schema.Struct({
   review: Schema.String,
   /** How many versions the image model made. */
   attempts: Schema.Int,
-  /**
-   * What the edit took out of the photo, in fractions of the finished photo.
-   * Edits from before it was noted took out what `removals.json` lists.
-   */
-  removed: Schema.optionalKey(Schema.Array(Removal)),
+  /** What the edit took out of the photo, in fractions of the finished photo. */
+  removed: Schema.Array(Removal),
 });
 export type EditRecord = typeof EditRecord.Type;
 
 /**
  * Whether the shoot put the upload into the album, as Immich answered: it
  * keeps a file once, so the asset may have been in the album already, as the
- * owner's or another shoot's. Records from before keepsake noted this don't
- * have it, and their uploads count as put there.
+ * owner's or another shoot's.
  */
 const Ownership = {
-  added: Schema.optionalKey(Schema.Boolean),
+  added: Schema.Boolean,
 };
 
 /** A photo keepsake uploaded to an album. */
@@ -290,7 +286,7 @@ export type SendingPhoto = typeof SendingPhoto.Type;
 /**
  * An upload that a publish from before keepsake noted every upload found by
  * its file's name, `<photo>-keepsake.jpg`, and that keepsake took on once as
- * the photo's. It counts as put there, like other uploads from then.
+ * the photo's. It counts as put there by the shoot.
  */
 export const AdoptedPhoto = Schema.Struct({
   photo: Schema.String,
@@ -316,20 +312,13 @@ export type EarlierAlbum = typeof EarlierAlbum.Type;
 export const Publication = Schema.Struct({
   /** The album's name when keepsake last published to it. */
   album: Schema.String,
-  /** Missing only in records from before keepsake kept the album's id. */
-  albumId: Schema.optionalKey(Schema.String),
+  albumId: Schema.String,
   /** Whether the album is this account's own, as for an earlier album. */
   owned: Schema.optionalKey(Schema.Boolean),
   /** What was published to this album, and to no other. */
   photos: Schema.Array(PublishedPhoto),
   sending: Schema.optionalKey(Schema.Array(SendingPhoto)),
   adopted: Schema.optionalKey(Schema.Array(AdoptedPhoto)),
-  /**
-   * Whether the uploads that `album.json` named by their file's name were
-   * taken on, which happens once, so nothing is found by name after it.
-   * Missing in records from before keepsake noted every upload.
-   */
-  namesAdopted: Schema.optionalKey(Schema.Boolean),
   /**
    * The assets keepsake made for the shoot, as Immich answered, which alone
    * may be called outdated. Missing in records from before keepsake noted

@@ -1,7 +1,6 @@
 import { Effect, Option } from 'effect';
 import {
   type AdoptedPhoto,
-  Album,
   Publication,
   type PublishedPhoto,
   type SendingPhoto,
@@ -14,36 +13,17 @@ import {
   shootNames,
 } from './store.ts';
 
-/**
- * What a shoot published, with the album's id taken from what it last read
- * of the album where a record from before it kept ids has none. That read is
- * of another album when a switch between albums stopped half-way, so its id
- * counts only under the same name.
- */
-const readPublicationOf = Effect.fn('readPublicationOf')(function* (
-  files: ShootFiles,
-) {
-  const published = Option.getOrNull(
-    yield* readJson(Publication, files.publication),
-  );
-  if (published === null || published.albumId !== undefined) {
-    return published;
-  }
-  const album = Option.getOrNull(yield* readJson(Album, files.album));
-  return album === null || album.name !== published.album
-    ? published
-    : { ...published, albumId: album.id };
-});
+const readPublicationOf = (files: ShootFiles) =>
+  Effect.map(readJson(Publication, files.publication), Option.getOrNull);
 
-/** What keepsake published of the shoot, as `readPublicationOf` reads it. */
+/** What keepsake published of the shoot. */
 export const readPublication = (open: OpenShoot) =>
   readPublicationOf(open.files);
 
 /** What keepsake published to one album. */
 export type AlbumRecord = {
   readonly album: string;
-  /** Missing only in records from before keepsake kept the album's id. */
-  readonly albumId?: string | undefined;
+  readonly albumId: string;
   readonly owned?: boolean | undefined;
   readonly photos: ReadonlyArray<PublishedPhoto>;
   readonly sending?: ReadonlyArray<SendingPhoto> | undefined;
@@ -72,21 +52,18 @@ export const albumsOf = (
 export type Upload = {
   readonly photo: string;
   readonly asset: string;
-  readonly added?: boolean | undefined;
+  readonly added: boolean;
 };
+
+/** An upload taken on, which counts as put there by the shoot. */
+export const takenOn = (one: AdoptedPhoto): Upload => ({ ...one, added: true });
 
 /** The uploads keepsake knows to be photos of the album, and which ones. */
 export const uploadsOf = (record: AlbumRecord): ReadonlyArray<Upload> => [
   ...record.photos,
-  ...(record.adopted ?? []),
+  ...(record.adopted ?? []).map(takenOn),
   ...(record.sending ?? []),
 ];
-
-/**
- * Whether the shoot put the upload into the album, so it may take it out.
- * Records from before keepsake noted it put every upload there.
- */
-export const isAdded = ({ added }: Upload) => added !== false;
 
 /**
  * The assets keepsake made for the shoot, in any album, which alone it may
@@ -104,7 +81,7 @@ export const isPutInto = (
   albumsOf(published).some(
     (record) =>
       record.albumId === albumId &&
-      uploadsOf(record).some((one) => one.asset === asset && isAdded(one)),
+      uploadsOf(record).some((one) => one.asset === asset && one.added),
   );
 
 /** The camera's originals that keepsake stacked the photos on. */
@@ -137,14 +114,14 @@ export const listed = ({ sending, adopted }: Uploads): Uploads => ({
  */
 export const withUploads = (
   publication: Publication,
-  albumId: string | undefined,
+  albumId: string,
   change: (uploads: Uploads) => Uploads,
 ): Publication => {
   const changed = <R extends Uploads>(record: R) => {
     const { sending, adopted, ...rest } = record;
     return { ...rest, ...listed(change({ sending, adopted })) };
   };
-  if (albumId === undefined || publication.albumId === albumId) {
+  if (publication.albumId === albumId) {
     return changed(publication);
   }
   return {
@@ -169,27 +146,8 @@ const addTo = <K>(
 };
 
 /**
- * Whether another shoot's publication names an album keepsake can't tell,
- * whose uploads `uploadsOfOthers` counts for every album.
- */
-export const isAnyOtherAlbumUnknown = Effect.fn('isAnyOtherAlbumUnknown')(
-  function* (open: OpenShoot) {
-    const names = (yield* shootNames).filter(
-      (name) => name !== open.shoot.name,
-    );
-    const records = yield* Effect.forEach(names, (name) =>
-      Effect.flatMap(shootFiles(name), (files) =>
-        Effect.map(readPublicationOf(files), albumsOf),
-      ),
-    );
-    return records.flat().some(({ albumId }) => albumId === undefined);
-  },
-);
-
-/**
  * What the other shoots published, by album, since shoots of one place share
- * an album and Immich keeps a file only once. A record whose album keepsake
- * can't tell counts for every album.
+ * an album and Immich keeps a file only once.
  */
 export const uploadsOfOthers = Effect.fn('uploadsOfOthers')(function* (
   open: OpenShoot,
@@ -200,8 +158,7 @@ export const uploadsOfOthers = Effect.fn('uploadsOfOthers')(function* (
       Effect.map(readPublicationOf(files), albumsOf),
     ),
   );
-  const assets = new Map<string | undefined, Set<string>>();
-  const photos = new Map<string | undefined, Set<string>>();
+  const assets = new Map<string, Set<string>>();
   // The camera's originals are in no album, but may be the same file.
   const cameras = new Set(records.flat().flatMap(camerasOf));
   for (const record of records.flat()) {
@@ -210,29 +167,16 @@ export const uploadsOfOthers = Effect.fn('uploadsOfOthers')(function* (
       ...uploads.map(({ asset }) => asset),
       ...record.photos.flatMap(({ replaced }) => replaced ?? []),
     ]);
-    addTo(
-      photos,
-      record.albumId,
-      uploads.map(({ photo }) => photo),
-    );
   }
-  const has = (
-    sets: Map<string | undefined, Set<string>>,
-    albumId: string,
-    value: string,
-  ) =>
-    sets.get(albumId)?.has(value) === true ||
-    sets.get(undefined)?.has(value) === true;
   return {
     /** Whether another shoot published the upload in this album. */
-    inAlbum: (albumId: string, asset: string) => has(assets, albumId, asset),
+    inAlbum: (albumId: string, asset: string) =>
+      assets.get(albumId)?.has(asset) === true,
     /**
      * Whether another shoot published the upload in any album, or stacked a
      * photo on it as the camera's original.
      */
     anywhere: (asset: string) =>
       cameras.has(asset) || [...assets.values()].some((set) => set.has(asset)),
-    /** Whether another shoot published a photo of this name in this album. */
-    hasPhoto: (albumId: string, photo: string) => has(photos, albumId, photo),
   };
 });

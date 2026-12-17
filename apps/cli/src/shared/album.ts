@@ -1,10 +1,8 @@
 import { DateTime, Effect, Option, Schema } from 'effect';
-import { adoptNamed } from './adoption.ts';
 import { Album, AlbumPhoto, Removed } from './domain.ts';
 import {
   type Asset,
   albumAssets,
-  albumNamed,
   albumWithId,
   immichServer,
 } from './immich.ts';
@@ -20,12 +18,6 @@ const isSame = Schema.toEquivalence(
     name: Schema.String,
   }),
 );
-
-/** The album of a record, as it is called in Immich now, unless it is gone. */
-const albumOf = (record: AlbumRecord) =>
-  record.albumId === undefined
-    ? albumNamed(record.album)
-    : albumWithId(record.albumId);
 
 /** The photos each upload is, as several photos can be the same file. */
 const photosOfAssets = (
@@ -114,7 +106,7 @@ const refreshNow = Effect.fn('refreshAlbum')(function* (
   record: AlbumRecord,
   isCurrent: boolean,
 ) {
-  const found = yield* albumOf(record);
+  const found = yield* albumWithId(record.albumId);
   if (found === undefined) {
     return null;
   }
@@ -122,10 +114,7 @@ const refreshNow = Effect.fn('refreshAlbum')(function* (
   const server = yield* immichServer;
   const assets = yield* albumAssets(found.id);
   const before = Option.getOrNull(yield* readJson(Album, open.files.album));
-  const known = isCurrent
-    ? yield* adoptNamed(open, record, { albumId: found.id, assets, before })
-    : record;
-  const photos = photosIn(known, assets);
+  const photos = photosIn(record, assets);
   const album: Album = {
     id: found.id,
     name: found.name,
@@ -133,7 +122,7 @@ const refreshNow = Effect.fn('refreshAlbum')(function* (
     readAt: DateTime.formatIso(yield* DateTime.now),
     photos,
   };
-  yield* noteRemoved(open, known, album);
+  yield* noteRemoved(open, record, album);
   if (isCurrent && (before === null || !isSame(before, album))) {
     yield* writeJson(Album, open.files.album, album);
   }

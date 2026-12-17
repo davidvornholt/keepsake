@@ -51,13 +51,8 @@ export const Fault = Schema.Struct({
   serious: Schema.Boolean,
   /** Whether putting the original's pixels back would mend it. */
   rightInOriginal: Schema.Boolean,
-  /**
-   * Whether the original has it as well. Inspections noted before it was asked
-   * count it as the edit's.
-   */
-  inOriginal: Schema.Boolean.pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(false)),
-  ),
+  /** Whether the original has it as well. */
+  inOriginal: Schema.Boolean,
 });
 export type Fault = typeof Fault.Type;
 

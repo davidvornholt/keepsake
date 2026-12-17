@@ -4,7 +4,6 @@ import { Box, EditRecord, type Photo, type Pick } from '../../shared/domain.ts';
 import type { EditFiles } from '../../shared/edit-files.ts';
 import { StoreFailed } from '../../shared/errors/errors.ts';
 import { withPhoto } from '../../shared/lock.ts';
-import { removedBy } from '../../shared/removed.ts';
 import { askReviewer, ReviewVision } from '../../shared/review-vision.ts';
 import {
   atomically,
@@ -185,7 +184,6 @@ const changePlaces = Effect.fn('changePlaces')(function* (
     ...former,
     // Also where it was the camera's own picture before.
     version: 'ai',
-    removed: yield* removedBy(former, job.files),
     model: image.model,
     review: [
       `Changed: ${sentence(wish)}`,
@@ -261,9 +259,9 @@ const changeAll = Effect.fn('changeAll')(function* (
 
 /** Changes a finished photo, as little of it as the wish is about. */
 const change = Effect.fn('change')(function* (toChange: ToChange) {
-  const { job, former, files, wish, areas } = toChange;
+  const { former, files, wish, areas } = toChange;
   yield* begin(toChange);
-  const removed = yield* removedBy(former, job.files);
+  const { removed } = former;
   const found = yield* remembered(
     Change,
     files.places,

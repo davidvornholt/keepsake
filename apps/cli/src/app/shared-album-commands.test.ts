@@ -89,25 +89,6 @@ describe('keepsake publish, of two shoots into one album', () => {
     expect(again).toMatchObject({ published: 1, outdated: [] });
   });
 
-  it('leaves an upload that an older record of the other shoot names', async () => {
-    await pickLisbon();
-    await editLisbon();
-    await runOk('publish', 'lisbon');
-    await editLater(sameAsLisbon);
-    await runOk('publish', 'later');
-    // From before keepsake kept album ids: `album.json` has the id.
-    const { albumId: _, ...older } = JSON.parse(
-      await readFile(laterFile('publication.json'), 'utf8'),
-    );
-    await writeFile(laterFile('publication.json'), JSON.stringify(older));
-    await runOk('take-out', 'lisbon', 'B', ...because);
-    expect(inImmich()).toContain('asset-3');
-    // Nor does the album count when keepsake can't tell which it is.
-    await rm(laterFile('album.json'));
-    await runOk('take-out', 'lisbon', 'C', ...because);
-    expect(inImmich()).toContain('asset-5');
-  });
-
   it('leaves the other shoot’s upload when its own of that file fails', async () => {
     await pickLisbon();
     await editLisbon();

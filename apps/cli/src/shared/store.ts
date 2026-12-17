@@ -188,11 +188,6 @@ export const shootFiles = Effect.fn('shootFiles')(function* (name: string) {
     choices: path.join(root, 'choices.json'),
     /** What the owner wants, a file for each mark. */
     marks: path.join(root, 'marks'),
-    /**
-     * Marks of the kinds that were done on the page once, such as taking a
-     * photo out, moved out of `marks` by `keepsake migrate`. Nothing reads them.
-     */
-    retiredMarks: path.join(root, 'retired-marks'),
     labels: path.join(root, 'labels.json'),
     spending: path.join(root, 'spending.json'),
     /** Held by the command that changes the shoot. */

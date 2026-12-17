@@ -22,111 +22,32 @@ import {
 import { fakeTools, fakeToolsLayer } from './fake-tools.ts';
 import { editLater, inImmich, laterFinal } from './shared-album-fixtures.ts';
 
-// Publishes from before keepsake noted every upload found the shoot's photos
-// in the album by their file's name, and `album.json` kept what they found.
-
 beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
 
 const because = ['--because', 'It is blurred.'];
 
-/** Makes the shoot's publication one from then, which notes only A1. */
-const fromBefore = async () => {
-  const {
-    namesAdopted: _,
-    made: _made,
-    ...publication
-  } = await shootJson('publication.json');
+/**
+ * Makes the shoot's publication one from before keepsake noted every upload:
+ * only A1 is noted as published, and the uploads of B and C, which an older
+ * publish found by their file's name, are taken on.
+ */
+const takenOn = async () => {
+  const { made: _, ...publication } = await shootJson('publication.json');
   await writeFile(
     shootFile('publication.json'),
     JSON.stringify({
       ...publication,
-      photos: publication.photos
-        .filter(({ photo }: { readonly photo: string }) => photo === 'A1')
-        .map(({ added: _a, ...photo }: Record<string, unknown>) => photo),
+      photos: publication.photos.filter(
+        ({ photo }: { readonly photo: string }) => photo === 'A1',
+      ),
+      adopted: [
+        { photo: 'B', asset: 'asset-3' },
+        { photo: 'C', asset: 'asset-5' },
+      ],
     }),
   );
 };
-
-const photoNames = (photos: ReadonlyArray<{ readonly photo: string }>) =>
-  photos.map(({ photo }) => photo);
-
-describe('keepsake publish, after publishes that named uploads by file', () => {
-  it('takes on the uploads album.json named, once', async () => {
-    await publishLisbon();
-    await fromBefore();
-    const result = await runOk('publish', 'lisbon', 'A1');
-    expect(result).toMatchObject({ published: 0, alreadyThere: 1 });
-    const publication = await shootJson('publication.json');
-    expect(publication.adopted).toEqual([
-      { photo: 'B', asset: 'asset-3' },
-      { photo: 'C', asset: 'asset-5' },
-    ]);
-    expect(publication.namesAdopted).toBe(true);
-    expect(photoNames((await shootJson('album.json')).photos)).toEqual([
-      'A1',
-      'B',
-      'C',
-    ]);
-    expect(await shootJson('removed.json').catch(() => [])).toEqual([]);
-    // Published again, they stay put there by keepsake, which can't tell
-    // whether it made them.
-    const again = await runOk('publish', 'lisbon');
-    expect(again).toMatchObject({ published: 2, outdated: [] });
-    const { photos, made } = await shootJson('publication.json');
-    expect(photos).toContainEqual(
-      expect.objectContaining({ photo: 'B', added: true }),
-    );
-    expect(made).toBeUndefined();
-  });
-
-  it('takes on no name another shoot published to the album', async () => {
-    await publishLisbon();
-    await editLater((photo) => Bun.write(laterFinal(photo), `later ${photo}`));
-    await runOk('publish', 'later', 'C');
-    await fromBefore();
-    await runOk('publish', 'lisbon', 'A1');
-    expect((await shootJson('publication.json')).adopted).toEqual([
-      { photo: 'B', asset: 'asset-3' },
-    ]);
-    expect(photoNames((await shootJson('album.json')).photos)).toEqual([
-      'A1',
-      'B',
-    ]);
-    expect(await shootJson('removed.json').catch(() => [])).toEqual([]);
-  });
-
-  it('keeps a photo out that was taken out after it was taken on', async () => {
-    await publishLisbon();
-    await fromBefore();
-    await runOk('take-out', 'lisbon', 'B', ...because);
-    expect(inImmich()).not.toContain('asset-3');
-    // C, which was taken on, is sent once more to be noted whole.
-    const result = await runOk('publish', 'lisbon');
-    expect(result).toMatchObject({ published: 1, alreadyThere: 1 });
-    expect(inImmich()).not.toContain('asset-3');
-    expect(photoNames((await shootJson('album.json')).photos)).toEqual([
-      'A1',
-      'C',
-    ]);
-    const [removed] = await shootJson('removed.json');
-    expect(removed).toMatchObject({ photo: 'B', because: 'It is blurred.' });
-  });
-
-  it('takes on nothing, and notes nothing removed, while Immich is away', async () => {
-    await publishLisbon();
-    await fromBefore();
-    fakeTools.broken.add('album-1');
-    await failureOf('publish', 'lisbon', 'A1');
-    const publication = await shootJson('publication.json');
-    expect(publication.adopted).toBeUndefined();
-    expect(publication.namesAdopted).toBeUndefined();
-    expect(await shootJson('removed.json').catch(() => [])).toEqual([]);
-    fakeTools.broken.clear();
-    await runOk('publish', 'lisbon', 'A1');
-    expect((await shootJson('publication.json')).adopted).toHaveLength(2);
-  });
-});
 
 const finalOf = (photo: string) =>
   shootFile('edits', photo, `${photo}-keepsake.jpg`);
@@ -136,20 +57,20 @@ const assetsOf = (album: string) =>
     ({ id }) => id,
   );
 
-/** Makes every upload of the publication one from then. */
+/**
+ * Makes every upload of the publication one from before keepsake noted what
+ * it made: every upload counts as put there, and none as made.
+ */
 const allFromBefore = async (outdated: ReadonlyArray<string>) => {
-  const {
-    namesAdopted: _,
-    made: _made,
-    ...publication
-  } = await shootJson('publication.json');
+  const { made: _, ...publication } = await shootJson('publication.json');
   await writeFile(
     shootFile('publication.json'),
     JSON.stringify({
       ...publication,
-      photos: publication.photos.map(
-        ({ added: _a, ...photo }: Record<string, unknown>) => photo,
-      ),
+      photos: publication.photos.map((photo: Record<string, unknown>) => ({
+        ...photo,
+        added: true,
+      })),
       outdated,
     }),
   );
@@ -188,9 +109,9 @@ describe('keepsake publish, after publishes that noted no owner', () => {
     expect(again).toMatchObject({ outdated: [] });
   });
 
-  it('takes on the album it leaves, also as the first thing it does', async () => {
+  it('keeps what it took on in an album it leaves and comes back to', async () => {
     await publishLisbon();
-    await fromBefore();
+    await takenOn();
     const first = fakeTools.albums[0]?.name ?? '';
     await runOk('publish', 'lisbon', '--album', 'Second');
     const back = await runOk('publish', 'lisbon', '--album', first);
@@ -229,8 +150,7 @@ const undo = (photo: string, before: PublishedPhoto | undefined) =>
 describe('the page, undoing a publish', () => {
   it('leaves an upload that a photo taken on is too', async () => {
     await publishLisbon();
-    await fromBefore();
-    await runOk('publish', 'lisbon', 'A1');
+    await takenOn();
     const { photos } = await shootJson('publication.json');
     // A1 is published again as the same file as B, which was taken on.
     await copyFile(finalOf('B'), finalOf('A1'));

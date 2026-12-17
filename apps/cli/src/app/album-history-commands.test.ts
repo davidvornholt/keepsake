@@ -46,20 +46,6 @@ const shareAlbum = (name: string) => {
   fakeTools.albums.push({ id: 'shared', name, owner: 'Friend', assets: [] });
 };
 
-/** What keepsake wrote before it kept the album's id. */
-const makeLegacy = async (named?: string) => {
-  const { album, photos } = await shootJson('publication.json');
-  await Bun.write(
-    shootFile('publication.json'),
-    JSON.stringify({
-      album: named ?? album,
-      photos: photos.map(
-        ({ replaced: _, ...photo }: Record<string, unknown>) => photo,
-      ),
-    }),
-  );
-};
-
 beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
 
@@ -154,42 +140,6 @@ describe('keepsake publish, after the album changed in Immich', () => {
     expect(failure.message).toContain('Shared is no longer in Immich');
     expect(fakeTools.albums).toEqual([]);
     expect(fakeTools.uploads).toHaveLength(uploads);
-  });
-
-  it('stops when an album of a record from before ids were kept is gone', async () => {
-    await publishLisbon();
-    await makeLegacy();
-    await rm(shootFile('album.json'));
-    fakeTools.albums = [];
-    const failure = await failureOf('publish', 'lisbon');
-    expect(failure.message).toContain(`${first} is no longer in Immich`);
-    expect(fakeTools.albums).toEqual([]);
-  });
-
-  it('knows the album of a record from before ids were kept', async () => {
-    await publishLisbon();
-    await makeLegacy();
-    shareAlbum(first);
-    await editAgain('B');
-    const result = await runOk('publish', 'lisbon');
-    expect(result).toMatchObject({ album: { id: 'album-1' }, published: 1 });
-    expect(assetsOf('shared')).toEqual([]);
-  });
-
-  it('doesn’t take the id of another album from before ids were kept', async () => {
-    await pickLisbon();
-    await editLisbon();
-    shareAlbum('Shared');
-    await runOk('publish', 'lisbon', '--album', 'Shared');
-    // A switch to a private album failed half-way before ids were kept.
-    const assets = albumWithId('shared')?.assets ?? [];
-    fakeTools.albums.push({ id: 'private', name: 'Private', assets });
-    await makeLegacy('Private');
-    const before = assetsOf('shared');
-    await editAgain('B');
-    const result = await runOk('publish', 'lisbon');
-    expect(result).toMatchObject({ album: { id: 'private' }, published: 1 });
-    expect(assetsOf('shared')).toEqual(before);
   });
 
   it('remembers each album it published to', async () => {

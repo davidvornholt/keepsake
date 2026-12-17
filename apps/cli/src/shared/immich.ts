@@ -88,14 +88,6 @@ export const uniqueNamed = Effect.fn('uniqueNamed')(function* (
   return same[0];
 });
 
-/** The album with this name, if there is exactly one. */
-export const albumNamed = Effect.fn('albumNamed')(function* (name: string) {
-  return yield* uniqueNamed(
-    yield* photos(NamedList, ['albums', 'list', '--name', name]),
-    name,
-  );
-});
-
 /** The album with this id, under the name it has now, unless it is gone. */
 export const albumWithId = Effect.fn('albumWithId')(function* (id: string) {
   return (yield* listAlbums).find((candidate) => candidate.id === id);

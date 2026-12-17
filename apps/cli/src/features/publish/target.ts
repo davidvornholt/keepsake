@@ -9,7 +9,6 @@ import {
   uniqueNamed,
 } from '../../shared/immich.ts';
 import { withAlbum } from '../../shared/lock.ts';
-import { readPublication } from '../../shared/publication.ts';
 import { isOutOf, readAllRemoved } from '../../shared/standing.ts';
 import { type OpenShoot, writeJson } from '../../shared/store.ts';
 
@@ -88,22 +87,6 @@ const gone = (before: Publication) =>
           message: `${before.album} is no longer in Immich, and keepsake can't tell that this account deleted it rather than that its owner stopped sharing it, so it makes no album in its place. Ask the owner to share it again, or choose an album with --album.`,
         }),
       );
-
-/**
- * What keepsake published. A record from before it kept album ids, and with
- * no album read since, gets the id of the album with its name.
- */
-export const knownPublication = Effect.fn('knownPublication')(function* (
-  open: OpenShoot,
-  albums: ReadonlyArray<NamedAlbum>,
-) {
-  const before = yield* readPublication(open);
-  if (before === null || before.albumId !== undefined) {
-    return before;
-  }
-  const found = yield* uniqueNamed(albums, before.album);
-  return found === undefined ? before : { ...before, albumId: found.id };
-});
 
 export const bringBackNamed = (
   open: OpenShoot,
