@@ -2,7 +2,6 @@ import { Effect, FileSystem, Option } from 'effect';
 import { Description } from '../../shared/describing.ts';
 import { EditRecord } from '../../shared/domain.ts';
 import { StoreFailed } from '../../shared/errors/errors.ts';
-import { removedBy } from '../../shared/removed.ts';
 import { exists, readJson } from '../../shared/store.ts';
 import { wishIn } from '../../shared/wishes.ts';
 import type { Edit } from './contract.ts';
@@ -78,6 +77,6 @@ export const editOf = Effect.fn('editOf')(function* (
     }),
     wish: yield* wishIn(files.wish),
     review,
-    removed: yield* removedBy(record.value, files),
+    removed: record.value.removed,
   } satisfies Edit;
 });

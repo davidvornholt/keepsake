@@ -77,7 +77,7 @@ const takenWhen = ({ firstTakenOn, lastTakenOn }: NamedAlbum) => {
 export const uniqueNamed = Effect.fn('uniqueNamed')(function* (
   albums: ReadonlyArray<NamedAlbum>,
   name: string,
-  otherwise = 'or give another name with --album',
+  otherwise: string,
 ) {
   const same = albumsNamed(albums, name);
   if (same.length > 1) {
@@ -86,14 +86,6 @@ export const uniqueNamed = Effect.fn('uniqueNamed')(function* (
     });
   }
   return same[0];
-});
-
-/** The album with this name, if there is exactly one. */
-export const albumNamed = Effect.fn('albumNamed')(function* (name: string) {
-  return yield* uniqueNamed(
-    yield* photos(NamedList, ['albums', 'list', '--name', name]),
-    name,
-  );
 });
 
 /** The album with this id, under the name it has now, unless it is gone. */
@@ -213,7 +205,6 @@ const Page = Schema.Struct({
   assets: Schema.Array(
     Schema.Struct({
       id: Schema.String,
-      fileName: Schema.String,
       favorite: Schema.Boolean,
       trashed: Schema.Boolean,
     }),

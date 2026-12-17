@@ -6,7 +6,6 @@ import packageJson from '../../package.json' with { type: 'json' };
 import { login, logout, status } from './account-commands.ts';
 import { serve } from './light-table-commands.ts';
 import { marks, takeOut } from './mark-commands.ts';
-import { migrate } from './migrate-command.ts';
 import { report } from './output.ts';
 import { publish } from './publish-command.ts';
 import { bench, rate, rateEdits } from './rating-commands.ts';
@@ -37,7 +36,6 @@ export const keepsake = Command.make('keepsake').pipe(
     rate,
     rateEdits,
     bench,
-    migrate,
   ]),
 );
 

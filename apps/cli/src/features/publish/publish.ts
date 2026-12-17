@@ -1,5 +1,4 @@
 import { Effect, FileSystem, Option } from 'effect';
-import { adoptBeforeLeaving } from '../../shared/adoption.ts';
 import { readAlbum, refreshAlbum } from '../../shared/album.ts';
 import {
   Album,
@@ -39,9 +38,9 @@ import { inSteps } from '../../shared/progress.ts';
 import {
   type AlbumRecord,
   albumsOf,
-  isAdded,
   isPutInto,
   readPublication,
+  takenOn,
   type Upload,
 } from '../../shared/publication.ts';
 import { isOutOf, readAllRemoved } from '../../shared/standing.ts';
@@ -64,7 +63,6 @@ import { rollBack, type Sending } from './take-back.ts';
 import {
   albumOfName,
   bringBackNamed,
-  knownPublication,
   type Target,
   targetOf,
 } from './target.ts';
@@ -134,11 +132,13 @@ const jobs = Effect.fn('jobs')(function* (
   return yield* Effect.forEach(finished, (photo) =>
     Effect.map(digestOf(open.files.edit(photo).final), (digest): Job => {
       const before = record?.photos.find((one) => one.photo === photo);
+      const adopted = record?.adopted?.find((one) => one.photo === photo);
       return {
         photo,
         digest,
         before,
-        earlier: before ?? record?.adopted?.find((one) => one.photo === photo),
+        earlier:
+          before ?? (adopted === undefined ? undefined : takenOn(adopted)),
       };
     }),
   );
@@ -186,7 +186,7 @@ const send = Effect.fn('send')(function* (
   const isTakenBack =
     upload.added ||
     (noted?.sending ?? []).some(
-      (one) => one.photo === photo && one.asset === asset && isAdded(one),
+      (one) => one.photo === photo && one.asset === asset && one.added,
     );
   yield* note((publication) => withSending(publication, sent, upload.created));
   const isReplaced = earlier !== undefined && earlier.asset !== asset;
@@ -208,7 +208,7 @@ const send = Effect.fn('send')(function* (
   const replaced = (before?.replaced ?? []).filter((one) => one !== asset);
   // An upload the shoot put there stays noted, so taking the photo out takes
   // it out too. Only one keepsake made waits there for the trash.
-  const isNoted = isReplaced && isAdded(earlier);
+  const isNoted = isReplaced && earlier.added;
   return {
     photo,
     asset,
@@ -272,9 +272,7 @@ const albumNow = Effect.fn('albumNow')(function* (
   target: Target,
 ) {
   const records = albumsOf(before);
-  const record = records.find(
-    ({ albumId }) => albumId !== undefined && albumId === target.id,
-  );
+  const record = records.find(({ albumId }) => albumId === target.id);
   return record === undefined
     ? null
     : yield* refreshAlbum(open, record, record === records[0]);
@@ -308,20 +306,11 @@ const publishNow = Effect.fn('publish')(function* (
 ) {
   const { name } = open.shoot;
   const albums = yield* listAlbums;
-  const before = yield* knownPublication(open, albums);
+  const before = yield* readPublication(open);
   const target = yield* targetOf(open, before, chosenAlbum, albums);
-  // What `album.json` named of an album the shoot leaves is taken on first,
-  // as switching to another album forgets it.
-  if (target.id !== before?.albumId) {
-    yield* adoptBeforeLeaving(open, albums);
-  }
   const there = yield* albumNow(open, before, target);
-  // Read again, as reading the album may have taken on uploads.
-  const known = yield* knownPublication(open, albums);
   const inAlbum = new Set(there?.photos.map(({ photo }) => photo));
-  const record = albumsOf(known).find(
-    ({ albumId }) => albumId !== undefined && albumId === target.id,
-  );
+  const record = albumsOf(before).find(({ albumId }) => albumId === target.id);
   const ready = yield* jobs(open, names, target, record);
   const todo = ready.filter(
     ({ photo, digest, before: earlier }) =>
@@ -330,7 +319,7 @@ const publishNow = Effect.fn('publish')(function* (
   const album = yield* destinationOf(open, target, makesAlbum);
   // Replaced uploads stay noted until a command has named them, also after
   // one that fails half-way, so none is left in the album untold.
-  let publication = publicationFor(known, album, albums);
+  let publication = publicationFor(before, album, albums);
   yield* switchTo(open, publication);
   yield* ensureTag(tag);
   // One at a time, and noted right away, so nothing is uploaded twice, and
@@ -386,7 +375,7 @@ export const publish = (
 export const publishToAlbum = (open: OpenShoot, photo: string) =>
   Effect.gen(function* () {
     const albums = yield* listAlbums;
-    const before = yield* knownPublication(open, albums);
+    const before = yield* readPublication(open);
     if (!albums.some(({ id }) => id === before?.albumId)) {
       return false;
     }

@@ -6,7 +6,7 @@ import { Fault, inspect } from './inspect.ts';
 import { keepOriginals, type Originals } from './keep-originals.ts';
 import { type Prepared, remembered } from './prepare.ts';
 
-export const Inspection = Schema.Struct({
+const Inspection = Schema.Struct({
   found: Schema.Array(Fault),
   /** What was still wrong when it was mended, or null if it wasn't. */
   left: Schema.NullOr(Schema.Array(Fault)),

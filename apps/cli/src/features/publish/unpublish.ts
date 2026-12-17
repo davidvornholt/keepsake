@@ -6,7 +6,6 @@ import { removeFromAlbum } from '../../shared/immich.ts';
 import { withChoice } from '../../shared/lock.ts';
 import {
   assetsInUse,
-  isAdded,
   madeFor,
   readPublication,
   uploadsOf,
@@ -28,7 +27,7 @@ export const unpublish = (
   Effect.gen(function* () {
     const publication = yield* readPublication(open);
     const now = publication?.photos.find((one) => one.photo === photo);
-    if (publication?.albumId === undefined || now === undefined) {
+    if (publication === null || now === undefined) {
       return;
     }
     // Immich has the same file once, so it may be another photo's upload,
@@ -36,7 +35,7 @@ export const unpublish = (
     // the album before.
     const others = yield* uploadsOfOthers(open);
     const isShared =
-      !isAdded(now) ||
+      !now.added ||
       others.inAlbum(publication.albumId, now.asset) ||
       uploadsOf(publication).some(
         (one) => one.photo !== photo && one.asset === now.asset,
@@ -60,9 +59,7 @@ export const unpublish = (
     const inUse = assetsInUse(restored);
     const outdated = new Set([
       ...(publication.outdated ?? []),
-      ...(isAdded(now) && madeFor(publication).has(now.asset)
-        ? [now.asset]
-        : []),
+      ...(now.added && madeFor(publication).has(now.asset) ? [now.asset] : []),
     ]);
     yield* writeJson(Publication, open.files.publication, {
       ...restored,

@@ -12,7 +12,6 @@ import { albumAssets, removeFromAlbum } from '../../shared/immich.ts';
 import { withAlbum, withChoice } from '../../shared/lock.ts';
 import { photoNamed } from '../../shared/photo-names.ts';
 import {
-  isAdded,
   readPublication,
   uploadsOf,
   uploadsOfOthers,
@@ -60,7 +59,9 @@ const versionsIn = Effect.fn('versionsIn')(function* (
   // What the shoot didn't put into the album stays in it: Immich found the
   // file there when it was uploaded.
   const uploads = record === null ? [] : uploadsOf(record);
-  const added = new Set(uploads.filter(isAdded).map(({ asset }) => asset));
+  const added = new Set(
+    uploads.filter((one) => one.added).map(({ asset }) => asset),
+  );
   const elses = new Set(
     uploads.flatMap(({ asset }) => (added.has(asset) ? [] : [asset])),
   );

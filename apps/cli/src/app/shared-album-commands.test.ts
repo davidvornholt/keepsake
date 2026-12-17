@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { copyFile, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, writeFile } from 'node:fs/promises';
 import {
   editLisbon,
   failureOf,
@@ -87,25 +87,6 @@ describe('keepsake publish, of two shoots into one album', () => {
     await Bun.write(shootFile('edits', 'A1', 'A1-keepsake.jpg'), 'another A1');
     const again = await runOk('publish', 'lisbon');
     expect(again).toMatchObject({ published: 1, outdated: [] });
-  });
-
-  it('leaves an upload that an older record of the other shoot names', async () => {
-    await pickLisbon();
-    await editLisbon();
-    await runOk('publish', 'lisbon');
-    await editLater(sameAsLisbon);
-    await runOk('publish', 'later');
-    // From before keepsake kept album ids: `album.json` has the id.
-    const { albumId: _, ...older } = JSON.parse(
-      await readFile(laterFile('publication.json'), 'utf8'),
-    );
-    await writeFile(laterFile('publication.json'), JSON.stringify(older));
-    await runOk('take-out', 'lisbon', 'B', ...because);
-    expect(inImmich()).toContain('asset-3');
-    // Nor does the album count when keepsake can't tell which it is.
-    await rm(laterFile('album.json'));
-    await runOk('take-out', 'lisbon', 'C', ...because);
-    expect(inImmich()).toContain('asset-5');
   });
 
   it('leaves the other shoot’s upload when its own of that file fails', async () => {

@@ -109,12 +109,7 @@ describe('keepsake edit, removing what is on a face', () => {
     expect(notDone).toHaveLength(1);
     expect(notDone.every(isAboutSticker)).toBe(true);
     expect(notDone[0]).toContain('face');
-    // Neither the page nor a change counts it as taken out, also for an edit
-    // from before that was noted.
-    expect(await removedOnPage()).toEqual([{ what: chair, box: beside }]);
-    const record = shootFile('edits', 'B', 'edit.json');
-    const { removed: _, ...before } = await Bun.file(record).json();
-    await Bun.write(record, JSON.stringify(before));
+    // Neither the page nor a change counts it as taken out.
     expect(await removedOnPage()).toEqual([{ what: chair, box: beside }]);
     await editLisbon('B', '--wish', 'Warmer');
     const question = asked('places')[0]?.texts.join(' ') ?? '';
