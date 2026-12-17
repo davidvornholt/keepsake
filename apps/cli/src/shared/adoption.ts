@@ -14,6 +14,7 @@ import {
 import { withAlbum } from './lock.ts';
 import {
   type AlbumRecord,
+  isAnyOtherAlbumUnknown,
   readPublication,
   uploadsOf,
   uploadsOfOthers,
@@ -170,52 +171,67 @@ const allAdded = <R extends Uploads>(record: R): R => ({
 });
 
 /**
- * Brings the shoot's publication to the current shape: the album's id as
- * `readPublication` reads it, or of the one album of its name in Immich;
- * every upload without the flag as put there; and the uploads `album.json`
- * named taken on as `adoptNamed` does, from what the album has in Immich
- * now. An album that is gone has nothing to take on. A record whose album
- * keepsake can't tell keeps it unknown. Each step is written as it is done
- * and done only while needed, so a migration that stopped goes on from there.
- * Run it while the shoot, its choice, the uploads and its album are held.
+ * Notes the album's id as `readPublication` reads it, or as the one album of
+ * its name in Immich, and every upload without the flag as put there. A
+ * record whose album keepsake can't tell keeps it unknown. Run it while the
+ * shoot, its choice, the uploads and its album are held.
  */
-export const upgradeOldPublication = Effect.fn('upgradeOldPublication')(
+export const settleOldPublication = Effect.fn('settleOldPublication')(
   function* (open: OpenShoot, albums: ReadonlyArray<NamedAlbum>) {
     const read = yield* readPublication(open);
-    if (read === null) {
-      return;
-    }
     const counts = yield* countOldPublication(open.files);
-    if (counts.publicationWithoutAlbumId + counts.uploadsWithoutAdded > 0) {
-      const named = albumsNamed(albums, read.album);
-      const albumId =
-        read.albumId ?? (named.length === 1 ? named[0]?.id : undefined);
-      yield* writeJson(Publication, open.files.publication, {
-        ...allAdded(read),
-        ...(albumId === undefined ? {} : { albumId }),
-        ...(read.elsewhere === undefined
-          ? {}
-          : { elsewhere: read.elsewhere.map(allAdded) }),
-      });
-    }
-    const published = yield* readPublication(open);
-    const albumId = published?.albumId;
     if (
-      published === null ||
-      published.namesAdopted === true ||
-      albumId === undefined
+      read === null ||
+      counts.publicationWithoutAlbumId + counts.uploadsWithoutAdded === 0
     ) {
       return;
     }
-    if (!albums.some(({ id }) => id === albumId)) {
+    const named = albumsNamed(albums, read.album);
+    const albumId =
+      read.albumId ?? (named.length === 1 ? named[0]?.id : undefined);
+    yield* writeJson(Publication, open.files.publication, {
+      ...allAdded(read),
+      ...(albumId === undefined ? {} : { albumId }),
+      ...(read.elsewhere === undefined
+        ? {}
+        : { elsewhere: read.elsewhere.map(allAdded) }),
+    });
+  },
+);
+
+/**
+ * Takes on the uploads `album.json` named as `adoptNamed` does, from what the
+ * album has in Immich now, once every publication's album is settled. It
+ * waits while the album is unknown, while another shoot's album is, since
+ * that shoot's uploads then count for every album, and while the album is
+ * missing from Immich without being the account's own, as its owner may
+ * share it again. An own album that is gone has nothing to take on. Run it
+ * while the shoot, its choice, the uploads and its album are held.
+ */
+export const adoptOldPublication = Effect.fn('adoptOldPublication')(function* (
+  open: OpenShoot,
+  albums: ReadonlyArray<NamedAlbum>,
+) {
+  const published = yield* readPublication(open);
+  const albumId = published?.albumId;
+  if (
+    published === null ||
+    published.namesAdopted === true ||
+    albumId === undefined ||
+    (yield* isAnyOtherAlbumUnknown(open))
+  ) {
+    return;
+  }
+  if (!albums.some(({ id }) => id === albumId)) {
+    if (published.owned === true) {
       yield* writeJson(Publication, open.files.publication, {
         ...published,
         namesAdopted: true,
       });
-      return;
     }
-    const before = Option.getOrNull(yield* readJson(Album, open.files.album));
-    const assets = yield* albumAssets(albumId);
-    yield* adoptNamed(open, published, { albumId, assets, before });
-  },
-);
+    return;
+  }
+  const before = Option.getOrNull(yield* readJson(Album, open.files.album));
+  const assets = yield* albumAssets(albumId);
+  yield* adoptNamed(open, published, { albumId, assets, before });
+});

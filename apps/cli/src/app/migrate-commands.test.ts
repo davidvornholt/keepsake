@@ -13,6 +13,11 @@ import {
 import { fakeTools } from './fake-tools.ts';
 import { whileHeld } from './lock-fixtures.ts';
 import { handedOver, mark } from './mark-fixtures.ts';
+import {
+  editLater,
+  laterFile,
+  laterFinal,
+} from './shared-album-fixtures.ts';
 
 // Made-up records in the shapes older versions of keepsake saved.
 
@@ -21,13 +26,15 @@ afterEach(tearDown);
 
 /**
  * Makes the shoot's publication one from before keepsake kept the album's
- * id, noted every upload and whether it put an upload there: it notes only
+ * id, noted every upload, what it made and whether it put an upload there:
+ * it notes only
  * A1, and `album.json` names B and C by their file.
  */
 const publicationFromBefore = async () => {
   const {
     namesAdopted: _,
     albumId: _id,
+    made: _made,
     ...publication
   } = await shootJson('publication.json');
   await writeFile(
@@ -48,7 +55,6 @@ describe('keepsake migrate, with a publication from before', () => {
   it('notes the album, takes on what album.json named and notes uploads as put there', async () => {
     await publishLisbon();
     await publicationFromBefore();
-    const { made } = await shootJson('publication.json');
     expect(await runOk('migrate', '--check')).toEqual({
       left: {
         lisbon: {
@@ -70,7 +76,7 @@ describe('keepsake migrate, with a publication from before', () => {
       ],
     });
     // What it took on doesn't count as made by keepsake.
-    expect(publication.made).toEqual(made);
+    expect(publication.made).toBeUndefined();
     const migrated = await readFile(shootFile('publication.json'), 'utf8');
     fakeTools.runs = [];
     expect(await runOk('migrate')).toEqual({ busy: [], left: {} });
@@ -104,7 +110,7 @@ describe('keepsake migrate, with a publication from before', () => {
     expect((await shootJson('publication.json')).adopted).toHaveLength(2);
   });
 
-  it('takes on nothing of an album that is gone', async () => {
+  it('takes on nothing of an own album that is gone', async () => {
     await publishLisbon();
     await publicationFromBefore();
     fakeTools.albums = [];
@@ -112,6 +118,44 @@ describe('keepsake migrate, with a publication from before', () => {
     const publication = await shootJson('publication.json');
     expect(publication.namesAdopted).toBe(true);
     expect(publication.adopted).toBeUndefined();
+  });
+
+  it('waits for a shared album that is missing, as it may be shared again', async () => {
+    await publishLisbon();
+    await publicationFromBefore();
+    const { owned: _, ...publication } = await shootJson('publication.json');
+    await writeFile(shootFile('publication.json'), JSON.stringify(publication));
+    const shared = fakeTools.albums;
+    fakeTools.albums = [];
+    expect(await runOk('migrate')).toEqual({
+      busy: [],
+      left: { lisbon: { publicationNotTakenOn: 1 } },
+    });
+    fakeTools.albums = shared;
+    expect(await runOk('migrate')).toEqual({ busy: [], left: {} });
+    expect((await shootJson('publication.json')).adopted).toHaveLength(2);
+  });
+
+  it('takes on what another shoot published elsewhere, once that shoot’s album is known', async () => {
+    await publishLisbon();
+    await editLater((photo) => Bun.write(laterFinal(photo), `later ${photo}`));
+    await runOk('publish', 'later', 'C', '--album', 'Elsewhere');
+    // The later shoot's record names no album, so its C counts for every
+    // album until its album is known.
+    const { albumId: _, ...later } = JSON.parse(
+      await readFile(laterFile('publication.json'), 'utf8'),
+    );
+    await writeFile(laterFile('publication.json'), JSON.stringify(later));
+    await rm(laterFile('album.json'));
+    await publicationFromBefore();
+    const held = await whileHeld(() => runOk('migrate'), 'later');
+    expect(held.busy).toEqual(['later']);
+    expect(held.left.lisbon).toEqual({ publicationNotTakenOn: 1 });
+    expect(await runOk('migrate')).toEqual({ busy: [], left: {} });
+    expect((await shootJson('publication.json')).adopted).toEqual([
+      { photo: 'B', asset: 'asset-3' },
+      { photo: 'C', asset: 'asset-5' },
+    ]);
   });
 
   it('leaves the album unknown where Immich has no single album of its name', async () => {

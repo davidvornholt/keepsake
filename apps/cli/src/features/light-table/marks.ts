@@ -89,7 +89,6 @@ const ofOldKinds = (files: ShootFiles) =>
     marks.filter(({ mark }) => !isChange(mark)),
   );
 
-/** How many marks of a kind that isn't acted on any more are among the marks. */
 export const countOldMarks = (files: ShootFiles) =>
   Effect.map(ofOldKinds(files), (marks) => marks.length);
 
