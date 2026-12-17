@@ -33,11 +33,8 @@ const StoredMark = Schema.Struct({
 const isChange = ({ kind }: typeof StoredMark.Type) =>
   kind === undefined || kind === 'change';
 
-/**
- * Every mark of a shoot, oldest first. A mark is handed over once a hand-over
- * that names it is saved, and not before.
- */
-export const readMarks = Effect.fn('readMarks')(function* (files: ShootFiles) {
+/** The marks saved in the shoot's folder of marks, with their files' names. */
+const storedMarks = Effect.fn('storedMarks')(function* (files: ShootFiles) {
   const fs = yield* FileSystem.FileSystem;
   const names = yield* fs.readDirectory(files.marks).pipe(
     Effect.catchReason('PlatformError', 'NotFound', () =>
@@ -47,9 +44,21 @@ export const readMarks = Effect.fn('readMarks')(function* (files: ShootFiles) {
   );
   const marks = yield* Effect.forEach(
     names.filter((name) => name.endsWith(extension) && !name.startsWith('.')),
-    (name) => readJson(StoredMark, `${files.marks}/${name}`),
+    (name) =>
+      Effect.map(readJson(StoredMark, `${files.marks}/${name}`), (mark) =>
+        Option.map(mark, (one) => ({ name, mark: one })),
+      ),
     { concurrency: 'unbounded' },
   );
+  return marks.flatMap(Option.toArray);
+});
+
+/**
+ * Every mark of a shoot, oldest first. A mark is handed over once a hand-over
+ * that names it is saved, and not before.
+ */
+export const readMarks = Effect.fn('readMarks')(function* (files: ShootFiles) {
+  const marks = yield* storedMarks(files);
   const handedAt = new Map(
     (yield* readHandOvers(files)).flatMap(({ at, marks: ids }) =>
       ids.map((id) => [id, at] as const),
@@ -57,7 +66,7 @@ export const readMarks = Effect.fn('readMarks')(function* (files: ShootFiles) {
   );
   return (
     marks
-      .flatMap(Option.toArray)
+      .map(({ mark }) => mark)
       .filter(isChange)
       .map(
         ({ kind: _, ...mark }): Mark => ({
@@ -71,6 +80,40 @@ export const readMarks = Effect.fn('readMarks')(function* (files: ShootFiles) {
           left.madeAt.localeCompare(right.madeAt) ||
           left.id.localeCompare(right.id),
       )
+  );
+});
+
+/** The saved marks of a kind that isn't acted on any more. */
+const ofOldKinds = (files: ShootFiles) =>
+  Effect.map(storedMarks(files), (marks) =>
+    marks.filter(({ mark }) => !isChange(mark)),
+  );
+
+/** How many marks of a kind that isn't acted on any more are among the marks. */
+export const countOldMarks = (files: ShootFiles) =>
+  Effect.map(ofOldKinds(files), (marks) => marks.length);
+
+/**
+ * Moves the marks of a kind that isn't acted on any more out of the marks,
+ * to `retiredMarks`, so no reader of marks has to leave them out. The
+ * hand-overs that name them stay as they are. The page never writes such a
+ * mark, so this may run while it works on the shoot.
+ */
+export const retireOldMarks = Effect.fn('retireOldMarks')(function* (
+  files: ShootFiles,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const old = yield* ofOldKinds(files);
+  if (old.length === 0) {
+    return;
+  }
+  yield* fs
+    .makeDirectory(files.retiredMarks, { recursive: true })
+    .pipe(Effect.mapError(storeFailed));
+  yield* Effect.forEach(old, ({ name }) =>
+    fs
+      .rename(`${files.marks}/${name}`, `${files.retiredMarks}/${name}`)
+      .pipe(Effect.mapError(storeFailed)),
   );
 });
 
