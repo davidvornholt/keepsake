@@ -20,7 +20,6 @@ const Stop = Schema.Struct({
   needs: Schema.Literals(['money', 'retry']),
   /** The hand-over it stopped at, or '' for all of them. */
   handOver: Schema.String,
-  /** The photos it is about. */
   photos: Schema.Array(Schema.String),
   /** When the owner looked at it. */
   seenAt: Schema.NullOr(Schema.String),

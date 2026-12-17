@@ -150,7 +150,6 @@ export const makeFolders = Effect.fn('makeFolders')(function* (
             })),
         };
       }),
-    /** One of them. */
     at: Effect.fn('folderAt')(function* (wanted: string) {
       const found = (yield* all).find((folder) => folder.path === wanted);
       return found === undefined

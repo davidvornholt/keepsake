@@ -78,9 +78,7 @@ const noteRemoved = Effect.fn('noteRemoved')(function* (
   record: AlbumRecord,
   album: Album,
 ) {
-  // `publish` gives the removals from before keepsake kept album ids their
-  // album before it reads another one, so the rest are about this one.
-  const all = yield* readAllRemoved(open, album.id);
+  const all = yield* readAllRemoved(open);
   const counts = isOutOf(album.id);
   const there = new Set(album.photos.map(({ photo }) => photo));
   // Only what the record knows for certain: an upload on its way may have

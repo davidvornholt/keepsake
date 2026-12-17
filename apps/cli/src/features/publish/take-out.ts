@@ -148,7 +148,7 @@ const takeOutNow = Effect.fn('takeOut')(function* (
 ) {
   const { name } = open.shoot;
   const album = yield* readAlbum(open);
-  const all = yield* readAllRemoved(open, album?.id);
+  const all = yield* readAllRemoved(open);
   const before = all.filter(isOutOf(album?.id));
   const picked = yield* pickedOf(open);
   const { versions, current, elses } = yield* versionsIn(open, album);

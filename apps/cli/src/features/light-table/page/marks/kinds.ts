@@ -12,7 +12,6 @@ export type Wax = 'wax-white' | 'wax-yellow' | 'wax-red';
 export type Look = {
   readonly shape: Shape;
   readonly wax: Wax;
-  /** What the button says. */
   readonly says: string;
   /** What a photo that carries the pencil says. */
   readonly said: string;

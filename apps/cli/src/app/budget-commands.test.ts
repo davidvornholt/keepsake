@@ -88,6 +88,19 @@ describe('keepsake edit, with a budget', () => {
     expect(fakeModels.asked).toHaveLength(questions);
   });
 
+  it('leaves finished edits out of overBudget even with another image model', async () => {
+    await pickLisbon();
+    await editLisbon('B');
+    const result = await editLisbon(
+      '--image-model',
+      'azure/gpt-image-2.5-flare',
+      '--budget',
+      '0.01',
+    );
+    expect(result.overBudget.toSorted()).toEqual(['A1', 'C']);
+    expect(fakeModels.edits).toHaveLength(2);
+  });
+
   it('asks for no second attempt that the budget doesn’t cover', async () => {
     await pickLisbon();
     fakeModels.chatUsage = free;

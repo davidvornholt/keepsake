@@ -28,7 +28,6 @@ export type Correction = Pick<Job, 'open' | 'versions'> & {
   readonly areas: ReadonlyArray<Box> | null;
 };
 
-/** What an attempt starts from. */
 type Start = {
   readonly number: number;
   /** The picture that is changed. */

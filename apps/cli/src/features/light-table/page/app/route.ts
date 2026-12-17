@@ -86,11 +86,6 @@ const screens = ['hand-over', 'news', 'rate'] as const;
 const isWalked = (screen: string) =>
   screen === 'news' || screen === 'hand-over';
 
-/** Where the walk through what is new was, before it was called that. */
-const formerly: Readonly<Record<string, (typeof screens)[number]>> = {
-  answers: 'news',
-};
-
 /** What the address of the start page shows, by what it asks for. */
 const startOf = (search: URLSearchParams): Route => {
   const comparison = search.get('edits');
@@ -124,8 +119,7 @@ export const routeOf = (pathname: string, query: string): Route => {
       isPlaced: search.has('show'),
     };
   }
-  const screen =
-    oneOf(screens, kind ?? null) ?? formerly[kind ?? ''] ?? 'sheet';
+  const screen = oneOf(screens, kind ?? null) ?? 'sheet';
   return isWalked(screen) && search.has('across')
     ? { screen, shoot, filters, across: true }
     : { screen, shoot, filters };

@@ -71,7 +71,7 @@ Run `keepsake --help` for the commands and `keepsake <command> --help` for their
 
 ## Develop
 
-`bun run check` runs the standards drift check, lint, type checks, tests, the build, and the browser journeys through the page. It must pass before a change is done. Run the command from source with `bun apps/cli/src/app/cli.ts`. `bun browser/serve.ts 3190 source` in `apps/cli` serves the page from source with generated pictures, and reloads it when its source changes.
+`bun run check` must pass before a change is done. Run the command from source with `bun apps/cli/src/app/cli.ts`. `bun browser/serve.ts 3190 source` in `apps/cli` serves the page from source with generated pictures, and reloads it when its source changes.
 
 ## License
 

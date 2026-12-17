@@ -141,7 +141,6 @@ export const makeMark = Effect.fn('makeMark')(function* (
   return mark;
 });
 
-/** The mark with this id. */
 export const markWith = Effect.fn('markWith')(function* (
   files: ShootFiles,
   id: string,

@@ -105,38 +105,13 @@ export const knownPublication = Effect.fn('knownPublication')(function* (
   return found === undefined ? before : { ...before, albumId: found.id };
 });
 
-/**
- * Notes the album of the photos that went missing before keepsake kept album
- * ids, which is the one it published to then, before it publishes elsewhere.
- */
-export const giveRemovalsTheirAlbum = (
-  open: OpenShoot,
-  album: string | undefined,
-) => giveTheirAlbum(open, album).pipe(withAlbum(open.files));
-
-const giveTheirAlbum = Effect.fn('giveRemovalsTheirAlbum')(function* (
-  open: OpenShoot,
-  album: string | undefined,
-) {
-  const isLegacy = (yield* readAllRemoved(open, undefined)).some(
-    (one) => one.because === null && one.album === undefined,
-  );
-  if (album !== undefined && isLegacy) {
-    yield* writeJson(
-      Schema.Array(Removed),
-      open.files.removed,
-      yield* readAllRemoved(open, album),
-    );
-  }
-});
-
 export const bringBackNamed = (
   open: OpenShoot,
   photos: ReadonlySet<string>,
   album: string,
 ) =>
   Effect.gen(function* () {
-    const all = yield* readAllRemoved(open, undefined);
+    const all = yield* readAllRemoved(open);
     const isBack = (one: Removed) =>
       photos.has(one.photo) && isOutOf(album)(one);
     if (all.some(isBack)) {

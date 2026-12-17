@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, statSync } from 'node:fs';
 import {
   asked,
   editLisbon,
@@ -190,6 +190,34 @@ describe('keepsake edit, with a wish that is more or less than that', () => {
     await editLisbon('B', '--wish', 'No chair');
     expect(fakeModels.edits).toHaveLength(6);
   });
+
+  it.each([
+    ['same', [], 4],
+    ['different', ['--image-model', 'azure/gpt-image-2.5-flare'], 5],
+  ] as const)(
+    'resumes a move interrupted after the model record with the %s model',
+    async (_, options, requests) => {
+      await editB();
+      fakeModels.answers.places = {
+        everywhere: true,
+        bringsBack: false,
+        places: [],
+      };
+      fakeModels.answers.assessment = () => new Response(null, { status: 400 });
+      const wish = ['B', '--wish', 'Warmer'];
+      expect((await editLisbon(...wish)).failed).toHaveLength(1);
+      expect(fakeModels.edits).toHaveLength(4);
+      // A move can leave the versions and wish behind in the correction folder.
+      renameSync(
+        shootFile('edits', 'B', 'correction', 'models.json'),
+        shootFile('edits', 'B', 'models.json'),
+      );
+      fakeModels.answers.assessment = undefined;
+      expect((await editLisbon(...wish, ...options)).edited).toBe(1);
+      // Azure makes both versions in one request. The same model reuses them.
+      expect(fakeModels.edits).toHaveLength(requests);
+    },
+  );
 
   it('edits all of it anew when the wish is about all of it', async () => {
     await editB();

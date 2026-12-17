@@ -38,7 +38,6 @@ const forever = 'private, max-age=31536000, immutable';
 
 const nothing = () => new Response(null, { status: noContent });
 
-/** What the page sent. */
 const sent = <S extends Schema.Constraint>(
   schema: S,
   request: Request,
@@ -197,8 +196,7 @@ export const makeAnswers = (has: Has) => ({
     pictureAnswer(has.shoots, named, request),
   mark: (name: string, request: Request) =>
     Effect.gen(function* () {
-      // A page from before marks lost their kind would make a change of a
-      // take-out.
+      // Ignoring extra fields can turn a take-out into a paid edit.
       const wanted = yield* sent(NewMark, request, 'error');
       return Response.json(yield* makeMark(yield* openShoot(name), wanted));
     }),

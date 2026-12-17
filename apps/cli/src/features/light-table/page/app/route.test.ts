@@ -11,8 +11,6 @@ describe('routeOf', () => {
     });
     expect(routeOf('/lisbon/hand-over', '').screen).toBe('hand-over');
     expect(routeOf('/lisbon/news', '').screen).toBe('news');
-    // As it was called before.
-    expect(routeOf('/lisbon/answers', '').screen).toBe('news');
     expect(routeOf('/lisbon/rate', '').screen).toBe('rate');
     expect(routeOf('/lisbon/anything', '').screen).toBe('sheet');
   });

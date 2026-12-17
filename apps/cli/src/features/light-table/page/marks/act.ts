@@ -264,6 +264,5 @@ const keys: Readonly<Record<string, Pencil>> = {
   s: 'swap',
 };
 
-/** The pencil a key stands for. */
 export const pencilOfKey = (key: string): Pencil | null =>
   keys[key.toLowerCase()] ?? null;

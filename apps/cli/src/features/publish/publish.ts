@@ -64,7 +64,6 @@ import { rollBack, type Sending } from './take-back.ts';
 import {
   albumOfName,
   bringBackNamed,
-  giveRemovalsTheirAlbum,
   knownPublication,
   type Target,
   targetOf,
@@ -98,7 +97,7 @@ const photosToSend = Effect.fn('photosToSend')(function* (
   }
   const { picks } = yield* readPicks(open.files, open.shoot.name);
   const removed = new Set(
-    (yield* readAllRemoved(open, target.id))
+    (yield* readAllRemoved(open))
       .filter(isOutOf(target.id))
       .map(({ photo }) => photo),
   );
@@ -310,7 +309,6 @@ const publishNow = Effect.fn('publish')(function* (
   const { name } = open.shoot;
   const albums = yield* listAlbums;
   const before = yield* knownPublication(open, albums);
-  yield* giveRemovalsTheirAlbum(open, before?.albumId);
   const target = yield* targetOf(open, before, chosenAlbum, albums);
   // What `album.json` named of an album the shoot leaves is taken on first,
   // as switching to another album forgets it.

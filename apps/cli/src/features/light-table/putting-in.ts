@@ -44,7 +44,7 @@ const removalsOf = (files: ShootFiles) =>
 const bringBack = (open: OpenShoot, photo: string) =>
   Effect.gen(function* () {
     const album = (yield* readPublication(open))?.albumId;
-    const all = yield* readAllRemoved(open, album);
+    const all = yield* readAllRemoved(open);
     const isOut = (one: Removed) => one.photo === photo && isOutOf(album)(one);
     if (all.some(isOut)) {
       yield* writeJson(
@@ -134,7 +134,7 @@ export const undoPutIn = Effect.fn('undoPutIn')(function* (
 ) {
   const { files } = open;
   // What the album had before stays.
-  if (before.inAlbum !== true) {
+  if (!before.inAlbum) {
     yield* (yield* Publishing).unpublish(
       open,
       photo,

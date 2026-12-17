@@ -254,7 +254,6 @@ const coversOf = (
   return shown.slice(0, coverCount).map((photo) => [photo, 'preview'] as const);
 };
 
-/** A shoot in short. */
 export const shootInShort = Effect.fn('shootInShort')(function* (
   gallery: Gallery,
   isWorking: boolean,

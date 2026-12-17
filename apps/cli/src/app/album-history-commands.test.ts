@@ -210,22 +210,6 @@ describe('keepsake publish, after the album changed in Immich', () => {
       expect.objectContaining({ photo: 'B', album: 'album-1' }),
     );
   });
-
-  it('keeps only the owner’s reasons from before ids were kept for another album', async () => {
-    await publishLisbon();
-    await makeLegacy();
-    const at = '2026-05-01T10:00:00.000Z';
-    await Bun.write(
-      shootFile('removed.json'),
-      JSON.stringify([
-        { photo: 'B', at, because: null },
-        { photo: 'C', at, because: 'It is blurred.' },
-      ]),
-    );
-    const result = await runOk('publish', 'lisbon', '--album', 'Second');
-    expect(result).toMatchObject({ album: { id: 'album-2' }, published: 2 });
-    expect(assetsOf('album-2')).toEqual(['asset-1', 'asset-3']);
-  });
 });
 
 describe('keepsake publish, to several albums, of a photo taken out for a reason', () => {
