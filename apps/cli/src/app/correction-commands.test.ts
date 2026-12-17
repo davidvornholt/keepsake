@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, statSync } from 'node:fs';
 import {
   asked,
   editLisbon,
@@ -189,6 +189,27 @@ describe('keepsake edit, with a wish that is more or less than that', () => {
     // That one is done, so this is another attempt.
     await editLisbon('B', '--wish', 'No chair');
     expect(fakeModels.edits).toHaveLength(6);
+  });
+
+  it('reuses paid versions when moving a whole-photo change stopped after the model record', async () => {
+    await editB();
+    fakeModels.answers.places = {
+      everywhere: true,
+      bringsBack: false,
+      places: [],
+    };
+    fakeModels.answers.assessment = () => new Response(null, { status: 400 });
+    const retry = () => editLisbon('B', '--wish', 'Warmer');
+    expect((await retry()).failed).toHaveLength(1);
+    expect(fakeModels.edits).toHaveLength(4);
+    // A move can leave the versions and wish behind in the correction folder.
+    renameSync(
+      shootFile('edits', 'B', 'correction', 'models.json'),
+      shootFile('edits', 'B', 'models.json'),
+    );
+    fakeModels.answers.assessment = undefined;
+    expect((await retry()).edited).toBe(1);
+    expect(fakeModels.edits).toHaveLength(4);
   });
 
   it('edits all of it anew when the wish is about all of it', async () => {

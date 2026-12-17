@@ -127,7 +127,9 @@ const begin = Effect.fn('begin')(function* ({ files, wish, areas }: ToChange) {
       Option.getOrElse(areasBefore, () => []),
       areas,
     ) &&
-    Option.exists(modelsBefore, (known) => sameModels(known, models));
+    // An interrupted move may already have moved models.json but left paid
+    // versions here with their wish.
+    (Option.isNone(modelsBefore) || sameModels(modelsBefore.value, models));
   if (!isSame || (yield* exists(files.outcome))) {
     yield* emptied(files.directory, []);
     yield* writeJson(Areas, files.areas, areas);
