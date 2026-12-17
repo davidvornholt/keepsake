@@ -13,11 +13,7 @@ import {
 import { fakeTools } from './fake-tools.ts';
 import { whileHeld } from './lock-fixtures.ts';
 import { handedOver, mark } from './mark-fixtures.ts';
-import {
-  editLater,
-  laterFile,
-  laterFinal,
-} from './shared-album-fixtures.ts';
+import { editLater, laterFile, laterFinal } from './shared-album-fixtures.ts';
 
 // Made-up records in the shapes older versions of keepsake saved.
 
@@ -156,6 +152,43 @@ describe('keepsake migrate, with a publication from before', () => {
       { photo: 'B', asset: 'asset-3' },
       { photo: 'C', asset: 'asset-5' },
     ]);
+  });
+
+  it('looks for each album when it settles it, as another may have come meanwhile', async () => {
+    await publishLisbon();
+    await editLater((photo) => Bun.write(laterFinal(photo), `later ${photo}`));
+    await runOk('publish', 'later', 'C');
+    const { albumId: _, ...later } = JSON.parse(
+      await readFile(laterFile('publication.json'), 'utf8'),
+    );
+    await writeFile(laterFile('publication.json'), JSON.stringify(later));
+    await rm(laterFile('album.json'));
+    await publicationFromBefore();
+    await rm(shootFile('album.json'));
+    // Once the first shoot looked, a publish makes another album of the name.
+    fakeTools.late = ({ command, args }) => {
+      const [album] = fakeTools.albums;
+      if (
+        command === 'photos' &&
+        args[0] === 'albums' &&
+        args[1] === 'list' &&
+        album !== undefined &&
+        fakeTools.albums.length === 1
+      ) {
+        fakeTools.albums.push({ ...album, id: 'album-2', assets: [] });
+      }
+    };
+    const { left } = await runOk('migrate');
+    const albumIds = [
+      (await shootJson('publication.json')).albumId,
+      JSON.parse(await readFile(laterFile('publication.json'), 'utf8')).albumId,
+    ];
+    expect(albumIds.toSorted()).toEqual(['album-1', undefined]);
+    expect(
+      [left.lisbon, left.later].filter(
+        (kinds) => kinds?.publicationWithoutAlbumId === 1,
+      ),
+    ).toHaveLength(1);
   });
 
   it('leaves the album unknown where Immich has no single album of its name', async () => {

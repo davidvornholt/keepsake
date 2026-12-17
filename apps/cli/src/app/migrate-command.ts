@@ -123,7 +123,11 @@ export const migrate = Command.make(
             yield* upgradeOldEdits(files);
             yield* retireOldMarks(files);
             if (hasOldPublication(yield* countOldPublication(files))) {
-              yield* withPublication(files, albums, settleOldPublication)(open);
+              yield* settleOldPublication(open).pipe(
+                withAlbum(files),
+                withUploads(files),
+                withChoice(files),
+              );
             }
           }),
       );

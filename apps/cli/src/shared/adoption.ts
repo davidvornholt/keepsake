@@ -8,10 +8,12 @@ import {
 import {
   type Asset,
   albumAssets,
+  albumNameKey,
   albumsNamed,
+  listAlbums,
   type NamedAlbum,
 } from './immich.ts';
-import { withAlbum } from './lock.ts';
+import { withAlbum, withAlbumName } from './lock.ts';
 import {
   type AlbumRecord,
   isAnyOtherAlbumUnknown,
@@ -172,12 +174,14 @@ const allAdded = <R extends Uploads>(record: R): R => ({
 
 /**
  * Notes the album's id as `readPublication` reads it, or as the one album of
- * its name in Immich, and every upload without the flag as put there. A
- * record whose album keepsake can't tell keeps it unknown. Run it while the
- * shoot, its choice, the uploads and its album are held.
+ * its name in Immich, and every upload without the flag as put there. The
+ * album is looked for while no publish looks for or makes one of its name,
+ * as a publish does. A record whose album keepsake can't tell keeps it
+ * unknown. Run it while the shoot, its choice, the uploads and its album
+ * are held.
  */
 export const settleOldPublication = Effect.fn('settleOldPublication')(
-  function* (open: OpenShoot, albums: ReadonlyArray<NamedAlbum>) {
+  function* (open: OpenShoot) {
     const read = yield* readPublication(open);
     const counts = yield* countOldPublication(open.files);
     if (
@@ -186,16 +190,21 @@ export const settleOldPublication = Effect.fn('settleOldPublication')(
     ) {
       return;
     }
-    const named = albumsNamed(albums, read.album);
-    const albumId =
-      read.albumId ?? (named.length === 1 ? named[0]?.id : undefined);
-    yield* writeJson(Publication, open.files.publication, {
-      ...allAdded(read),
-      ...(albumId === undefined ? {} : { albumId }),
-      ...(read.elsewhere === undefined
-        ? {}
-        : { elsewhere: read.elsewhere.map(allAdded) }),
-    });
+    yield* Effect.gen(function* () {
+      const named =
+        read.albumId === undefined
+          ? albumsNamed(yield* listAlbums, read.album)
+          : [];
+      const albumId =
+        read.albumId ?? (named.length === 1 ? named[0]?.id : undefined);
+      yield* writeJson(Publication, open.files.publication, {
+        ...allAdded(read),
+        ...(albumId === undefined ? {} : { albumId }),
+        ...(read.elsewhere === undefined
+          ? {}
+          : { elsewhere: read.elsewhere.map(allAdded) }),
+      });
+    }).pipe(withAlbumName(open.files, albumNameKey(read.album)));
   },
 );
 
