@@ -44,6 +44,15 @@ const publicationFromBefore = async () => {
   );
 };
 
+/** Makes the later shoot's publication name no album, nor its album.json. */
+const laterWithoutAlbum = async () => {
+  const { albumId: _, ...later } = JSON.parse(
+    await readFile(laterFile('publication.json'), 'utf8'),
+  );
+  await writeFile(laterFile('publication.json'), JSON.stringify(later));
+  await rm(laterFile('album.json'));
+};
+
 const photosCalls = () =>
   fakeTools.runs.filter(({ command }) => command === 'photos');
 
@@ -116,6 +125,25 @@ describe('keepsake migrate, with a publication from before', () => {
     expect(publication.adopted).toBeUndefined();
   });
 
+  it('leaves a shoot that another command holds for the next run', async () => {
+    await publishLisbon();
+    await publicationFromBefore();
+    const result = await whileHeld(() => runOk('migrate'));
+    expect(result).toEqual({
+      busy: ['lisbon'],
+      left: {
+        lisbon: {
+          publicationWithoutAlbumId: 1,
+          publicationNotTakenOn: 1,
+          uploadsWithoutAdded: 1,
+        },
+      },
+    });
+    expect(await runOk('migrate')).toEqual({ busy: [], left: {} });
+  });
+});
+
+describe('keepsake migrate, with albums it can’t tell yet', () => {
   it('waits for a shared album that is missing, as it may be shared again', async () => {
     await publishLisbon();
     await publicationFromBefore();
@@ -138,11 +166,7 @@ describe('keepsake migrate, with a publication from before', () => {
     await runOk('publish', 'later', 'C', '--album', 'Elsewhere');
     // The later shoot's record names no album, so its C counts for every
     // album until its album is known.
-    const { albumId: _, ...later } = JSON.parse(
-      await readFile(laterFile('publication.json'), 'utf8'),
-    );
-    await writeFile(laterFile('publication.json'), JSON.stringify(later));
-    await rm(laterFile('album.json'));
+    await laterWithoutAlbum();
     await publicationFromBefore();
     const held = await whileHeld(() => runOk('migrate'), 'later');
     expect(held.busy).toEqual(['later']);
@@ -158,11 +182,7 @@ describe('keepsake migrate, with a publication from before', () => {
     await publishLisbon();
     await editLater((photo) => Bun.write(laterFinal(photo), `later ${photo}`));
     await runOk('publish', 'later', 'C');
-    const { albumId: _, ...later } = JSON.parse(
-      await readFile(laterFile('publication.json'), 'utf8'),
-    );
-    await writeFile(laterFile('publication.json'), JSON.stringify(later));
-    await rm(laterFile('album.json'));
+    await laterWithoutAlbum();
     await publicationFromBefore();
     await rm(shootFile('album.json'));
     // Once the first shoot looked, a publish makes another album of the name.
@@ -209,23 +229,6 @@ describe('keepsake migrate, with a publication from before', () => {
     const publication = await shootJson('publication.json');
     expect(publication.albumId).toBeUndefined();
     expect(publication.photos[0].added).toBe(true);
-  });
-
-  it('leaves a shoot that another command holds for the next run', async () => {
-    await publishLisbon();
-    await publicationFromBefore();
-    const result = await whileHeld(() => runOk('migrate'));
-    expect(result).toEqual({
-      busy: ['lisbon'],
-      left: {
-        lisbon: {
-          publicationWithoutAlbumId: 1,
-          publicationNotTakenOn: 1,
-          uploadsWithoutAdded: 1,
-        },
-      },
-    });
-    expect(await runOk('migrate')).toEqual({ busy: [], left: {} });
   });
 });
 
