@@ -112,7 +112,12 @@ const sameModels = Schema.toEquivalence(Models);
  * Forgets an earlier change, but goes on with one that isn't over and is made
  * with the same models, since what it made was paid for.
  */
-const begin = Effect.fn('begin')(function* ({ files, wish, areas }: ToChange) {
+const begin = Effect.fn('begin')(function* ({
+  job,
+  files,
+  wish,
+  areas,
+}: ToChange) {
   const models = {
     imageModel: (yield* ImageModel).model,
     reviewModel: (yield* ReviewVision).model,
@@ -120,16 +125,19 @@ const begin = Effect.fn('begin')(function* ({ files, wish, areas }: ToChange) {
   const modelsFile = `${files.directory}/models.json`;
   const before = yield* wishIn(files.wish);
   const areasBefore = yield* readJson(Areas, files.areas);
-  const modelsBefore = yield* readJson(Models, modelsFile);
+  const saved = yield* readJson(Models, modelsFile);
+  // A move can put models.json in the edit folder before the paid versions.
+  const modelsBefore =
+    before === wish && Option.isNone(saved)
+      ? yield* readJson(Models, `${job.files.directory}/models.json`)
+      : saved;
   const isSame =
     before === wish &&
     sameAreas(
       Option.getOrElse(areasBefore, () => []),
       areas,
     ) &&
-    // An interrupted move may already have moved models.json but left paid
-    // versions here with their wish.
-    (Option.isNone(modelsBefore) || sameModels(modelsBefore.value, models));
+    Option.exists(modelsBefore, (known) => sameModels(known, models));
   if (!isSame || (yield* exists(files.outcome))) {
     yield* emptied(files.directory, []);
     yield* writeJson(Areas, files.areas, areas);
