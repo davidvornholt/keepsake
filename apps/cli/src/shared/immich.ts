@@ -77,7 +77,7 @@ const takenWhen = ({ firstTakenOn, lastTakenOn }: NamedAlbum) => {
 export const uniqueNamed = Effect.fn('uniqueNamed')(function* (
   albums: ReadonlyArray<NamedAlbum>,
   name: string,
-  otherwise = 'or give another name with --album',
+  otherwise: string,
 ) {
   const same = albumsNamed(albums, name);
   if (same.length > 1) {
@@ -205,7 +205,6 @@ const Page = Schema.Struct({
   assets: Schema.Array(
     Schema.Struct({
       id: Schema.String,
-      fileName: Schema.String,
       favorite: Schema.Boolean,
       trashed: Schema.Boolean,
     }),

@@ -264,7 +264,6 @@ export const shootFiles = Effect.fn('shootFiles')(function* (name: string) {
       ),
     /** The edit command that starts photos over, until it has done all. */
     anew: path.join(root, 'anew.json'),
-    edits: path.join(root, 'edits'),
     edit: editFilesIn(path, root),
   };
 });
