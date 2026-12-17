@@ -6,7 +6,13 @@ import {
   shootFile,
   tearDown,
 } from './command-fixtures.ts';
-import { marksOf, whileServing } from './light-table-fixtures.ts';
+import {
+  change,
+  marksOf,
+  send,
+  statusOf,
+  whileServing,
+} from './light-table-fixtures.ts';
 
 beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
@@ -81,5 +87,23 @@ describe('a shoot from when marks had a kind', () => {
     expect(waiting.marks).toEqual([]);
     const shown = await whileServing(marksOf);
     expect(shown.map(({ id }: { id: string }) => id)).toEqual(['change']);
+  });
+
+  it('rejects a take-out without replacing an open change', async () => {
+    await pickLisbon();
+    await whileServing(async (address) => {
+      const url = `${address}/api/shoots/lisbon/marks`;
+      expect(await statusOf(send('PUT', url, change))).toBe(200);
+      const before = await marksOf(address);
+      expect(before).toHaveLength(1);
+      const takeOut = {
+        ...change,
+        kind: 'take-out',
+        other: null,
+        note: 'Too dark.',
+      };
+      expect(await statusOf(send('PUT', url, takeOut))).toBe(400);
+      expect(await marksOf(address)).toEqual(before);
+    });
   });
 });
