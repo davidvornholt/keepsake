@@ -55,7 +55,6 @@ export const listShoots = Effect.gen(function* () {
   return shoots.flat();
 });
 
-/** Where a shoot stands. */
 export const showShoot = Effect.fn('showShoot')(function* (
   open: OpenShoot,
   model: string,

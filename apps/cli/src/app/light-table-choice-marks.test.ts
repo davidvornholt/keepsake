@@ -39,7 +39,6 @@ const mark = (address: string, photo: string, note: string) =>
 const photosOf = (marks: ReadonlyArray<{ readonly photo: string }>) =>
   marks.map(({ photo }) => photo);
 
-/** What `marks` lists to act on. */
 const listedMarks = async () => {
   const listed = await runOk('marks', 'lisbon');
   return { photos: photosOf(listed.marks), album: listed.album };

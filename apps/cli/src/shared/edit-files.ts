@@ -1,6 +1,5 @@
 import type { Path } from 'effect';
 
-/** The files of an edit of a photo. */
 export const editFiles = (
   path: Path.Path,
   directory: string,

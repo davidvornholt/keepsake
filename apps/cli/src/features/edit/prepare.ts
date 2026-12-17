@@ -52,7 +52,6 @@ export type ToPrepare = {
 export type Prepared = {
   readonly crop: Crop;
   readonly size: Size;
-  /** What is removed from the photo. */
   readonly removed: ReadonlyArray<string>;
   /** What the finished photo shows. */
   readonly description: string;

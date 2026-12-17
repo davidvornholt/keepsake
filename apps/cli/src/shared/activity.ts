@@ -26,7 +26,6 @@ export const Activity = Context.Reference<
   (change: Change) => Effect.Effect<void>
 >('@keepsake/cli/shared/Activity', { defaultValue: () => () => Effect.void });
 
-/** Tells how far a step is. */
 export const tellStep = Effect.fn('tellStep')(function* (
   step: string,
   done: number,

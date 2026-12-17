@@ -47,27 +47,11 @@ export const readReasons = (open: OpenShoot) =>
     Option.getOrElse((): ReadonlyArray<Reason> => []),
   );
 
-/**
- * Every photo that was taken out, of whichever album. Those that went missing
- * before keepsake kept the album's id went missing from `legacyAlbum`.
- */
-export const readAllRemoved = (
-  open: OpenShoot,
-  legacyAlbum: string | undefined,
-) =>
+/** Every photo that was taken out, of whichever album. */
+export const readAllRemoved = (open: OpenShoot) =>
   Effect.map(
     readJson(Removals, open.files.removed),
-    Option.match({
-      onNone: (): ReadonlyArray<Removed> => [],
-      onSome: (all) =>
-        all.map((one) =>
-          one.because === null &&
-          one.album === undefined &&
-          legacyAlbum !== undefined
-            ? { ...one, album: legacyAlbum }
-            : one,
-        ),
-    }),
+    Option.getOrElse((): ReadonlyArray<Removed> => []),
   );
 
 /** Whether a photo that was taken out stays out of the album with this id. */
@@ -81,7 +65,7 @@ export const readRemoved = Effect.fn('readRemoved')(function* (
   open: OpenShoot,
 ) {
   const album = (yield* readPublication(open))?.albumId;
-  return (yield* readAllRemoved(open, album)).filter(isOutOf(album));
+  return (yield* readAllRemoved(open)).filter(isOutOf(album));
 });
 
 type Known = {

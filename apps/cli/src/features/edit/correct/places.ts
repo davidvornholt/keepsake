@@ -106,9 +106,7 @@ export const Change = Schema.Struct({
    * picture still shows it, so all of the photo changes, also where marks keep
    * other changes to them.
    */
-  bringsBack: Schema.Boolean.pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(false)),
-  ),
+  bringsBack: Schema.Boolean,
 });
 
 const areClose = (left: Box, right: Box): boolean =>
@@ -192,21 +190,14 @@ export const markedRemovals = (
 export const markedAreas = (areas: ReadonlyArray<Box>): ReadonlyArray<Box> =>
   areas.map(withMargin);
 
-/**
- * What has to change, kept to the marks if there are any, also when it was
- * found before marks were kept to.
- */
+/** What has to change, kept to the marks if there are any. */
 export const inMarked = (
   change: typeof Change.Type,
   areas: ReadonlyArray<Box>,
 ): typeof Change.Type =>
   areas.length === 0 || change.bringsBack
     ? change
-    : {
-        everywhere: false,
-        places: inMarks(change.places, markedAreas(areas)),
-        bringsBack: false,
-      };
+    : { ...change, places: inMarks(change.places, markedAreas(areas)) };
 
 /** Finds where a finished photo has to change for what the user wants. */
 export const findPlaces = Effect.fn('findPlaces')(function* (
@@ -236,7 +227,7 @@ export const findPlaces = Effect.fn('findPlaces')(function* (
   if (answer.bringsBack) {
     return { everywhere: true, places: [], bringsBack: true };
   }
-  // Kept to the marks once they are read, also where they were found before.
+  // With marks, only what lies in them changes (`inMarked`), however much it is.
   if (areas.length > 0) {
     return { everywhere: false, places, bringsBack: false };
   }

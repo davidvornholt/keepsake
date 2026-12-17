@@ -170,7 +170,7 @@ export const Removed = Schema.Struct({
   because: Schema.NullOr(Schema.String),
   /**
    * The id of the album it went missing from. Without one it stays out of
-   * every album, as the owner asked or as records from before ids were kept.
+   * every album, as the owner asked.
    */
   album: Schema.optionalKey(Schema.String),
 });

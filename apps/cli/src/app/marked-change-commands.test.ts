@@ -243,26 +243,6 @@ describe('keepsake edit, with a mark that can’t be kept to', () => {
     expect(fakeModels.edits).toHaveLength(firstEdit);
     expect(readFileSync(finalFile(), 'utf8')).toBe('the former edit');
   });
-
-  it('keeps to the mark where places were found before that', async () => {
-    await pickLisbon();
-    await editLisbon('B');
-    await Bun.write(finalFile(), 'the former edit');
-    await markB();
-    // What a change that stopped left behind, before marks were kept to.
-    const correction = (name: string, value: object) =>
-      Bun.write(
-        shootFile('edits', 'B', 'correction', name),
-        JSON.stringify(value),
-      );
-    await correction('wish.json', { wish: chair });
-    await correction('areas.json', [marked]);
-    await correction('places.json', { everywhere: true, places: [] });
-    const result = await editLisbon('--mark', 'one', '--budget', '5');
-    expect(result.notDone).toHaveLength(1);
-    expect(fakeModels.edits).toHaveLength(firstEdit);
-    expect(readFileSync(finalFile(), 'utf8')).toBe('the former edit');
-  });
 });
 
 describe('keepsake edit, with marks that overlap', () => {

@@ -29,7 +29,6 @@ const air = 0.02;
 
 /** What to know about a photo to frame it. */
 type About = {
-  /** What it shows. */
   readonly description: string;
   /** What the user wants to be done with it. */
   readonly wish: string | null;

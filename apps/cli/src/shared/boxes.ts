@@ -3,7 +3,6 @@ import type { Box } from './domain.ts';
 export const clamp = (value: number, low: number, high: number) =>
   Math.min(Math.max(value, low), high);
 
-/** All of a picture. */
 export const wholePicture: Box = { left: 0, top: 0, right: 1, bottom: 1 };
 
 /** A box with its sides in order. */

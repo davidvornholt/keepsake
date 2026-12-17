@@ -302,7 +302,6 @@ export const smaller = Effect.fn('smaller')(function* (
 
 const fullQuality = 92;
 
-/** A picture in full size. */
 export const fullSize = Effect.fn('fullSize')(function* (
   { open }: Gallery,
   photo: string,
