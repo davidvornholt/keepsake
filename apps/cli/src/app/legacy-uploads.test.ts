@@ -19,6 +19,7 @@ import {
   tearDown,
 } from './command-fixtures.ts';
 import { fakeTools, fakeToolsLayer } from './fake-tools.ts';
+import { inImmich } from './shared-album-fixtures.ts';
 
 beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
@@ -124,6 +125,21 @@ describe('keepsake publish, after publishes that noted no owner', () => {
       expect.objectContaining({ photo: 'B', asset: 'asset-3', added: true }),
     );
     expect(await shootJson('removed.json').catch(() => [])).toEqual([]);
+  });
+});
+
+describe('keepsake take-out, of an upload taken on', () => {
+  it('keeps it out when the shoot is published again', async () => {
+    await publishLisbon();
+    await takenOn();
+    await runOk('take-out', 'lisbon', 'B', ...because);
+    expect(inImmich()).not.toContain('asset-3');
+    // C, which was taken on, is sent once more to be noted whole.
+    const result = await runOk('publish', 'lisbon');
+    expect(result).toMatchObject({ published: 1, alreadyThere: 1 });
+    expect(inImmich()).not.toContain('asset-3');
+    const [removed] = await shootJson('removed.json');
+    expect(removed).toMatchObject({ photo: 'B', because: 'It is blurred.' });
   });
 });
 
