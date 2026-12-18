@@ -8,6 +8,11 @@ creation_rules:
     key_groups:
       - age:
           - *david-workstation
+  # The screenshot publishing pair; CI never reads it.
+  - path_regex: secrets/assets\.yaml$
+    key_groups:
+      - age:
+          - *david-workstation
   - path_regex: secrets/ci\.yaml$
     key_groups:
       - age:
