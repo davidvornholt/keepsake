@@ -314,17 +314,16 @@ const Sheet = ({
     store.undo().catch(() => undefined);
   };
   // On its way out the sheet leaves the keys to the table.
-  useKeys(
-    isLeaving
-      ? noKeys
-      : [
-          ['Enter', handing.start],
-          ['Escape', close],
-          ['u', undo],
-          ['ctrl+z', undo],
-        ],
-    isLeaving ? noKeys : [['Escape', close]],
-  );
+  const keys: Keys = isLeaving
+    ? noKeys
+    : [
+        ['Enter', handing.start],
+        ['Escape', close],
+        ['u', undo],
+        ['ctrl+z', undo],
+      ];
+  // The only inputs here are model choices, so their focus keeps the shortcuts.
+  useKeys(keys, keys);
 
   return (
     <section

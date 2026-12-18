@@ -137,18 +137,20 @@ test('hands marks over, which wait behind what stopped before', async ({
   await expect(handing).toContainText(atMost);
   await scan(page);
 
-  await handing.getByRole('radio', { name: 'GPT-Image-2.6' }).check();
+  const gpt = handing.getByRole('radio', { name: 'GPT-Image-2.6' });
+  await gpt.check();
   await expect(
     handing.getByText('About $0.60', { exact: true }).first(),
   ).toBeVisible();
   await scan(page);
   await takeBack.click();
   await expect(takeBack).toBeHidden();
-  await page.keyboard.press('u');
+  await gpt.press('u');
   await expect(takeBack).toBeVisible();
 
+  await expect(handing.getByRole('button', { name: editName })).toBeEnabled();
   const sent = page.waitForRequest('**/api/shoots/lisbon/hand-over');
-  await handing.getByRole('button', { name: editName }).click();
+  await gpt.press('Enter');
   expect((await sent).postDataJSON()).toMatchObject({
     imageModel: 'openai/gpt-image-2.6-sunburst',
   });
