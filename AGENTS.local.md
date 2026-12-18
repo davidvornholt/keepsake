@@ -12,3 +12,4 @@
 - Prices and the most tokens a request may use in `shared/prices.ts`, and the sizes in `features/edit/geometry.ts` belong to the models; check both when a model is added.
 - No photo, server address, Azure resource or other personal detail belongs in this public repository. Tests use `example.openai.azure.com`, and no test reaches a real model.
 - Keep the skill in `apps/cli/skills/keepsake/SKILL.md` in step with the commands.
+- Take pull request screenshots of the page from `bun browser/serve.ts <port> source` in `apps/cli`, which serves made-up shoots. Never take them from `keepsake serve`, because it shows the owner's own photos and published screenshots are public for good.
