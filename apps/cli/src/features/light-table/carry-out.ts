@@ -24,7 +24,7 @@ import {
   isStillChosen,
   unsettledOf,
 } from './hand-over.ts';
-import { readHandOvers, saveHandOver } from './handed.ts';
+import { modelForPhoto, readHandOvers, saveHandOver } from './handed.ts';
 import { changeUsedUp, takenOut } from './mark-answers.ts';
 import { answerMark, isWaiting, readMarks } from './marks.ts';
 import type { HandOverRecord, Mark } from './schemas.ts';
@@ -185,7 +185,7 @@ const startMarkEdit = Effect.fn('startMarkEdit')(function* (
   });
   return {
     kind: 'editMark',
-    imageModel: record.imageModel,
+    imageModel: modelForPhoto(record, mark.photo),
     mark,
     budget,
     operation: given,

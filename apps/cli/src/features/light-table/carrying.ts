@@ -5,6 +5,7 @@ import { defaultImageModel } from '../../shared/models.ts';
 import { readJson, type ShootFiles, writeJson } from '../../shared/store.ts';
 import type { CarryingOut } from './contract.ts';
 import { moreFor } from './editors.ts';
+import { modelForPhoto } from './handed.ts';
 import type { HandOverRecord } from './schemas.ts';
 
 // How the page's server carries out what the owner handed over, written down
@@ -113,6 +114,19 @@ export const nobodyId = 'nobody';
 const nobody =
   'Nothing works on what you handed over now. Go on, and keepsake picks it up where it stopped.';
 
+const extraCost = (stop: Stop, unsettled: ReadonlyArray<HandOverRecord>) => {
+  if (stop.needs !== 'money') {
+    return 0;
+  }
+  const record = unsettled.find(({ id }) => id === stop.handOver);
+  // A stop is for one mark or for photos of the same order.
+  const model =
+    record === undefined
+      ? defaultImageModel
+      : modelForPhoto(record, stop.photos[0]);
+  return moreFor(model, stop.photos.length);
+};
+
 /**
  * How what was handed over goes, as the page shows it: whether a server
  * holds the shoot's runner lock and works on it now, which `isWorking` says
@@ -147,14 +161,7 @@ export const carryingOf = Effect.fn('carryingOf')(function* (
               at: stopped.at,
               reason: stopped.reason,
               needs: stopped.needs,
-              more:
-                stopped.needs === 'money'
-                  ? moreFor(
-                      unsettled.find(({ id }) => id === stopped.handOver)
-                        ?.imageModel ?? defaultImageModel,
-                      stopped.photos.length,
-                    )
-                  : 0,
+              more: extraCost(stopped, unsettled),
               photos: stopped.photos,
               seenAt: stopped.seenAt,
             },

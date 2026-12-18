@@ -186,35 +186,53 @@ const isSame = (
   right: ReadonlyArray<string> | null,
 ) => keyOf(left) === keyOf(right);
 
-const checkEditor = Effect.fn('checkEditor')(function* (
+const editorsFor = Effect.fn('editorsFor')(function* (
   files: ShootFiles,
   { imageModel, album }: HandOver,
   marks: ReadonlyArray<Mark>,
-  ordered: ReadonlyArray<string> | undefined,
+  order: Effect.Success<ReturnType<typeof orderOf>>,
 ) {
+  // A wish for a first edit already on order uses that order's model, even
+  // when handed over with corrections for which the owner chose another.
+  const wishes = yield* Effect.filter(marks, ({ photo }) =>
+    order?.photos.includes(photo)
+      ? Effect.map(isEdited(files, photo), (done) => !done)
+      : Effect.succeed(false),
+  );
   if (imageModel === null) {
-    // A wish for a first edit already on order uses that order's model.
     const choose = new Outdated({
       message: 'Choose an image model for the edits.',
     });
+    if (marks.length !== wishes.length) {
+      return yield* choose;
+    }
     for (const photo of album ?? []) {
       if (!(yield* isEdited(files, photo))) {
         return yield* choose;
       }
     }
-    for (const { photo } of marks) {
-      if (!ordered?.includes(photo) || (yield* isEdited(files, photo))) {
-        return yield* choose;
-      }
-    }
-  } else if (
-    !(yield* availableEditors).some(({ model }) => model === imageModel)
-  ) {
+    return { imageModel: order?.imageModel ?? defaultImageModel };
+  }
+  if (!(yield* availableEditors).some(({ model }) => model === imageModel)) {
     return yield* new Outdated({
       message:
         'The chosen image model is unavailable. Reload the page and check the sign-in.',
     });
   }
+  if (
+    order === null ||
+    order.imageModel === imageModel ||
+    wishes.length === 0
+  ) {
+    return { imageModel };
+  }
+  return {
+    imageModel,
+    orderedWishes: {
+      imageModel: order.imageModel,
+      photos: wishes.map(({ photo }) => photo),
+    },
+  };
 });
 
 /**
@@ -255,10 +273,10 @@ export const handOver = Effect.fn('handOver')(function* (
       message: 'There is nothing to hand over.',
     });
   }
-  yield* checkEditor(files, wanted, marks, order?.photos);
+  const editors = yield* editorsFor(files, wanted, marks, order);
   const at = DateTime.formatIso(yield* DateTime.now);
   yield* saveHandOver(files, {
-    imageModel: wanted.imageModel ?? order?.imageModel ?? defaultImageModel,
+    ...editors,
     id: crypto.randomUUID().replaceAll('-', '').slice(0, idLength),
     at,
     dollars: wanted.dollars,

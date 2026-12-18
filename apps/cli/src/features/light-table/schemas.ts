@@ -137,6 +137,13 @@ export const HandOverRecord = Schema.Struct({
   imageModel: ImageModel.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(defaultImageModel)),
   ),
+  /** Wishes for first edits that a previous order pays for on a different model. */
+  orderedWishes: Schema.optionalKey(
+    Schema.Struct({
+      imageModel: ImageModel,
+      photos: Schema.Array(Schema.String),
+    }),
+  ),
   id: Schema.String,
   at: Schema.String,
   dollars: Schema.Finite,

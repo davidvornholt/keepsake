@@ -6,6 +6,14 @@ import { HandOverRecord } from './schemas.ts';
 
 // What the owner handed over: a file for each time, written in one go.
 
+export const modelForPhoto = (
+  { imageModel, orderedWishes }: HandOverRecord,
+  photo: string | undefined,
+) =>
+  photo !== undefined && orderedWishes?.photos.includes(photo)
+    ? orderedWishes.imageModel
+    : imageModel;
+
 const extension = '.json';
 
 const storeFailed = (error: { readonly message: string }) =>
