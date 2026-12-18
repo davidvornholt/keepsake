@@ -43,6 +43,7 @@ describe('wordOf', () => {
       at: handedAt,
       reason: 'What you agreed to pay is used up.',
       needs: 'money' as const,
+      more: 0.74,
       photos: ['a'],
       seenAt: null,
     };
@@ -52,7 +53,7 @@ describe('wordOf', () => {
     });
     expect(word).toMatchObject({
       kind: 'stopped',
-      carrying: { is: 'stopped', stopped, more: 0.74 },
+      carrying: { is: 'stopped', stopped },
     });
   });
 

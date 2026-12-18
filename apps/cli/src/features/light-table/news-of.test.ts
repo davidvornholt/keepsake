@@ -23,6 +23,7 @@ const stop = (
     at,
     reason: 'It stopped.',
     needs: 'retry',
+    more: 0,
     photos,
     seenAt,
   },

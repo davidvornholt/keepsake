@@ -57,11 +57,13 @@ Other models can choose and crop with `--model`, and do the rest with `--review-
 keepsake run ~/photos/lisbon --title "Lisbon" --about "Lisbon, Portugal, May 2026" --maximum 40 --budget 30 --publish
 ```
 
-`--title`, which a new shoot needs, names the album in Immich, and `--about` tells the models where and when the photos were taken. It can take hours. When it stops, run it again and it goes on where it stopped. With `--unedited` it stops before the edits. Editing costs about $0.30 per photo, and so does a change to a finished one. Culling costs nothing extra on a subscription, and about $2.50 per 100 photos with `azure/gpt-6-astra`. `--budget` limits what the edits cost, to $25 unless you give another.
+`--title`, which a new shoot needs, names the album in Immich, and `--about` tells the models where and when the photos were taken. It can take hours. When it stops, run it again and it goes on where it stopped. With `--unedited` it stops before the edits. With Nano Banana 3, editing a photo or changing a finished one costs about $0.30. Culling costs nothing extra on a subscription, and about $2.50 per 100 photos with `azure/gpt-6-astra`. `--budget` limits what the edits cost, to $25 unless you give another.
 
 `keepsake serve` serves the page on this machine, and only to it. To reach it from others, let a reverse proxy with TLS in a private network pass it on, and tell keepsake with `--address` where it is reached then; it has no login of its own. Run it as a service with a fixed `--port`, so it is always there. Only one runs on a machine: a second one refuses to start while the first runs.
 
 - `--photos <folder>` names a folder whose folders the page offers for new albums. It can be given several times.
+
+When you hand over edits or corrections, you can choose Nano Banana 3 through Vertex AI or GPT-Image-2.6 through OpenAI. The page shows only models whose provider you signed in to on the server and selects Nano Banana 3 by default when available. The estimate and spending limit change with your choice, and retries keep it. A wish for a first edit already on order uses the model you chose for that order.
 
 The page carries out what you hand over itself, one step after the other in each album and within what you agreed to pay, and goes on where it stopped when it is started again. So the service needs what edits need: the key that `keepsake login` saved, Claude Code and Codex signed in, and the `photos` command with access to Immich.
 

@@ -4,6 +4,7 @@ import { readAlbum } from '../../shared/album.ts';
 import { withAlbumIfFree } from '../../shared/lock.ts';
 import { type OpenShoot, openShoot, shootNames } from '../../shared/store.ts';
 import type { Changed, ShootView } from './contract.ts';
+import { availableEditors } from './editors.ts';
 import {
   forgetPictures,
   type Gallery,
@@ -35,7 +36,7 @@ type View = {
   readonly etag: string;
   readonly json: Uint8Array<ArrayBuffer>;
   /** All of it but what is live, which is read every time. */
-  readonly made: ShootView;
+  readonly made: Omit<ShootView, 'editors'>;
   readonly live: string;
 };
 
@@ -94,9 +95,11 @@ const makeView = (
 
   return Effect.fn('view')(function* (gallery: Gallery) {
     const { name } = gallery.open.shoot;
-    const { revision, ...now } = yield* changedSince(gallery.open, () =>
+    const { revision, ...current } = yield* changedSince(gallery.open, () =>
       doingOf(name),
     );
+    // Signing in or out doesn't change a shoot's revision.
+    const now = { ...current, editors: yield* availableEditors };
     const live = JSON.stringify(now);
     const known = views.get(name);
     if (known?.revision === revision && known.live === live) {

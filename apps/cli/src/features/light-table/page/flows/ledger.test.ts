@@ -84,6 +84,18 @@ describe('an album that is ordered', () => {
     samplePhoto('e', { standing: leftOut }),
   ];
 
+  it('only requires a signed-in model when new edits are needed', () => {
+    const noKeys = { ...sampleShoot(chosen), editors: [] };
+    expect(ledgerOf(indexOf(noKeys)).blocked).toBe(true);
+    const edited = chosen.map((photo) => ({
+      ...photo,
+      edit: sampleEdit(photo.id),
+    }));
+    const free = ledgerOf(indexOf({ ...noKeys, photos: edited }));
+    expect(free.blocked).toBe(false);
+    expect(free.limit).toBe(0);
+  });
+
   it('costs an edit for every chosen photo', () => {
     const ledger = ledgerOf(indexOf(sampleShoot(chosen)));
     expect(ledger.ordersAlbum).toBe(true);
@@ -174,51 +186,51 @@ describe('staggerOf', () => {
 });
 
 describe('carryingStateOf', () => {
-  const shoot = sampleShoot(photos);
   const stop = (needs: 'money' | 'retry', stopped: ReadonlyArray<string>) => ({
     id: 'stop1',
     at,
     reason: 'It stopped.',
     needs,
+    more: needs === 'money' ? 1.04 : 0,
     photos: stopped,
     seenAt: null,
   });
 
   it('is idle while nothing is handed over', () => {
     const resting = { since: null, stopped: null };
-    expect(carryingStateOf(shoot, resting, null)).toEqual({ is: 'idle' });
+    expect(carryingStateOf(resting, null)).toEqual({ is: 'idle' });
   });
 
   it('is at work while keepsake carries it out, or is about to', () => {
-    expect(carryingStateOf(shoot, { since: at, stopped: null }, null)).toEqual({
+    expect(carryingStateOf({ since: at, stopped: null }, null)).toEqual({
       is: 'at-work',
     });
-    expect(carryingStateOf(shoot, { since: null, stopped: null }, at)).toEqual({
+    expect(carryingStateOf({ since: null, stopped: null }, at)).toEqual({
       is: 'at-work',
     });
   });
 
   it('says what it waits for, and what going on agrees to pay more', () => {
     const forMoney = stop('money', ['a', 'b']);
-    expect(
-      carryingStateOf(shoot, { since: null, stopped: forMoney }, at),
-    ).toEqual({ is: 'stopped', stopped: forMoney, more: limitOf(shoot, 2) });
+    expect(carryingStateOf({ since: null, stopped: forMoney }, at)).toEqual({
+      is: 'stopped',
+      stopped: forMoney,
+    });
     const once = stop('retry', ['a']);
-    expect(carryingStateOf(shoot, { since: null, stopped: once }, at)).toEqual({
+    expect(carryingStateOf({ since: null, stopped: once }, at)).toEqual({
       is: 'stopped',
       stopped: once,
-      more: 0,
     });
   });
 });
 
 describe('limitOf', () => {
   it('leaves room beyond the estimate, and at least the hold of the last edit', () => {
-    const shoot = sampleShoot(photos);
+    const price = { perEdit: 0.3, hold: 0.74 };
     // Nine edits at $0.30 come to $2.70; half as much again is $4.05.
-    expect(limitOf(shoot, 9)).toBe(4.05);
-    expect(limitOf(shoot, 0)).toBe(0);
-    const held = { ...shoot, dollars: { ...shoot.dollars, hold: 3 } };
+    expect(limitOf(price, 9)).toBe(4.05);
+    expect(limitOf(price, 0)).toBe(0);
+    const held = { ...price, hold: 3 };
     expect(limitOf(held, 1)).toBe(3);
   });
 

@@ -9,9 +9,9 @@ import type { CarryingState } from './ledger.ts';
 type Stopped = Extract<CarryingState, { is: 'stopped' }>;
 
 /** What the button says. */
-const goOnSaid = ({ stopped, more }: Stopped): string =>
+const goOnSaid = ({ stopped }: Stopped): string =>
   stopped.needs === 'money'
-    ? `Go on, at most ${dollarsOf(more)} more`
+    ? `Go on, at most ${dollarsOf(stopped.more)} more`
     : 'Go on';
 
 export const GoOn = ({
@@ -30,7 +30,7 @@ export const GoOn = ({
       onClick={() => {
         setIsGoing(true);
         store
-          .goOnCarrying(carrying.stopped.id, carrying.more)
+          .goOnCarrying(carrying.stopped.id, carrying.stopped.more)
           .catch(() => undefined)
           .finally(() => setIsGoing(false));
       }}

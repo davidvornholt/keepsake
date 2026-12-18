@@ -36,10 +36,10 @@ const longestPrompt = 8000;
 
 /**
  * What keepsake holds back of a budget before it sends one edit with the
- * default image model: the most that request can cost.
+ * given image model at the default number of versions.
  */
-export const holdForOneEdit =
-  mostCostOf(defaultImageModel, {
+export const holdForOneEdit = (model: string) =>
+  mostCostOf(model, {
     text: longestPrompt,
     pictures: 1,
     versions: defaultVersions,

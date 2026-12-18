@@ -175,7 +175,7 @@ test('makes a new album of a folder, and throws it away', async ({ page }) => {
   await expect(making).toBeVisible();
   await scan(page);
 
-  // No model is signed in here, so it stops after the photos are read, and
+  // No review model is signed in here, so it stops after the photos are read, and
   // says why.
   await expect(making.getByRole('heading', { name: stopped })).toBeVisible();
   await expect(making.getByRole('alert')).not.toBeEmpty();
@@ -263,9 +263,19 @@ test('goes over what was chosen for an album', {
   const order = page.getByRole('region', { name: 'Order the album' });
   await expect(order).toContainText('10 photos are chosen.');
   // It says what the edits come to, and the most it may cost.
-  await expect(order).toContainText('About $0.30, at most $1.23');
+  await expect(order).toContainText('About $0.30, at most $1.24');
   await expect(order).toContainText('Keepsake starts at once');
+  const nano = order.getByRole('radio', { name: 'Nano Banana 3' });
+  await expect(nano).toBeChecked();
   await scan(page);
+  await order.getByRole('radio', { name: 'GPT-Image-2.6' }).check();
+  await expect(order).toContainText('About $0.60, at most $0.90');
+  await expect(
+    order.getByRole('button', { name: 'Edit 1 photo, about $0.60' }),
+  ).toBeVisible();
+  await scan(page);
+  await nano.check();
+  await expect(order).toContainText('About $0.30, at most $1.24');
 });
 
 test('orders an album, which keepsake edits at once', async ({ page }) => {
@@ -278,7 +288,7 @@ test('orders an album, which keepsake edits at once', async ({ page }) => {
   await expect(title(page)).toHaveText('The album is ordered');
   await scan(page);
   await page.keyboard.press('Escape');
-  // No model is signed in here, so editing stops, and the page says why and
+  // No review model is signed in here, so editing stops, and the page says why and
   // offers to go on, instead of saying that it is being edited.
   const ordered = page.getByRole('region', { name: 'The order', exact: true });
   await expect(ordered.getByRole('alert')).not.toBeEmpty();

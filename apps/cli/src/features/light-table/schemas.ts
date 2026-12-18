@@ -1,5 +1,9 @@
-import { Schema } from 'effect';
+import { Effect, Schema } from 'effect';
 import { Box, PublishedPhoto, Removed } from '../../shared/domain.ts';
+import { defaultImageModel } from '../../shared/models.ts';
+import { gptImage } from './editors.ts';
+
+const ImageModel = Schema.Literals([defaultImageModel, gptImage]);
 
 /** What came of a mark. */
 export const Answer = Schema.Struct({
@@ -110,6 +114,8 @@ export type Favorite = typeof Favorite.Type;
 
 /** What the page sends to hand everything over: POST /api/shoots/<shoot>/hand-over */
 export const HandOver = Schema.Struct({
+  /** Null when this hands over no new edits. */
+  imageModel: Schema.NullOr(ImageModel),
   /** What the edits cost at most, as the owner was told. */
   dollars: Schema.Finite,
   /** The ids of the marks the owner looked over, all that aren't handed over. */
@@ -127,6 +133,17 @@ export type HandOver = typeof HandOver.Type;
  * reads it finds all of it or nothing.
  */
 export const HandOverRecord = Schema.Struct({
+  /** Hand-overs from before the choice always used Nano Banana 3. */
+  imageModel: ImageModel.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(defaultImageModel)),
+  ),
+  /** Wishes for first edits that a previous order pays for on a different model. */
+  orderedWishes: Schema.optionalKey(
+    Schema.Struct({
+      imageModel: ImageModel,
+      photos: Schema.Array(Schema.String),
+    }),
+  ),
   id: Schema.String,
   at: Schema.String,
   dollars: Schema.Finite,

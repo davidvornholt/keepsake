@@ -117,7 +117,11 @@ describe('a change mark of a photo that wasn’t edited before', () => {
     // A wish for a photo's first edit waits for an order of it.
     await whileServing(async (address) => {
       await markB(address);
-      await handOver(address, { dollars: 10, album: await pickedOf(address) });
+      await handOver(address, {
+        dollars: 10,
+        album: await pickedOf(address),
+        imageModel: 'openai/gpt-image-2.6-sunburst',
+      });
       await endedOnce((args) => args.startsWith('edit'));
     });
     expect(await progressOf()).toMatchObject([{ before: null, edited: null }]);
@@ -129,5 +133,11 @@ describe('a change mark of a photo that wasn’t edited before', () => {
     });
     expect(answer).toMatchObject({ outcome: 'done' });
     expect(inImmich()).toContain('B');
+    const edits = keepsakeRuns().filter((args) => args.startsWith('edit '));
+    expect(edits.some((args) => args.includes('--mark'))).toBe(true);
+    expect(edits.some((args) => args.includes('--order'))).toBe(true);
+    for (const edit of edits) {
+      expect(edit).toContain('--image-model openai/gpt-image-2.6-sunburst');
+    }
   });
 });

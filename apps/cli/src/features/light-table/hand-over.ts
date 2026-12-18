@@ -1,7 +1,9 @@
 import { DateTime, Effect, Schema } from 'effect';
 import { InvalidInput } from '../../shared/errors/errors.ts';
+import { defaultImageModel } from '../../shared/models.ts';
 import type { Standings } from '../../shared/standing.ts';
 import { exists, type ShootFiles } from '../../shared/store.ts';
+import { availableEditors } from './editors.ts';
 import { readHandOvers, saveHandOver, spentOn } from './handed.ts';
 import { isOpen, isWaiting, readMarks } from './marks.ts';
 import type { HandOver, HandOverRecord, Mark } from './schemas.ts';
@@ -85,6 +87,7 @@ export const orderOf = Effect.fn('orderOf')(function* (
     ? null
     : {
         id: order.id,
+        imageModel: order.imageModel,
         at: order.at,
         dollars: order.dollars,
         photos: order.album ?? [],
@@ -183,6 +186,55 @@ const isSame = (
   right: ReadonlyArray<string> | null,
 ) => keyOf(left) === keyOf(right);
 
+const editorsFor = Effect.fn('editorsFor')(function* (
+  files: ShootFiles,
+  { imageModel, album }: HandOver,
+  marks: ReadonlyArray<Mark>,
+  order: Effect.Success<ReturnType<typeof orderOf>>,
+) {
+  // A wish for a first edit already on order uses that order's model, even
+  // when handed over with corrections for which the owner chose another.
+  const wishes = yield* Effect.filter(marks, ({ photo }) =>
+    order?.photos.includes(photo)
+      ? Effect.map(isEdited(files, photo), (done) => !done)
+      : Effect.succeed(false),
+  );
+  if (imageModel === null) {
+    const choose = new Outdated({
+      message: 'Choose an image model for the edits.',
+    });
+    if (marks.length !== wishes.length) {
+      return yield* choose;
+    }
+    for (const photo of album ?? []) {
+      if (!(yield* isEdited(files, photo))) {
+        return yield* choose;
+      }
+    }
+    return { imageModel: order?.imageModel ?? defaultImageModel };
+  }
+  if (!(yield* availableEditors).some(({ model }) => model === imageModel)) {
+    return yield* new Outdated({
+      message:
+        'The chosen image model is unavailable. Reload the page and check the sign-in.',
+    });
+  }
+  if (
+    order === null ||
+    order.imageModel === imageModel ||
+    wishes.length === 0
+  ) {
+    return { imageModel };
+  }
+  return {
+    imageModel,
+    orderedWishes: {
+      imageModel: order.imageModel,
+      photos: wishes.map(({ photo }) => photo),
+    },
+  };
+});
+
 /**
  * Hands every open mark over, and orders the chosen photos if the
  * owner did and no order waits for them. Only what the owner looked over: when
@@ -221,8 +273,10 @@ export const handOver = Effect.fn('handOver')(function* (
       message: 'There is nothing to hand over.',
     });
   }
+  const editors = yield* editorsFor(files, wanted, marks, order);
   const at = DateTime.formatIso(yield* DateTime.now);
   yield* saveHandOver(files, {
+    ...editors,
     id: crypto.randomUUID().replaceAll('-', '').slice(0, idLength),
     at,
     dollars: wanted.dollars,

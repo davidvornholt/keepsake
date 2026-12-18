@@ -10,5 +10,5 @@ import {
 export const useCarrying = (): CarryingState => {
   const { index, state } = useShootContext();
   const since = handedOverSince(index.shoot, ledgerOf(index).waiting);
-  return carryingStateOf(index.shoot, state.carrying, since);
+  return carryingStateOf(state.carrying, since);
 };

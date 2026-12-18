@@ -106,6 +106,7 @@ describe('a hand-over', () => {
     const store = await loaded();
     const draft = store.make(wish);
     const handing = store.handOver({
+      imageModel: 'vertex/gemini-nano-banana-3',
       dollars: 0.5,
       marks: [draft?.id ?? ''],
       album: null,

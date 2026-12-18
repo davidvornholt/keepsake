@@ -40,6 +40,7 @@ export const whileServing = <A>(
           ConfigProvider.fromDotEnvContents(
             [
               `HOME=${fake.home}`,
+              `XDG_CONFIG_HOME=${fake.home}/config`,
               `XDG_CACHE_HOME=${fake.home}/cache`,
               `XDG_DATA_HOME=${fake.home}/data`,
             ].join('\n'),
@@ -102,6 +103,7 @@ export const pickedOf = async (address: string) =>
 /** Hands over the open marks the page shows, unless `body` says otherwise. */
 export const handOver = async (address: string, body: object = {}) =>
   send('POST', `${address}/api/shoots/lisbon/hand-over`, {
+    imageModel: 'vertex/gemini-nano-banana-3',
     dollars: 0,
     marks: await openMarksOf(address),
     album: null,

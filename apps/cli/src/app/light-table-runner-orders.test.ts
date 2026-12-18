@@ -29,6 +29,7 @@ import {
   goOn,
   keepsakeInProcess,
   keepsakeRuns,
+  markB,
   restingOf,
   stopOf,
 } from './runner-fixtures.ts';
@@ -139,7 +140,11 @@ describe('an order that is handed over', () => {
     keepsakeInProcess();
     const [stopped, after] = await whileServing(async (address) => {
       await choose(address, { photo: 'A2', wants: 'in' });
-      await handOver(address, { dollars: 0.01, album: ['A2'] });
+      await handOver(address, {
+        dollars: 0.01,
+        album: ['A2'],
+        imageModel: 'openai/gpt-image-2.6-sunburst',
+      });
       const waiting = await stopOf(address);
       await goOn(address, waiting.id, 5);
       await throughOf(address);
@@ -147,6 +152,7 @@ describe('an order that is handed over', () => {
     });
     expect(stopped).toMatchObject({
       needs: 'money',
+      more: 0.9,
       photos: ['A2'],
       reason:
         'What you agreed to pay is used up, and one photo you ordered isn’t edited yet.',
@@ -154,8 +160,54 @@ describe('an order that is handed over', () => {
     });
     expect(after).toEqual({ since: null, stopped: null });
     expect(inImmich()).toContain('A2');
+    expect(await shootJson('edits', 'A2', 'edit.json')).toMatchObject({
+      model: 'openai/gpt-image-2.6-sunburst',
+    });
   });
+});
 
+describe('wishes added while an order waits', () => {
+  it('keeps the first edit on the ordered model alongside a correction on another model', async () => {
+    await publishLisbon();
+    keepsakeInProcess();
+    const gpt = 'openai/gpt-image-2.6-sunburst';
+    const nano = 'vertex/gemini-nano-banana-3';
+    const stopped = await whileServing(async (address) => {
+      await choose(address, { photo: 'A2', wants: 'in' });
+      await handOver(address, { dollars: 0, album: ['A2'], imageModel: gpt });
+      const order = await stopOf(address);
+      await send('PUT', `${address}/api/shoots/lisbon/marks`, {
+        photo: 'A2',
+        note: 'Warmer light',
+        boxes: [],
+      });
+      await markB(address);
+      await handOver(address, { dollars: 0.01, imageModel: nano });
+      await goOn(address, order.id);
+      return stopOf(address);
+    });
+    await whileServing(async (address) => {
+      await goOn(address, stopped.id, 10);
+      await restingOf(address);
+    });
+    expect(await shootJson('edits', 'A2', 'edit.json')).toMatchObject({
+      model: gpt,
+    });
+    const edits = keepsakeRuns().filter((args) =>
+      args.startsWith('edit lisbon --mark '),
+    );
+    expect(
+      edits.map((args) => args.split('--image-model ')[1]?.split(' ')[0]),
+    ).toEqual([gpt, gpt, nano]);
+    expect(stopped).toMatchObject({
+      photos: ['A2'],
+      needs: 'money',
+      more: 0.9,
+    });
+  });
+});
+
+describe('publishing an order', () => {
   it('puts nothing into the album for an order that is through', async () => {
     await publishLisbon();
     await whileServing((address) =>
