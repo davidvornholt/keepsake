@@ -128,6 +128,13 @@ for (const shoot of [...wanted, ...otherEdits]) {
   await writeShoot(join(home, 'keepsake', 'shoots'), shoot);
 }
 await writeComparison(home);
+await Bun.write(
+  join(home, '.config', 'keepsake', 'credentials.json'),
+  JSON.stringify({
+    vertex: { apiKey: 'made-up', endpoint: 'https://vertex.invalid' },
+    openai: { apiKey: 'made-up', endpoint: null },
+  }),
+);
 
 /** Puts a program where the server finds it: one of the stand-ins here. */
 const standIn = async (name: string, script: string) => {

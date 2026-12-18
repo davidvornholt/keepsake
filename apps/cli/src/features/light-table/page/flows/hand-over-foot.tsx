@@ -11,6 +11,9 @@ const iconSize = 16;
 
 /** What the button says and what pressing it costs at most. */
 const askOf = (ledger: Ledger): { readonly says: string; cost: string } => {
+  if (ledger.blocked) {
+    return { says: 'Hand over', cost: 'An image model is required' };
+  }
   const marks = ledger.open.length;
   const about = `about ${dollarsOf(ledger.dollars)}`;
   const most = `at most ${dollarsOf(ledger.limit)}`;
@@ -58,8 +61,8 @@ export const HandOverFoot = ({
       </p>
       {hasSomething ? (
         <p className="type-edge tabular mr-auto flex flex-wrap gap-x-4 gap-y-1 text-quiet">
-          <span>{ask.cost}</span>
-          <span>Keepsake starts at once</span>
+          <span aria-live="polite">{ask.cost}</span>
+          {ledger.blocked ? null : <span>Keepsake starts at once</span>}
         </p>
       ) : (
         <p className="type-edge mr-auto text-quiet">
@@ -83,7 +86,7 @@ export const HandOverFoot = ({
         <button
           aria-keyshortcuts="Enter"
           className={`${mainButton} whitespace-nowrap`}
-          disabled={isGoing}
+          disabled={isGoing || ledger.blocked}
           onClick={onHandOver}
           type="button"
         >

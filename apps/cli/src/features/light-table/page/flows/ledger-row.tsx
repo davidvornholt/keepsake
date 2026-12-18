@@ -21,6 +21,7 @@ export type Going = {
 
 type Props = {
   readonly line: Line;
+  readonly perEdit?: number | undefined;
   /** Set while the mark is being handed over, and null once keepsake has it. */
   readonly going: Going | null;
   readonly isOpen: boolean;
@@ -45,7 +46,7 @@ const Asked = ({ line }: { readonly line: Line }) => {
   );
 };
 
-const State = ({ line, isOpen, isWorkedOn }: Omit<Props, 'going'>) => {
+const State = ({ line, isOpen, isWorkedOn, perEdit }: Omit<Props, 'going'>) => {
   const { store, index } = useShootContext();
   const { mark, costs } = line;
   if (!isOpen) {
@@ -59,9 +60,9 @@ const State = ({ line, isOpen, isWorkedOn }: Omit<Props, 'going'>) => {
   }
   return (
     <div className="flex shrink-0 items-center gap-3 sm:gap-5">
-      {costs ? (
+      {costs && perEdit !== undefined ? (
         <p className="type-edge tabular text-quiet">
-          About {dollarsOf(index.shoot.dollars.perEdit)}
+          About {dollarsOf(perEdit)}
         </p>
       ) : null}
       <button
@@ -80,7 +81,13 @@ const State = ({ line, isOpen, isWorkedOn }: Omit<Props, 'going'>) => {
   );
 };
 
-export const LedgerRow = ({ line, going, isOpen, isWorkedOn }: Props) => {
+export const LedgerRow = ({
+  line,
+  going,
+  isOpen,
+  isWorkedOn,
+  perEdit,
+}: Props) => {
   const { mark, photo } = line;
   const look = lookOf.change;
   const hasRing = !isOpen || going !== null;
@@ -116,7 +123,12 @@ export const LedgerRow = ({ line, going, isOpen, isWorkedOn }: Props) => {
         </span>
       </span>
       <Asked line={line} />
-      <State isOpen={isOpen} isWorkedOn={isWorkedOn} line={line} />
+      <State
+        perEdit={perEdit}
+        isOpen={isOpen}
+        isWorkedOn={isWorkedOn}
+        line={line}
+      />
     </li>
   );
 };

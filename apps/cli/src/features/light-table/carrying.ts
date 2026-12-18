@@ -1,8 +1,10 @@
 import { DateTime, Effect, FileSystem, Option, Schema } from 'effect';
 import { StoreFailed } from '../../shared/errors/errors.ts';
 import { isHeld } from '../../shared/lock.ts';
+import { defaultImageModel } from '../../shared/models.ts';
 import { readJson, type ShootFiles, writeJson } from '../../shared/store.ts';
 import type { CarryingOut } from './contract.ts';
+import { moreFor } from './editors.ts';
 import type { HandOverRecord } from './schemas.ts';
 
 // How the page's server carries out what the owner handed over, written down
@@ -145,6 +147,14 @@ export const carryingOf = Effect.fn('carryingOf')(function* (
               at: stopped.at,
               reason: stopped.reason,
               needs: stopped.needs,
+              more:
+                stopped.needs === 'money'
+                  ? moreFor(
+                      unsettled.find(({ id }) => id === stopped.handOver)
+                        ?.imageModel ?? defaultImageModel,
+                      stopped.photos.length,
+                    )
+                  : 0,
               photos: stopped.photos,
               seenAt: stopped.seenAt,
             },
@@ -157,6 +167,7 @@ export const carryingOf = Effect.fn('carryingOf')(function* (
       at: first.at,
       reason: nobody,
       needs: 'retry',
+      more: 0,
       photos: [],
       seenAt: null,
     },

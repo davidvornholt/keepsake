@@ -288,6 +288,7 @@ describe('what keepsake answers', () => {
       at: now,
       reason: 'It stopped.',
       needs: 'retry' as const,
+      more: 0,
       photos: ['a'],
       seenAt: null,
     };

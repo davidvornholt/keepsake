@@ -14,7 +14,11 @@ export type Line = {
   readonly costs: boolean;
 };
 
+export type Editor = Index['shoot']['editors'][number];
+
 export type Ledger = {
+  readonly editor: Editor | null;
+  readonly blocked: boolean;
   /** Not handed over yet, in the order of the shoot. */
   readonly open: ReadonlyArray<Line>;
   /** Handed over, and not answered yet. */
@@ -106,6 +110,7 @@ const linesOf = (index: Index, ordersAlbum: boolean): ReadonlyArray<Line> => {
 export const ledgerOf = (
   index: Index,
   held: ReadonlySet<string> = none,
+  editor: Editor | null = index.shoot.editors[0] ?? null,
 ): Ledger => {
   const { shoot } = index;
   const picked = shoot.photos.filter(isPicked).length;
@@ -132,8 +137,10 @@ export const ledgerOf = (
     picked,
     firstEdits,
     edits,
-    dollars: edits * shoot.dollars.perEdit,
-    limit: limitOf(shoot, edits),
+    editor,
+    blocked: edits > 0 && editor === null,
+    dollars: edits * (editor?.perEdit ?? 0),
+    limit: editor === null ? 0 : limitOf(editor, edits),
   };
 };
 
@@ -152,32 +159,27 @@ export type CarryingState =
   | {
       readonly is: 'stopped';
       readonly stopped: NonNullable<CarryingOut['stopped']>;
-      /** What going on agrees to pay more, if it waits for money. */
-      readonly more: number;
     }
   /** Nothing is handed over. */
   | { readonly is: 'idle' };
 
 /** What finishing so many photos may cost at most, as the owner agrees to it. */
-export const limitOf = ({ dollars }: Index['shoot'], photos: number): number =>
-  limitFor(photos * dollars.perEdit, dollars);
+export const limitOf = (
+  dollars: Pick<Editor, 'perEdit' | 'hold'>,
+  photos: number,
+): number => limitFor(photos * dollars.perEdit, dollars);
 
 /**
  * How what was handed over goes. `since` is when the last of it was handed
  * over, or null when nothing waits.
  */
 export const carryingStateOf = (
-  shoot: Index['shoot'],
   carrying: CarryingOut,
   since: string | null,
 ): CarryingState => {
   const { stopped } = carrying;
   if (stopped !== null) {
-    const more =
-      stopped.needs === 'money'
-        ? limitOf(shoot, Math.max(1, stopped.photos.length))
-        : 0;
-    return { is: 'stopped', stopped, more };
+    return { is: 'stopped', stopped };
   }
   return since === null && carrying.since === null
     ? { is: 'idle' }

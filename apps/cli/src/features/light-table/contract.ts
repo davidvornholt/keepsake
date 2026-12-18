@@ -2,6 +2,7 @@ import type { Box } from '../../shared/domain.ts';
 import type { EditAnswer } from '../../shared/edit-comparisons.ts';
 import type { EditResults } from '../../shared/edit-results.ts';
 import type { Standing } from '../../shared/standing.ts';
+import type { Editor } from './editors.ts';
 import type { Choice, Mark } from './schemas.ts';
 
 // What the page and the server send each other. Only types and constants, so
@@ -138,6 +139,8 @@ export type CarryingOut = {
      * waits for their word to try again.
      */
     readonly needs: 'money' | 'retry';
+    /** The most that going on adds to the agreed amount. */
+    readonly more: number;
     /** The photos it is about, which may be none. */
     readonly photos: ReadonlyArray<string>;
     /** When the owner looked at it. */
@@ -188,11 +191,8 @@ export type ShootView = {
   } | null;
   readonly dollars: {
     readonly spent: number;
-    /** About what one edit or change costs. */
-    readonly perEdit: number;
-    /** The most keepsake holds back of a budget before one edit. */
-    readonly hold: number;
   };
+  readonly editors: ReadonlyArray<Editor>;
   /** In the order they were taken. */
   readonly photos: ReadonlyArray<PhotoView>;
   /** Every photo is in one of them, if only by itself. In the order of their fronts. */

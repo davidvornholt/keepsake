@@ -57,6 +57,7 @@ describe('the walk through what is new', () => {
       at: '2026-05-01T00:00:00.000Z',
       reason: 'Nothing works on it.',
       needs: 'retry' as const,
+      more: 0,
       photos: [],
       seenAt: null,
     };

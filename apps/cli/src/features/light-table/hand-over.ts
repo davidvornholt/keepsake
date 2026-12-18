@@ -1,7 +1,9 @@
 import { DateTime, Effect, Schema } from 'effect';
 import { InvalidInput } from '../../shared/errors/errors.ts';
+import { defaultImageModel } from '../../shared/models.ts';
 import type { Standings } from '../../shared/standing.ts';
 import { exists, type ShootFiles } from '../../shared/store.ts';
+import { availableEditors } from './editors.ts';
 import { readHandOvers, saveHandOver, spentOn } from './handed.ts';
 import { isOpen, isWaiting, readMarks } from './marks.ts';
 import type { HandOver, HandOverRecord, Mark } from './schemas.ts';
@@ -85,6 +87,7 @@ export const orderOf = Effect.fn('orderOf')(function* (
     ? null
     : {
         id: order.id,
+        imageModel: order.imageModel,
         at: order.at,
         dollars: order.dollars,
         photos: order.album ?? [],
@@ -183,6 +186,37 @@ const isSame = (
   right: ReadonlyArray<string> | null,
 ) => keyOf(left) === keyOf(right);
 
+const checkEditor = Effect.fn('checkEditor')(function* (
+  files: ShootFiles,
+  { imageModel, album }: HandOver,
+  marks: ReadonlyArray<Mark>,
+  ordered: ReadonlyArray<string> | undefined,
+) {
+  if (imageModel === null) {
+    // A wish for a first edit already on order uses that order's model.
+    const choose = new Outdated({
+      message: 'Choose an image model for the edits.',
+    });
+    for (const photo of album ?? []) {
+      if (!(yield* isEdited(files, photo))) {
+        return yield* choose;
+      }
+    }
+    for (const { photo } of marks) {
+      if (!ordered?.includes(photo) || (yield* isEdited(files, photo))) {
+        return yield* choose;
+      }
+    }
+  } else if (
+    !(yield* availableEditors).some(({ model }) => model === imageModel)
+  ) {
+    return yield* new Outdated({
+      message:
+        'The chosen image model is unavailable. Reload the page and check the sign-in.',
+    });
+  }
+});
+
 /**
  * Hands every open mark over, and orders the chosen photos if the
  * owner did and no order waits for them. Only what the owner looked over: when
@@ -221,8 +255,10 @@ export const handOver = Effect.fn('handOver')(function* (
       message: 'There is nothing to hand over.',
     });
   }
+  yield* checkEditor(files, wanted, marks, order?.photos);
   const at = DateTime.formatIso(yield* DateTime.now);
   yield* saveHandOver(files, {
+    imageModel: wanted.imageModel ?? order?.imageModel ?? defaultImageModel,
     id: crypto.randomUUID().replaceAll('-', '').slice(0, idLength),
     at,
     dollars: wanted.dollars,

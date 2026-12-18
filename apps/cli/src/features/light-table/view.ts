@@ -4,13 +4,8 @@ import type { Photo, Verdict } from '../../shared/domain.ts';
 import { judgeOf } from '../../shared/judge.ts';
 import { takenThere } from '../../shared/local-time.ts';
 import { isHeld } from '../../shared/lock.ts';
-import { holdForOneEdit } from '../../shared/models.ts';
 import { readRatings, readToRate } from '../../shared/ratings.ts';
-import {
-  dollarsForOneEdit,
-  SpendingRecord,
-  totalDollars,
-} from '../../shared/spending.ts';
+import { SpendingRecord, totalDollars } from '../../shared/spending.ts';
 import { frontOf, type Standings, standings } from '../../shared/standing.ts';
 import { exists, type OpenShoot, readJson } from '../../shared/store.ts';
 import { carryingOf } from './carrying.ts';
@@ -189,11 +184,7 @@ export const shootView = Effect.fn('shootView')(function* (
       picks === null
         ? null
         : { minimumScore: picks.minimumScore, maximum: picks.maximum },
-    dollars: {
-      spent: inCents(spent),
-      perEdit: dollarsForOneEdit,
-      hold: inCents(holdForOneEdit),
-    },
+    dollars: { spent: inCents(spent) },
     photos,
     stacks: stacksOf(photos),
     marks: yield* readMarks(files),
@@ -204,7 +195,7 @@ export const shootView = Effect.fn('shootView')(function* (
         ? null
         : { at: order.at, dollars: order.dollars, photos: order.photos },
     rating: yield* ratingOf(open),
-  } satisfies ShootView;
+  } satisfies Omit<ShootView, 'editors'>;
 });
 
 /** What may have changed since the page was given a shoot. */

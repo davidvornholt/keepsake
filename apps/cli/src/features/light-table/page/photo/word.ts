@@ -36,7 +36,7 @@ export const wordOf = (
   if (answered !== undefined) {
     return { kind: 'answer', mark: answered };
   }
-  const state = carryingStateOf(index.shoot, carrying, null);
+  const state = carryingStateOf(carrying, null);
   if (state.is === 'stopped' && state.stopped.photos.includes(photo.id)) {
     return { kind: 'stopped', carrying: state };
   }

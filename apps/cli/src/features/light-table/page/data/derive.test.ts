@@ -290,6 +290,7 @@ describe('marks', () => {
           at: '2026-05-05T00:00:00Z',
           reason: 'It stopped.',
           needs: 'retry',
+          more: 0,
           photos: ['a', 'b'],
           seenAt: null,
         },

@@ -73,7 +73,7 @@ describe('a change mark that is handed over', () => {
     expect(answer?.note).toStartWith('Changed: Remove the chair.');
     const [edit, ...rest] = keepsakeRuns();
     expect(edit).toStartWith(
-      `edit lisbon --mark ${id} --budget 5 --operation `,
+      `edit lisbon --mark ${id} --budget 5 --image-model vertex/gemini-nano-banana-3 --operation `,
     );
     expect(rest).toEqual([
       `publish lisbon --mark ${id} --digest ${await finalDigestOf('B')}`,
@@ -116,7 +116,10 @@ describe('a change mark that is handed over', () => {
     keepsakeInProcess();
     const [waiting, marks] = await whileServing(async (address) => {
       await markB(address, 'Remove the bench');
-      await handOver(address, { dollars: 0 });
+      await handOver(address, {
+        dollars: 0,
+        imageModel: 'openai/gpt-image-2.6-sunburst',
+      });
       const stop = await stopOf(address);
       // A second word, and one from a tab that showed an older stop, add nothing.
       await goOn(address, stop.id, 5);
@@ -128,11 +131,12 @@ describe('a change mark that is handed over', () => {
       needs: 'money',
       photos: ['B'],
       reason: changeUsedUp,
+      more: 0.9,
     });
     const [{ id, answer }] = marks;
     expect(answer).not.toBeNull();
     expect(keepsakeRuns()[0]).toStartWith(
-      `edit lisbon --mark ${id} --budget 5 `,
+      `edit lisbon --mark ${id} --budget 5 --image-model openai/gpt-image-2.6-sunburst `,
     );
     expect(fakeModels.edits.at(-1)?.prompt).toContain('Remove the bench');
     expect(await handOversNoted()).toMatchObject([

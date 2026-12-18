@@ -40,6 +40,7 @@ export type Step =
       readonly kind: 'editMark';
       readonly mark: Mark;
       readonly budget: number;
+      readonly imageModel: HandOverRecord['imageModel'];
       /** The id the edit notes what it came to under. */
       readonly operation: string;
     }
@@ -54,6 +55,7 @@ export type Step =
       readonly handOver: string;
       readonly photos: ReadonlyArray<string>;
       readonly budget: number;
+      readonly imageModel: HandOverRecord['imageModel'];
     }
   | { readonly kind: 'publishOrder'; readonly handOver: string }
   | { readonly kind: 'explain' }
@@ -147,12 +149,14 @@ export const handOverOf = (files: ShootFiles, mark: Mark) =>
     (records) => records.find(({ marks }) => marks.includes(mark.id))?.id ?? '',
   );
 
+type OrderedMark = { readonly mark: Mark; readonly record: HandOverRecord };
+
 /** Starts the edit of a mark, or goes on with one that was started. */
 const startMarkEdit = Effect.fn('startMarkEdit')(function* (
   files: ShootFiles,
   known: Standings,
   carrying: Carrying,
-  mark: Mark,
+  { mark, record }: OrderedMark,
 ) {
   const progress = carrying.marks[mark.id] ?? null;
   // The version before the change is read once, when the change starts.
@@ -167,7 +171,7 @@ const startMarkEdit = Effect.fn('startMarkEdit')(function* (
     return yield* stopped(files, carrying, {
       reason: changeUsedUp,
       needs: 'money',
-      handOver: yield* handOverOf(files, mark),
+      handOver: record.id,
       photos: [mark.photo],
     });
   }
@@ -181,6 +185,7 @@ const startMarkEdit = Effect.fn('startMarkEdit')(function* (
   });
   return {
     kind: 'editMark',
+    imageModel: record.imageModel,
     mark,
     budget,
     operation: given,
@@ -191,7 +196,7 @@ const planMark = Effect.fn('planMark')(function* (
   files: ShootFiles,
   known: Standings,
   carrying: Carrying,
-  mark: Mark,
+  { mark, record }: OrderedMark,
 ) {
   const progress = carrying.marks[mark.id] ?? null;
   const edited = progress?.edited ?? null;
@@ -200,7 +205,7 @@ const planMark = Effect.fn('planMark')(function* (
     return yield* answered(files, carrying, mark, notDone(takenOut));
   }
   if (edited === null) {
-    return yield* startMarkEdit(files, known, carrying, mark);
+    return yield* startMarkEdit(files, known, carrying, { mark, record });
   }
   if (!isDone) {
     yield* saveCarrying(files, carrying);
@@ -249,6 +254,7 @@ const planOrder = Effect.fn('planOrder')(function* (
   yield* saveCarrying(files, carrying);
   return {
     kind: 'editOrder',
+    imageModel: order.imageModel,
     handOver: order.id,
     photos: unedited,
     budget,
@@ -273,10 +279,14 @@ const nextMark = (
   unsettled: ReadonlyArray<HandOverRecord>,
 ) => {
   const byId = new Map(marks.map((mark) => [mark.id, mark] as const));
-  return unsettled
-    .flatMap(({ marks: ids }) => ids)
-    .map((id) => byId.get(id))
-    .find((mark) => mark !== undefined && isWaiting(mark));
+  for (const record of unsettled) {
+    for (const id of record.marks) {
+      const mark = byId.get(id);
+      if (mark !== undefined && isWaiting(mark)) {
+        return { mark, record };
+      }
+    }
+  }
 };
 
 /** Whether the owner paid more for a stop, which then waits no more. */
@@ -318,9 +328,9 @@ export const plan = Effect.fn('plan')(function* (name: string) {
     yield* endCarrying(files);
     return end;
   }
-  const mark = nextMark(yield* readMarks(files), unsettled);
-  if (mark !== undefined) {
-    return yield* planMark(files, known, going, mark);
+  const next = nextMark(yield* readMarks(files), unsettled);
+  if (next !== undefined) {
+    return yield* planMark(files, known, going, next);
   }
   const order = unsettled.find(isOrder);
   if (order === undefined) {

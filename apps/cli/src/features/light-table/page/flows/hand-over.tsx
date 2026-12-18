@@ -5,7 +5,7 @@ import { go, goBack } from '../app/router.ts';
 import { useShootContext } from '../app/shoot-context.ts';
 import { walkPastDecision } from '../app/walk.ts';
 import type { Index } from '../data/derive.ts';
-import { count, dollarsOf } from '../data/format.ts';
+import { count } from '../data/format.ts';
 import { drawingTime } from '../marks/wax.ts';
 import type { Engine } from '../sheet/engine.ts';
 import { iconButton, pencilButton } from '../ui/classes.ts';
@@ -16,8 +16,9 @@ import { useLingering } from '../ui/use-lingering.ts';
 import { useTitle } from '../ui/use-title.ts';
 import { CarryingStatus } from './carrying-status.tsx';
 import { HandOverFoot } from './hand-over-foot.tsx';
-import { type Ledger, ledgerOf, staggerOf } from './ledger.ts';
+import { type Editor, type Ledger, ledgerOf, staggerOf } from './ledger.ts';
 import { LedgerRow } from './ledger-row.tsx';
+import { ModelChoice } from './model-choice.tsx';
 import { useFlip } from './use-flip.ts';
 import { useLights } from './use-lights.ts';
 
@@ -50,15 +51,25 @@ const useLedger = () => {
   const { index, store } = useShootContext();
   const [going, setGoing] = useState<Going | null>(null);
   const [handed, setHanded] = useState<number | null>(null);
+  const [chosen, choose] = useState<Editor['model'] | undefined>(
+    index.shoot.editors[0]?.model,
+  );
+  const editor =
+    index.shoot.editors.find(({ model }) => model === chosen) ?? null;
   // The marks that are going stay where they are until the pencil is done.
-  const ledger = ledgerOf(index, going?.ids);
+  const ledger = ledgerOf(index, going?.ids, editor);
   const marks = ledger.open.length;
   return {
     ledger,
+    choose,
     going,
     handed,
     start: () => {
-      if (going !== null || (marks === 0 && !ledger.ordersAlbum)) {
+      if (
+        ledger.blocked ||
+        going !== null ||
+        (marks === 0 && !ledger.ordersAlbum)
+      ) {
         return;
       }
       const isStill = prefersReducedMotion();
@@ -71,6 +82,7 @@ const useLedger = () => {
       });
       Promise.all([
         store.handOver({
+          imageModel: ledger.edits === 0 ? null : (editor?.model ?? null),
           dollars: ledger.limit,
           marks: ledger.open.map(({ mark }) => mark.id),
           album: ledger.ordersAlbum ? pickedOf(index) : null,
@@ -80,6 +92,9 @@ const useLedger = () => {
         .then(([many]) => {
           setGoing(null);
           setHanded(many);
+          if (many !== null) {
+            choose(index.shoot.editors[0]?.model);
+          }
         })
         .catch(() => setGoing(null));
     },
@@ -117,7 +132,7 @@ const titleOf = (ledger: Ledger, isOrdered: boolean): string => {
 };
 
 /** What keepsake does with so many chosen photos, and what that costs. */
-const workOf = (ledger: Ledger, chosen: number, each: string): string => {
+const workOf = (ledger: Ledger, chosen: number): string => {
   const into = ledger.isFirst ? 'a new album in Immich' : 'the album';
   const them = chosen === 1 ? 'it' : 'them';
   const owed = ledger.isFirst ? ledger.edits : ledger.firstEdits;
@@ -128,20 +143,18 @@ const workOf = (ledger: Ledger, chosen: number, each: string): string => {
     owed >= chosen
       ? `${chosen === 1 ? 'it' : 'each one'}`
       : `the ${count(owed, 'photo')} that ${owed === 1 ? 'isn’t' : 'aren’t'} edited yet`;
-  return `Keepsake has an image model edit ${which}, which costs about ${each} a photo, and puts ${them} into ${into}.`;
+  return `Keepsake edits ${which} and puts ${them} into ${into}.`;
 };
 
 /** What ordering the album leads to, said before it costs anything. */
 const Order = ({ ledger }: { readonly ledger: Ledger }) => {
-  const { index } = useShootContext();
-  const each = dollarsOf(index.shoot.dollars.perEdit);
   const chosen = ledger.picked;
   return (
     <div className="max-w-[36rem] pb-5 text-print">
       <p>
         {count(chosen, 'photo')} {chosen === 1 ? 'is' : 'are'} chosen
         {ledger.isFirst ? '' : ' and not in the album yet'}.{' '}
-        {workOf(ledger, chosen, each)}
+        {workOf(ledger, chosen)}
       </p>
       <p className="mt-2 text-quiet">
         Nothing is edited and nothing is spent until you press the button below,
@@ -183,6 +196,7 @@ const Lists = ({
                     ? { since: going.since + at * going.stagger }
                     : null
                 }
+                perEdit={ledger.editor?.perEdit}
                 isOpen={true}
                 isWorkedOn={false}
                 key={line.mark.id}
@@ -309,6 +323,7 @@ const Sheet = ({
           ['u', undo],
           ['ctrl+z', undo],
         ],
+    isLeaving ? noKeys : [['Escape', close]],
   );
 
   return (
@@ -347,6 +362,14 @@ const Sheet = ({
           ref={listRef}
         >
           {ledger.ordersAlbum ? <Order ledger={ledger} /> : null}
+          {ledger.edits > 0 ? (
+            <ModelChoice
+              editors={index.shoot.editors}
+              selected={ledger.editor}
+              disabled={handing.going !== null}
+              choose={handing.choose}
+            />
+          ) : null}
           <Lists going={handing.going} ledger={ledger} />
           {ledger.open.length + ledger.waiting.length === 0 &&
           !ledger.ordersAlbum &&

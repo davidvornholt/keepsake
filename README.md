@@ -63,6 +63,8 @@ keepsake run ~/photos/lisbon --title "Lisbon" --about "Lisbon, Portugal, May 202
 
 - `--photos <folder>` names a folder whose folders the page offers for new albums. It can be given several times.
 
+When you hand over edits or corrections, the page offers the image models you signed in to on the server. It selects Nano Banana 3 by default when available. Choose GPT-Image-2.6 for bolder edits. The estimate and spending limit change with your choice, and retries keep it.
+
 The page carries out what you hand over itself, one step after the other in each album and within what you agreed to pay, and goes on where it stopped when it is started again. So the service needs what edits need: the key that `keepsake login` saved, Claude Code and Codex signed in, and the `photos` command with access to Immich.
 
 `keepsake rate` and `keepsake bench` measure which vision model agrees best with your own taste: you rate some moments on the page, and each model is compared with your ratings.

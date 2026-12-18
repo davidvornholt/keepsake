@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { holdForOneEdit } from '../../shared/models.ts';
+import { defaultImageModel, holdForOneEdit } from '../../shared/models.ts';
 import { dollarsForOneEdit } from '../../shared/spending.ts';
 import { limitFor } from './headroom.ts';
 
@@ -26,10 +26,12 @@ describe('what the owner agrees to pay', () => {
     const estimate = 9 * dollarsForOneEdit;
     const limit = limitFor(estimate, {
       perEdit: dollarsForOneEdit,
-      hold: holdForOneEdit,
+      hold: holdForOneEdit(defaultImageModel),
     });
     const beforeLast = 8 * dollarsForOneEdit;
-    expect(limit - beforeLast).toBeGreaterThanOrEqual(holdForOneEdit);
-    expect(holdForOneEdit).toBeGreaterThan(0);
+    expect(limit - beforeLast).toBeGreaterThanOrEqual(
+      holdForOneEdit(defaultImageModel),
+    );
+    expect(holdForOneEdit(defaultImageModel)).toBeGreaterThan(0);
   });
 });

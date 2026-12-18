@@ -141,6 +141,8 @@ export const editOrder = Effect.fn('editOrder')(function* (
     `${budget}`,
     '--order',
     handOver,
+    '--image-model',
+    step.imageModel,
   ]);
   if (isBusy(called)) {
     return yield* Effect.sleep(busyFor);

@@ -126,6 +126,7 @@ describe('what waits at an album', () => {
       at: since,
       reason: 'What you agreed to pay is used up.',
       needs: 'money' as const,
+      more: 0.74,
       photos: ['a'],
       seenAt: null,
     };

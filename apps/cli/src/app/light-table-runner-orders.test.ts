@@ -139,7 +139,11 @@ describe('an order that is handed over', () => {
     keepsakeInProcess();
     const [stopped, after] = await whileServing(async (address) => {
       await choose(address, { photo: 'A2', wants: 'in' });
-      await handOver(address, { dollars: 0.01, album: ['A2'] });
+      await handOver(address, {
+        dollars: 0.01,
+        album: ['A2'],
+        imageModel: 'openai/gpt-image-2.6-sunburst',
+      });
       const waiting = await stopOf(address);
       await goOn(address, waiting.id, 5);
       await throughOf(address);
@@ -147,6 +151,7 @@ describe('an order that is handed over', () => {
     });
     expect(stopped).toMatchObject({
       needs: 'money',
+      more: 0.9,
       photos: ['A2'],
       reason:
         'What you agreed to pay is used up, and one photo you ordered isn’t edited yet.',
@@ -154,8 +159,13 @@ describe('an order that is handed over', () => {
     });
     expect(after).toEqual({ since: null, stopped: null });
     expect(inImmich()).toContain('A2');
+    expect(await shootJson('edits', 'A2', 'edit.json')).toMatchObject({
+      model: 'openai/gpt-image-2.6-sunburst',
+    });
   });
+});
 
+describe('publishing an order', () => {
   it('puts nothing into the album for an order that is through', async () => {
     await publishLisbon();
     await whileServing((address) =>

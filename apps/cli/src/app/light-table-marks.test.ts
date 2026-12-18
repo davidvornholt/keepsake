@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import {
+  credentialsPath,
   editLisbon,
   pickLisbon,
   runOk,
@@ -117,6 +118,31 @@ describe('marks on the light table', () => {
 });
 
 describe('a hand-over on the light table', () => {
+  it('only offers signed-in models and refuses a stale or unknown choice', async () => {
+    await markable();
+    await whileServing(async (address) => {
+      await send('PUT', `${address}/api/shoots/lisbon/marks`, change);
+      const imageModel = 'openai/gpt-image-2.6-sunburst';
+      await Bun.write(
+        credentialsPath(),
+        JSON.stringify({
+          openai: { apiKey: 'example', endpoint: null },
+        }),
+      );
+      expect((await shootOf(address)).editors).toMatchObject([
+        { model: imageModel, perEdit: 0.6 },
+      ]);
+      expect(
+        await statusOf(handOver(address, { imageModel: 'other/model' })),
+      ).toBe(400);
+      expect(await statusOf(handOver(address, { imageModel: null }))).toBe(409);
+      await Bun.write(credentialsPath(), '{}');
+      expect((await shootOf(address)).editors).toEqual([]);
+      expect(await statusOf(handOver(address, { imageModel }))).toBe(409);
+      expect(await openMarksOf(address)).toHaveLength(1);
+    });
+  });
+
   it('hands over only the marks that were looked over', async () => {
     await markable();
     const [status, marks] = await whileServing(async (address) => {

@@ -234,6 +234,8 @@ export const act = Effect.fn('act')(function* (
         mark.id,
         '--budget',
         `${budget}`,
+        '--image-model',
+        step.imageModel,
         '--operation',
         operation,
       ]);
