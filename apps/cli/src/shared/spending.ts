@@ -250,9 +250,8 @@ const makeSaving = Effect.gen(function* () {
     );
 
   // One snapshot of what every file is still to get, the file of what it is
-  // spent on before the shoot's, so the shoot's never has a charge that the
-  // other lacks. What can't be written stays to be written with the next
-  // request.
+  // spent on before the shoot's, so a charge reaches that file first. What
+  // can't be written stays to be written with the next request.
   const flush = Effect.gen(function* () {
     const pending = yield* Ref.modify(
       targets,
@@ -278,10 +277,6 @@ const makeSaving = Effect.gen(function* () {
   }).pipe(writing.withPermits(1), Effect.uninterruptible);
 
   return {
-    /**
-     * Notes what was spent, to be written to these files, or every file
-     * saved to now, and gives the files.
-     */
     add: addTo,
     flush,
     savingTo:
