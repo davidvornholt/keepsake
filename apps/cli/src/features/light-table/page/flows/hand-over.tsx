@@ -46,16 +46,26 @@ const pickedOf = ({ shoot }: Index): ReadonlyArray<string> =>
     .filter(({ standing }) => standing.kind === 'picked')
     .map(({ id }) => id);
 
+/** The model chosen for each shoot, kept like the place in the list. */
+const chosenIn = new Map<string, Editor['model'] | undefined>();
+
 /** The marks, and handing them over while the blue pencil goes around each. */
-const useLedger = () => {
+const useLedger = (shoot: string) => {
   const { index, store } = useShootContext();
   const [going, setGoing] = useState<Going | null>(null);
   const [handed, setHanded] = useState<number | null>(null);
-  const [chosen, choose] = useState<Editor['model'] | undefined>(
-    index.shoot.editors[0]?.model,
+  const [chosen, setChosen] = useState<Editor['model'] | undefined>(
+    chosenIn.get(shoot) ?? index.shoot.editors[0]?.model,
   );
+  const choose = (model: Editor['model'] | undefined) => {
+    chosenIn.set(shoot, model);
+    setChosen(model);
+  };
+  // A kept choice the server no longer offers falls back to the first model.
   const editor =
-    index.shoot.editors.find(({ model }) => model === chosen) ?? null;
+    index.shoot.editors.find(({ model }) => model === chosen) ??
+    index.shoot.editors[0] ??
+    null;
   // The marks that are going stay where they are until the pencil is done.
   const ledger = ledgerOf(index, going?.ids, editor);
   const marks = ledger.open.length;
@@ -290,7 +300,7 @@ const Sheet = ({
   readonly isLeaving: boolean;
 }) => {
   const { index, store } = useShootContext();
-  const handing = useLedger();
+  const handing = useLedger(sheet.shoot);
   const { ledger } = handing;
   const titleId = useId();
   const viewRef = useRef<HTMLElement>(null);
