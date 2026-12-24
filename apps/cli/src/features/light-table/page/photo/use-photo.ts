@@ -256,7 +256,7 @@ export const useVersion = (photo: PhotoView) => {
 
 export type Showing = ReturnType<typeof useVersion>;
 
-/** Making marks, taking them back, and saying an answer was looked at. */
+/** Making marks, taking them back, and saying what was new was looked at. */
 export const useMarking = (
   photo: PhotoView,
   around: Around,
