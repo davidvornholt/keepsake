@@ -1,8 +1,7 @@
-import { Effect, FileSystem, Option, Schema } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import { wholePicture } from '../../shared/boxes.ts';
 import { Box, EditRecord, type Photo, type Pick } from '../../shared/domain.ts';
 import type { EditFiles } from '../../shared/edit-files.ts';
-import { StoreFailed } from '../../shared/errors/errors.ts';
 import { withPhoto } from '../../shared/lock.ts';
 import { askReviewer, ReviewVision } from '../../shared/review-vision.ts';
 import {
@@ -99,6 +98,8 @@ type ToChange = {
   readonly files: CorrectionFiles;
   readonly wish: string;
   readonly areas: ReadonlyArray<Box>;
+  /** The command that changes it, if one does. */
+  readonly anew: string | null;
 };
 
 /** The models a change is made with, as what they make differs. */
@@ -112,25 +113,15 @@ const sameModels = Schema.toEquivalence(Models);
  * Forgets an earlier change, but goes on with one that isn't over and is made
  * with the same models, since what it made was paid for.
  */
-const begin = Effect.fn('begin')(function* ({
-  job,
-  files,
-  wish,
-  areas,
-}: ToChange) {
+const begin = Effect.fn('begin')(function* ({ files, wish, areas }: ToChange) {
   const models = {
     imageModel: (yield* ImageModel).model,
     reviewModel: (yield* ReviewVision).model,
   };
   const modelsFile = `${files.directory}/models.json`;
-  const before = yield* wishIn(files.wish);
+  const before = yield* wishIn(files.request);
   const areasBefore = yield* readJson(Areas, files.areas);
-  const saved = yield* readJson(Models, modelsFile);
-  // A move can put models.json in the edit folder before the paid versions.
-  const modelsBefore =
-    before === wish && Option.isNone(saved)
-      ? yield* readJson(Models, `${job.files.directory}/models.json`)
-      : saved;
+  const modelsBefore = yield* readJson(Models, modelsFile);
   const isSame =
     before === wish &&
     sameAreas(
@@ -141,7 +132,7 @@ const begin = Effect.fn('begin')(function* ({
   if (!isSame || (yield* exists(files.outcome))) {
     yield* emptied(files.directory, []);
     yield* writeJson(Areas, files.areas, areas);
-    yield* writeWish(files.wish, wish);
+    yield* writeWish(files.request, wish);
   }
   yield* writeJson(Models, modelsFile, models);
 });
@@ -198,29 +189,6 @@ const changePlaces = Effect.fn('changePlaces')(function* (
   return { record, notDone } satisfies Edited;
 });
 
-/** Moves what was made of a photo to where its edit is kept. */
-const moved = (from: EditFiles, to: EditFiles) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    yield* emptied(to.directory, [
-      to.camera,
-      to.crop,
-      to.input,
-      to.final,
-      to.record,
-      to.earlier,
-      from.directory,
-    ]);
-    for (const name of yield* fs.readDirectory(from.directory)) {
-      yield* fs.rename(`${from.directory}/${name}`, `${to.directory}/${name}`);
-    }
-    yield* fs.remove(from.directory, { recursive: true });
-  }).pipe(
-    Effect.catchTag('PlatformError', ({ message }) =>
-      Effect.fail(new StoreFailed({ message })),
-    ),
-  );
-
 /** What was to be removed and stays in an edit, since it is on a face. */
 const keptOnFaces = ({
   best,
@@ -232,30 +200,37 @@ const keptOnFaces = ({
         (what) => `${sentence(what)} ${sentence(keptOnFace)}`,
       );
 
-/** Edits all of a photo anew. The edit it has stays until that is better. */
+/**
+ * Edits all of a photo anew. The edit it has stays until that is better, and
+ * then until the new one is moved in with its record.
+ */
 const changeAll = Effect.fn('changeAll')(function* (
-  { job, former, files, wish }: ToChange,
+  { job, former, files, wish, anew }: ToChange,
   /** What the marks show of what is to come back, for this edit only. */
   back: ReadonlyArray<string> = [],
 ) {
-  const { crop, input, record: recordFile, wish: wishFile } = job.files;
+  const { crop, input, wish: wishFile } = job.files;
   const wanted = bothWishes(yield* wishIn(wishFile), wish);
-  const anew: Job = {
+  yield* writeWish(files.wish, wanted);
+  const staged: Job = {
     ...job,
     wish:
       back.length === 0
         ? wanted
         : `${sentence(wanted)} What they marked to come back: ${back.map(sentence).join(' ')}`,
-    files: { ...files, crop, input, record: recordFile },
+    files: { ...files, crop, input, final: files.newFinal },
   };
-  const made = yield* bestEdit(anew);
+  const made = yield* bestEdit(staged);
   if (made.best === null) {
     return { record: former, notDone: [made.notes] } satisfies Edited;
   }
-  const record = yield* writeEdit(anew, made);
-  yield* writeWish(files.wish, wanted);
-  yield* moved(files, job.files);
-  return { record, notDone: keptOnFaces(made) } satisfies Edited;
+  const record = yield* writeEdit(staged, made);
+  const notDone = keptOnFaces(made);
+  // Moved in as well, so that a move that stopped and that the next run
+  // finishes counts as a done change instead of being made again.
+  yield* noteProgress(files, anew, notDone);
+  yield* movedIn(job.open, job.photo.id, 'correction');
+  return { record, notDone } satisfies Edited;
 });
 
 /** Changes a finished photo, as little of it as the wish is about. */
@@ -338,6 +313,7 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
       files: correction,
       wish,
       areas,
+      anew,
     });
     yield* writeJson(Outcome, correction.outcome, {
       notDone: changed.notDone,
@@ -365,7 +341,7 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
   const made = yield* bestEdit(job);
   const record = yield* writeEdit(job, made);
   if (isBeside) {
-    yield* movedIn(open, photo.id);
+    yield* movedIn(open, photo.id, 'startOver');
   }
   const left = keptOnFaces(made);
   yield* noted(left);

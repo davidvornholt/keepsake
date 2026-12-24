@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { chmod, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BunServices } from '@effect/platform-bun';
@@ -11,6 +11,7 @@ import { Spending } from './spending.ts';
 const model = 'azure/gpt-6-astra';
 const used = { inputTokens: 10_000, outputTokens: 1000 };
 const nothingSent = { text: 0, pictures: 0, versions: 1 };
+const most = mostCostOf(model, nothingSent) ?? 0;
 const readOnly = 0o500;
 const writable = 0o700;
 
@@ -37,52 +38,78 @@ const request = (spending: Spending['Service']) =>
   spending.paying(model, nothingSent, (paid) => paid.settle(used));
 
 describe('what a command spends', () => {
-  it('is written as soon as a request is counted', async () => {
+  it('says a request cost its most while it runs, and what it cost once counted', async () => {
     const path = join(directory, 'spending.json');
-    const onDisk = await run(
+    const [whileSent, counted] = await run(
       Effect.gen(function* () {
         const spending = yield* Spending;
-        return yield* request(spending).pipe(
-          Effect.andThen(Effect.promise(() => spent(path))),
-          spending.savingTo(path),
-        );
+        const onDisk = Effect.promise(() => spent(path));
+        return yield* spending
+          .paying(model, nothingSent, (paid) =>
+            Effect.tap(onDisk, () => paid.settle(used)),
+          )
+          .pipe(Effect.zip(onDisk), spending.savingTo(path));
       }),
     );
-    expect(onDisk[model]).toMatchObject({ calls: 1, dollars: 0.15 });
+    expect(whileSent[model]).toMatchObject({ calls: 1, dollars: most });
+    expect(counted[model]).toMatchObject({ calls: 1, dollars: 0.15 });
   });
 
-  it('says when it can’t be written, and writes it with the next', async () => {
+  it('isn’t sent when its most can’t be written first', async () => {
     const path = join(directory, 'spending.json');
     await chmod(directory, readOnly);
+    let sent = 0;
     const failure = await run(
       Effect.gen(function* () {
         const spending = yield* Spending;
+        const counting = spending.paying(model, nothingSent, (paid) =>
+          Effect.sync(() => {
+            sent += 1;
+          }).pipe(Effect.andThen(paid.settle(used))),
+        );
         return yield* Effect.gen(function* () {
-          const failed = yield* Effect.flip(request(spending));
+          const failed = yield* Effect.flip(counting);
           yield* Effect.promise(() => chmod(directory, writable));
-          yield* request(spending);
+          yield* counting;
           return failed;
         }).pipe(spending.savingTo(path));
       }),
     );
     expect(failure._tag).toBe('StoreFailed');
     expect(failure.message).toContain(path);
-    expect((await spent(path))[model]).toMatchObject({ calls: 2 });
+    expect(sent).toBe(1);
+    expect((await spent(path))[model]).toMatchObject({ calls: 1 });
   });
 
-  it('fails the step that ends with some of it unwritten', async () => {
+  it('keeps its most when what it cost can’t be written, and fails the step', async () => {
     const path = join(directory, 'spending.json');
-    await chmod(directory, readOnly);
     const result = await run(
       Effect.gen(function* () {
         const spending = yield* Spending;
-        return yield* request(spending).pipe(
-          Effect.ignore,
-          spending.savingTo(path),
-        );
+        return yield* spending
+          .paying(model, nothingSent, (paid) =>
+            Effect.promise(() => chmod(directory, readOnly)).pipe(
+              Effect.andThen(paid.settle(used)),
+            ),
+          )
+          .pipe(Effect.ignore, spending.savingTo(path));
       }).pipe(Effect.result),
     );
     expect(result).toMatchObject({ failure: { _tag: 'StoreFailed' } });
+    expect((await spent(path))[model]).toMatchObject({ dollars: most });
+  });
+
+  it('takes the most off again when the request wasn’t paid for', async () => {
+    const path = join(directory, 'spending.json');
+    await run(
+      Effect.gen(function* () {
+        const spending = yield* Spending;
+        return yield* spending
+          .paying(model, nothingSent, () => Effect.fail('refused'))
+          .pipe(Effect.ignore, spending.savingTo(path));
+      }),
+    );
+    expect((await spent(path))[model]).toBeUndefined();
   });
 });
 
@@ -169,11 +196,41 @@ describe('what a command spends on something within a shoot', () => {
     }
     expect(callsIn(part)).toBe(2);
   });
+
+  it('isn’t sent when the inner file can’t be written', async () => {
+    const path = join(directory, 'spending.json');
+    const inner = join(directory, 'part');
+    const part = join(inner, 'spending.json');
+    await mkdir(inner);
+    await chmod(inner, readOnly);
+    let isSent = false;
+    const result = await run(
+      Effect.gen(function* () {
+        const spending = yield* Spending;
+        return yield* spending
+          .paying(model, nothingSent, (paid) =>
+            Effect.sync(() => {
+              isSent = true;
+            }).pipe(Effect.andThen(paid.settle(used))),
+          )
+          .pipe(
+            Effect.flip,
+            spending.savingTo(part),
+            // What is spent beside it is still written to the outer file.
+            Effect.tap(() => request(spending)),
+            spending.savingTo(path),
+          );
+      }),
+    );
+    await chmod(inner, writable);
+    expect(result._tag).toBe('StoreFailed');
+    expect(isSent).toBe(false);
+    expect(existsSync(part)).toBe(false);
+    expect((await spent(path))[model]).toMatchObject({ calls: 1 });
+  });
 });
 
 describe('a budget', () => {
-  const most = mostCostOf(model, nothingSent) ?? 0;
-
   it('frees what a request held in the same step that counts it', async () => {
     const path = join(directory, 'spending.json');
     // Room for two requests at their most, and for a third once one of them
@@ -223,12 +280,16 @@ describe('a budget', () => {
     await run(
       Effect.gen(function* () {
         const spending = yield* Spending;
+        const began = yield* Deferred.make<void>();
         const fiber = yield* spending
           .paying(model, nothingSent, (paid) =>
-            Effect.andThen(paid.answered, Effect.never),
+            paid.answered.pipe(
+              Effect.andThen(Deferred.succeed(began, undefined)),
+              Effect.andThen(Effect.never),
+            ),
           )
           .pipe(spending.savingTo(path), Effect.forkChild);
-        yield* Effect.sleep('10 millis');
+        yield* Deferred.await(began);
         yield* Fiber.interrupt(fiber);
       }),
     );
@@ -237,7 +298,6 @@ describe('a budget', () => {
 });
 
 describe('a budget, while another request holds part of it', () => {
-  const most = mostCostOf(model, nothingSent) ?? 0;
   const budget = 1.5 * most;
 
   /**
