@@ -10,6 +10,7 @@ import { ImageModel } from '../features/edit/image-model.ts';
 import { mostVersions } from '../features/edit/versions.ts';
 import { explain as explainShoot } from '../features/explain/explain.ts';
 import { allowanceOf } from '../features/light-table/carry-out.ts';
+import { isStillWanted } from '../features/light-table/wanted.ts';
 import { pick as pickShoot } from '../features/pick/pick.ts';
 import { judgeOf } from '../shared/judge.ts';
 import {
@@ -275,6 +276,10 @@ export const edit = Command.make(
                 again: startOver,
                 wish: asked.wish,
                 areas: asked.areas,
+                // Photos named outside an order are edited as asked.
+                ...(photos.length === 0 || Option.isSome(order)
+                  ? { isWanted: (photo: string) => isStillWanted(open, photo) }
+                  : {}),
               },
               keep,
             ),
