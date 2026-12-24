@@ -6,7 +6,7 @@ import {
   editedPhotos,
   type ReadComparison,
 } from './edit-comparisons.ts';
-import { SpendingRecord } from './spending.ts';
+import { SpendingRecord } from './spending-record.ts';
 import { openShoot, readJson } from './store.ts';
 
 // What the owner's answers say about each shoot of a comparison, and so about

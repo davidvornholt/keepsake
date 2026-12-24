@@ -2,7 +2,7 @@ import { Effect, Option } from 'effect';
 import { photoLinks } from '../../shared/address.ts';
 import { EditRecord, PickList, Publication } from '../../shared/domain.ts';
 import { photoNamed } from '../../shared/photo-names.ts';
-import { SpendingRecord, totalDollars } from '../../shared/spending.ts';
+import { SpendingRecord, totalDollars } from '../../shared/spending-record.ts';
 import { standings } from '../../shared/standing.ts';
 import {
   type OpenShoot,

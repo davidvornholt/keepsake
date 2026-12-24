@@ -79,8 +79,7 @@ type Seen = { began: boolean; answered: boolean; usage?: Response.Usage };
  * Watches a request: counts it at its most once its answer begins or when it
  * may have been paid for without an answer, and sees
  * the answer before its shape is checked, so an answer of the wrong shape is
- * counted as what it used. A write that fails when the answer begins is
- * tried again, and reported, when the request settles or the step ends.
+ * counted as what it used.
  */
 const watching =
   (paid: Paid, seen: Seen) =>
