@@ -12,10 +12,15 @@ import { wishIn, writeWish } from '../../shared/wishes.ts';
 import { emptied } from './wishes.ts';
 
 // A new edit of a photo that has a finished photo is made beside it, in
-// `start-over`, finished photo and record included, and only then moved in.
-// So the finished photo stays when the new edit fails or stops.
+// `start-over`, or in `correction` for a change to all of the photo, finished
+// photo and record included, and only then moved in. So the finished photo
+// stays when the new edit fails or stops.
 
 type PhotoFiles = ReturnType<ShootFiles['edit']>;
+
+/** Where a new edit is made beside the finished photo. */
+type Room = 'startOver' | 'correction';
+const rooms: ReadonlyArray<Room> = ['startOver', 'correction'];
 
 const Names = Schema.Array(Schema.String);
 
@@ -48,10 +53,10 @@ export const besideFinished = Effect.fn('besideFinished')(function* (
  * for what is left of the old edit. The finished photo and its record come
  * last, after what the page shows beside them.
  */
-const moveIn = Effect.fn('moveIn')(function* (files: PhotoFiles) {
+const moveIn = Effect.fn('moveIn')(function* (files: PhotoFiles, which: Room) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const room = files.startOver;
+  const room = files[which];
   const noted = yield* readJson(Names, room.movingIn);
   const names = Option.isSome(noted)
     ? noted.value
@@ -91,7 +96,10 @@ const moveIn = Effect.fn('moveIn')(function* (files: PhotoFiles) {
   }
   // Out of the way at once, as an empty `start-over` would be an edit that
   // goes on. What a stop leaves of it goes with the next edit moved in.
-  const done = path.join(files.directory, '.start-over-done');
+  const done = path.join(
+    files.directory,
+    `.${path.basename(room.directory)}-done`,
+  );
   yield* fs
     .rename(room.directory, done)
     .pipe(Effect.mapError(failed(`move ${room.directory}`)));
@@ -101,15 +109,17 @@ const moveIn = Effect.fn('moveIn')(function* (files: PhotoFiles) {
 });
 
 /** Moves a done edit of a photo in. */
-export const movedIn = (open: OpenShoot, photo: string) =>
-  moveIn(open.files.edit(photo)).pipe(withPhoto(open.files, photo));
+export const movedIn = (open: OpenShoot, photo: string, which: Room) =>
+  moveIn(open.files.edit(photo), which).pipe(withPhoto(open.files, photo));
 
 /** Goes on with moving an edit in, if that stopped. */
 export const doneMovingIn = Effect.fn('doneMovingIn')(function* (
   open: OpenShoot,
   photo: string,
 ) {
-  if (yield* exists(open.files.edit(photo).startOver.movingIn)) {
-    yield* movedIn(open, photo);
+  for (const which of rooms) {
+    if (yield* exists(open.files.edit(photo)[which].movingIn)) {
+      yield* movedIn(open, photo, which);
+    }
   }
 });
