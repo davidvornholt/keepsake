@@ -285,8 +285,8 @@ export const edit = Command.make(
                 again: startOver,
                 wish: asked.wish,
                 areas: asked.areas,
-                // Photos named outside an order are edited as asked.
-                ...(photos.length === 0 || Option.isSome(order)
+                // Photos named outside a hand-over are edited as asked.
+                ...(photos.length === 0 || Option.isSome(given)
                   ? { isWanted: (photo: string) => isStillWanted(open, photo) }
                   : {}),
               },
