@@ -1,15 +1,14 @@
 import { Effect, Option } from 'effect';
-import { isStillChosen } from '../features/light-table/hand-over.ts';
 import { markWith } from '../features/light-table/marks.ts';
+import { isStillWanted } from '../features/light-table/wanted.ts';
 import { readAlbum } from '../shared/album.ts';
 import { InvalidInput } from '../shared/errors/errors.ts';
-import { judgeOf } from '../shared/judge.ts';
-import { standings } from '../shared/standing.ts';
 import { type OpenShoot, openShoot } from '../shared/store.ts';
 
 /**
- * A mark, while its photo is chosen or in the album. The owner may have
- * taken it out since they handed the mark over, on the page or in Immich.
+ * A mark, while its photo is chosen or in the album and no choice that waits
+ * takes it out. The owner may have taken it out since they handed the mark
+ * over, on the page or in Immich.
  */
 export const markOfChosen = Effect.fn('markOfChosen')(function* (
   open: OpenShoot,
@@ -18,8 +17,7 @@ export const markOfChosen = Effect.fn('markOfChosen')(function* (
   const mark = yield* markWith(open.files, id);
   // From Immich, where the owner may have taken it out, and never the cache.
   yield* readAlbum(open);
-  const known = yield* standings(open, yield* judgeOf(open, Option.none()));
-  if (!isStillChosen(known)(mark)) {
+  if (!(yield* isStillWanted(open, mark.photo))) {
     return yield* new InvalidInput({
       message: `${mark.photo} was taken out meanwhile, so nothing was done for the mark ${id}.`,
     });
