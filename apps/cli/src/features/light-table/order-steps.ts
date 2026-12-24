@@ -148,10 +148,14 @@ export const editOrder = Effect.fn('editOrder')(function* (
     return yield* Effect.sleep(busyFor);
   }
   const edited = yield* editedIn(called);
-  const unedited = yield* Effect.filter(photos, (photo) =>
-    Effect.flatMap(openShoot(name), (open) =>
-      Effect.map(isEdited(open.files, photo), (is) => !is),
-    ),
+  // A photo the owner took out before its edit began isn't missed.
+  const takenOut = typeof edited === 'string' ? [] : (edited.takenOut ?? []);
+  const unedited = yield* Effect.filter(
+    photos.filter((photo) => !takenOut.includes(photo)),
+    (photo) =>
+      Effect.flatMap(openShoot(name), (open) =>
+        Effect.map(isEdited(open.files, photo), (is) => !is),
+      ),
   );
   if (typeof edited !== 'string' && unedited.length === 0) {
     return;

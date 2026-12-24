@@ -151,6 +151,8 @@ const recordMarkEdit = Effect.fn('recordMarkEdit')(function* (
           needs: 'retry',
         })
       : answered(files, carrying, mark, notDone(takenOut));
+  } else if (typeof edited !== 'string' && edited.takenOut?.includes(photo)) {
+    yield* answered(files, carrying, mark, notDone(takenOut));
   } else if (typeof edited !== 'string' && edited.overBudget.includes(photo)) {
     // Still to be made with its wish, once the owner pays more.
     yield* markStopped(files, carrying, mark, {
@@ -260,6 +262,8 @@ export const act = Effect.fn('act')(function* (
       return yield* editOrder(name, step, doing);
     case 'publishOrder':
       return yield* publishOrder(name, step.handOver, doing);
+    case 'wait':
+      return yield* Effect.sleep(busyFor);
     case 'explain': {
       const called = yield* call(['explain', name]);
       return yield* isBusy(called)
