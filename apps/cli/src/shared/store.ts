@@ -142,8 +142,12 @@ const editFilesIn = (path: Path.Path, root: string) => (photo: string) => {
       final: files.final,
       /** A finished photo made anew, which is moved in with its record. */
       newFinal: path.join(changes, `${base}-keepsake.jpg`),
-      /** What is moved in once it is done, which goes on where it stopped. */
       movingIn: path.join(changes, 'moving-in.json'),
+      /**
+       * What the change is asked for. Its `wish` is what the photo's edit
+       * wants in all once a change to all of it is moved in.
+       */
+      request: path.join(changes, 'request.json'),
       /** Where the user wants a change. */
       areas: path.join(changes, 'areas.json'),
       /** What has to change, and where. */

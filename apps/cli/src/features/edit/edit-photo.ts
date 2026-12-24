@@ -119,7 +119,7 @@ const begin = Effect.fn('begin')(function* ({ files, wish, areas }: ToChange) {
     reviewModel: (yield* ReviewVision).model,
   };
   const modelsFile = `${files.directory}/models.json`;
-  const before = yield* wishIn(files.wish);
+  const before = yield* wishIn(files.request);
   const areasBefore = yield* readJson(Areas, files.areas);
   const modelsBefore = yield* readJson(Models, modelsFile);
   const isSame =
@@ -132,7 +132,7 @@ const begin = Effect.fn('begin')(function* ({ files, wish, areas }: ToChange) {
   if (!isSame || (yield* exists(files.outcome))) {
     yield* emptied(files.directory, []);
     yield* writeJson(Areas, files.areas, areas);
-    yield* writeWish(files.wish, wish);
+    yield* writeWish(files.request, wish);
   }
   yield* writeJson(Models, modelsFile, models);
 });
@@ -211,6 +211,7 @@ const changeAll = Effect.fn('changeAll')(function* (
 ) {
   const { crop, input, wish: wishFile } = job.files;
   const wanted = bothWishes(yield* wishIn(wishFile), wish);
+  yield* writeWish(files.wish, wanted);
   const staged: Job = {
     ...job,
     wish:
@@ -225,7 +226,6 @@ const changeAll = Effect.fn('changeAll')(function* (
   }
   const record = yield* writeEdit(staged, made);
   const notDone = keptOnFaces(made);
-  yield* writeWish(files.wish, wanted);
   // Moved in as well, so that a move that stopped and that the next run
   // finishes counts as a done change instead of being made again.
   yield* noteProgress(files, anew, notDone);

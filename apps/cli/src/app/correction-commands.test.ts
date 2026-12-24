@@ -241,12 +241,14 @@ describe('keepsake edit, with a wish about all of a photo that stops', () => {
 
   it('keeps the finished photo when a change to all of it stops before its record is written, and goes on without paying again', async () => {
     await editB();
+    await editLisbon('B', '--wish', 'No chair');
+    await Bun.write(finalFile(), 'the former edit');
     const record = readFileSync(recordFile(), 'utf8');
     const box = { left: 0.1, top: 0.4, right: 0.3, bottom: 0.6 };
     fakeModels.answers.removals = { remove: [{ what: 'the chair', box }] };
     fakeModels.answers.places = everywhere;
-    // Stops where it looks where the removals went, after the new finished
-    // photo is written and before its record is.
+    // Stops during the removal check, after writing the photo but before
+    // writing its record.
     let isWritten = false;
     fakeTools.pause = ({ command, args }) => {
       if (
@@ -270,6 +272,9 @@ describe('keepsake edit, with a wish about all of a photo that stops', () => {
     expect([fakeModels.asked.length, fakeModels.edits.length]).toEqual(paid);
     expect(final()).not.toBe('the former edit');
     expect(readFileSync(recordFile(), 'utf8')).not.toBe(record);
+    expect(await shootJson('edits', 'B', 'wish.json')).toEqual({
+      wish: 'No chair. Warmer',
+    });
   });
 
   it('finishes a change to all of it that stopped while it was moved in, without paying again', async () => {
