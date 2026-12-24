@@ -189,7 +189,8 @@ describe('wishes added while an order waits', () => {
         boxes: [],
       });
       await markB(address);
-      await handOver(address, { dollars: 0.01, imageModel: nano });
+      await handOver(address, { dollars: 5, imageModel: nano });
+      // The order pays for the wish, so it waits for the order's money.
       await goOn(address, order.id);
       return stopOf(address);
     });
@@ -205,7 +206,7 @@ describe('wishes added while an order waits', () => {
     );
     expect(
       edits.map((args) => args.split('--image-model ')[1]?.split(' ')[0]),
-    ).toEqual([gpt, gpt, nano]);
+    ).toEqual([gpt, nano]);
     expect(stopped).toMatchObject({
       photos: ['A2'],
       needs: 'money',
