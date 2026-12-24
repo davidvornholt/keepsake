@@ -52,9 +52,10 @@ const throughOf = (address: string) =>
 type Added = { readonly photo: string; readonly at: string };
 
 /** Once the clock is past `at`, so that what is made next is later. */
-const laterThan = async (at: string) => {
-  while (Date.now() <= Date.parse(at)) {
+const laterThan = async (at: string): Promise<void> => {
+  if (Date.now() <= Date.parse(at)) {
     await Bun.sleep(1);
+    return laterThan(at);
   }
 };
 
