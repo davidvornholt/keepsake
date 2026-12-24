@@ -104,18 +104,19 @@ describe('keepsake edit, starting over after it was stopped', () => {
     },
   );
 
+  // A finished photo stays while it is started over, so only a first edit
+  // leaves a plain edit something to finish.
   it('starts anew once a plain edit finished what it left', async () => {
     await pickLisbon();
-    await editLisbon('B');
     fakeModels.answers.assessment = failing;
     expect((await editLisbon('B', '--again')).failed).toHaveLength(1);
     // Each edit asks once for each of the two versions.
-    expect(fakeModels.edits).toHaveLength(4);
+    expect(fakeModels.edits).toHaveLength(2);
     fakeModels.answers.assessment = undefined;
     expect((await editLisbon('B')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(4);
+    expect(fakeModels.edits).toHaveLength(2);
     expect((await editLisbon('B', '--again')).edited).toBe(1);
-    expect(fakeModels.edits).toHaveLength(6);
+    expect(fakeModels.edits).toHaveLength(4);
   });
 
   it('goes on with a first edit with a wish', async () => {
