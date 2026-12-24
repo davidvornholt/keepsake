@@ -10,7 +10,6 @@ import {
   exists,
   type OpenShoot,
   readJson,
-  type ShootFiles,
   writeJson,
 } from '../../shared/store.ts';
 import { wishIn, writeWish } from '../../shared/wishes.ts';
@@ -31,6 +30,7 @@ import { ImageModel } from './image-model.ts';
 import { keptOnFace, removalsOnFaces } from './keep-originals.ts';
 import { remembered } from './prepare.ts';
 import { sentence } from './prompt.ts';
+import { besideFinished, movedIn } from './start-over.ts';
 import { bothWishes, emptied } from './wishes.ts';
 
 export type EditOptions = {
@@ -77,32 +77,6 @@ const forget = Effect.fn('forget')(function* (
   }
   if (wish !== null) {
     yield* writeWish(files.wish, wish);
-  }
-});
-
-/**
- * Makes room for a new edit of a finished photo beside it, with what the user
- * wants of it, since the finished photo stays until the new one is written.
- */
-const besideFinished = Effect.fn('besideFinished')(function* (
-  files: ReturnType<ShootFiles['edit']>,
-  { wish }: EditOptions,
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const { directory, wish: wishFile } = files.startOver;
-  const wanted = wish ?? (yield* wishIn(files.wish));
-  yield* emptied(directory, []);
-  // Also while empty, so that the command run again knows to go on there.
-  yield* fs.makeDirectory(directory, { recursive: true }).pipe(
-    Effect.mapError(
-      ({ message }) =>
-        new StoreFailed({
-          message: `Could not make ${directory}: ${message}`,
-        }),
-    ),
-  );
-  if (wanted !== null) {
-    yield* writeWish(wishFile, wanted);
   }
 });
 
@@ -235,8 +209,6 @@ const moved = (from: EditFiles, to: EditFiles) =>
       to.final,
       to.record,
       to.earlier,
-      // So that the command run again knows that the edit is here now.
-      to.anew,
       from.directory,
     ]);
     for (const name of yield* fs.readDirectory(from.directory)) {
@@ -352,9 +324,12 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
   if (!isResumed) {
     yield* keepEarlier(files);
   }
-  // Marked places change alone, also in the camera's own picture.
+  // Marked places change alone, also in the camera's own picture. An edit anew
+  // that this command started goes on as one, also once it is written.
   const isChange =
-    former !== null && (former.version === 'ai' || areas.length > 0);
+    !isResumed &&
+    former !== null &&
+    (former.version === 'ai' || areas.length > 0);
   if (wish !== null && wish !== '' && !again && isChange) {
     const { correction } = files;
     const changed = yield* change({
@@ -370,8 +345,6 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
     yield* noted(changed.notDone);
     return changed;
   }
-  // A finished photo stays until the new one is written, so that is made in a
-  // folder of its own and moved in then.
   const isBeside = isResumed
     ? yield* exists(files.startOver.directory)
     : former !== null;
@@ -384,7 +357,7 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
   // What this command made before it stopped stays, since it cost money.
   if (!isResumed) {
     yield* (
-      isBeside ? besideFinished(files, options) : forget(files, options)
+      isBeside ? besideFinished(files, wish) : forget(files, options)
     ).pipe(withPhoto(open.files, photo.id));
     yield* noted(null);
   }
@@ -392,7 +365,7 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
   const made = yield* bestEdit(job);
   const record = yield* writeEdit(job, made);
   if (isBeside) {
-    yield* moved(room, files);
+    yield* movedIn(open, photo.id);
   }
   const left = keptOnFaces(made);
   yield* noted(left);

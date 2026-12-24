@@ -125,18 +125,15 @@ const editFilesIn = (path: Path.Path, root: string) => (photo: string) => {
   const base = path.basename(photo);
   const files = editFiles(path, directory, base);
   const changes = path.join(directory, 'correction');
+  const startOver = path.join(directory, 'start-over');
   return {
     ...files,
-    /**
-     * An edit that starts a finished photo over. The finished photo and its
-     * record are written in place once the new ones are ready, and the rest
-     * is moved in then.
-     */
+    /** An edit that starts a finished photo over, which stays until that is done. */
     startOver: {
-      ...editFiles(path, path.join(directory, 'start-over'), base),
+      ...editFiles(path, startOver, base),
       camera: files.camera,
-      final: files.final,
-      record: files.record,
+      /** What is moved in once it is done, which goes on where it stopped. */
+      movingIn: path.join(startOver, 'moving-in.json'),
     },
     /** A change to the finished photo, which stays until that is done. */
     correction: {
