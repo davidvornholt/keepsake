@@ -5,7 +5,7 @@ import { judgeOf } from '../../shared/judge.ts';
 import { takenThere } from '../../shared/local-time.ts';
 import { isHeld } from '../../shared/lock.ts';
 import { readRatings, readToRate } from '../../shared/ratings.ts';
-import { SpendingRecord, totalDollars } from '../../shared/spending.ts';
+import { SpendingRecord, totalDollars } from '../../shared/spending-record.ts';
 import { frontOf, type Standings, standings } from '../../shared/standing.ts';
 import { exists, type OpenShoot, readJson } from '../../shared/store.ts';
 import { carryingOf } from './carrying.ts';
