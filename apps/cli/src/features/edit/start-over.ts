@@ -89,9 +89,15 @@ const moveIn = Effect.fn('moveIn')(function* (files: PhotoFiles) {
         .pipe(Effect.mapError(failed(`move ${from}`)));
     }
   }
+  // Out of the way at once, as an empty `start-over` would be an edit that
+  // goes on. What a stop leaves of it goes with the next edit moved in.
+  const done = path.join(files.directory, '.start-over-done');
   yield* fs
-    .remove(room.directory, { recursive: true })
-    .pipe(Effect.mapError(failed(`remove ${room.directory}`)));
+    .rename(room.directory, done)
+    .pipe(Effect.mapError(failed(`move ${room.directory}`)));
+  yield* fs
+    .remove(done, { recursive: true })
+    .pipe(Effect.mapError(failed(`remove ${done}`)));
 });
 
 /** Moves a done edit of a photo in. */

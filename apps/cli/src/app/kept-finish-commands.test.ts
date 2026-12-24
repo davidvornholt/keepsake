@@ -230,8 +230,11 @@ describe('a done edit that stopped while it was moved in', () => {
       edit('start-over', 'description.json'),
       JSON.stringify({ description: 'New.' }),
     );
-    // One of them was moved in before it stopped.
+    // One of them was moved in before it stopped, and what an earlier move
+    // left of its folder is still there.
     await writeFile(edit('version-9.png'), 'a png');
+    await mkdir(edit('.start-over-done'));
+    await writeFile(edit('.start-over-done', 'moving-in.json'), '[]');
     await writeFile(
       edit('start-over', 'moving-in.json'),
       JSON.stringify([
@@ -255,6 +258,7 @@ describe('a done edit that stopped while it was moved in', () => {
     });
     expect(existsSync(edit('version-9.png'))).toBe(true);
     for (const gone of [
+      '.start-over-done',
       'attempt-2.json',
       'version-1.png',
       'correction',
