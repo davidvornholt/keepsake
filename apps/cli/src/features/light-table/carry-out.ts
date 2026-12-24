@@ -368,7 +368,7 @@ export const plan = Effect.fn('plan')(function* (name: string) {
  * The edited photos of an order that are still chosen and not in the album
  * yet, and whose taking out doesn't wait, as they are now: run it under the
  * choice lock up to the publish, so no photo the owner took out meanwhile
- * comes back, and none whose taking out waits goes in.
+ * comes back.
  */
 export const stillOrdered = Effect.fn('stillOrdered')(function* (
   open: OpenShoot,

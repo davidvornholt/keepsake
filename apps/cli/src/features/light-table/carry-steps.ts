@@ -187,7 +187,6 @@ const recordMarkPublish = Effect.fn('recordMarkPublish')(function* (
     return;
   }
   if (called.kind === 'failed') {
-    // `publish --mark` fails for a photo whose taking out waits, too.
     yield* (yield* isStillWanted(open, mark.photo))
       ? stopped(files, carrying, {
           reason: `Putting the changed photo into the album failed: ${called.message}`,
