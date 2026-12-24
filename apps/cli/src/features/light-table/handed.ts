@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Option } from 'effect';
 import { StoreFailed } from '../../shared/errors/errors.ts';
-import { SpendingRecord, totalDollars } from '../../shared/spending.ts';
+import { SpendingRecord, totalDollars } from '../../shared/spending-record.ts';
 import { readJson, type ShootFiles, writeJson } from '../../shared/store.ts';
 import { HandOverRecord, type Mark } from './schemas.ts';
 

@@ -7,53 +7,22 @@ import {
   Option,
   type Path,
   Ref,
-  Schema,
   Semaphore,
 } from 'effect';
 import { OverBudget, type StoreFailed } from './errors/errors.ts';
 import { costOf, mostCostOf, type RequestSize, type Usage } from './prices.ts';
 import { makeSignal, type Signal } from './signal.ts';
-import { readJson, writeJson } from './store.ts';
+import {
+  type ModelSpending,
+  merge,
+  nothing,
+  type SpendingRecord,
+  save,
+  totalDollars,
+} from './spending-record.ts';
 
 /** About what editing or changing one photo costs. */
 export const dollarsForOneEdit = 0.3;
-
-export const ModelSpending = Schema.Struct({
-  calls: Schema.Int,
-  inputTokens: Schema.Int,
-  outputTokens: Schema.Int,
-  dollars: Schema.Finite,
-});
-export type ModelSpending = typeof ModelSpending.Type;
-
-/** What each model was used for so far, by its name. */
-export const SpendingRecord = Schema.Record(Schema.String, ModelSpending);
-export type SpendingRecord = typeof SpendingRecord.Type;
-
-const nothing: ModelSpending = {
-  calls: 0,
-  inputTokens: 0,
-  outputTokens: 0,
-  dollars: 0,
-};
-
-const add = (left: ModelSpending, right: ModelSpending): ModelSpending => ({
-  calls: left.calls + right.calls,
-  inputTokens: left.inputTokens + right.inputTokens,
-  outputTokens: left.outputTokens + right.outputTokens,
-  dollars: left.dollars + right.dollars,
-});
-
-export const totalDollars = (record: SpendingRecord): number =>
-  Object.values(record).reduce((sum, { dollars }) => sum + dollars, 0);
-
-const merge = (left: SpendingRecord, right: SpendingRecord): SpendingRecord => {
-  const merged: Record<string, ModelSpending> = { ...left };
-  for (const [model, amount] of Object.entries(right)) {
-    merged[model] = add(merged[model] ?? nothing, amount);
-  }
-  return merged;
-};
 
 /**
  * What this command spent, what the requests that run may still cost, and
@@ -79,20 +48,6 @@ const leftOf = ({ total, held }: State, limit: Option.Option<Limit>) =>
   });
 
 const inDollars = (dollars: number) => `$${Math.max(0, dollars).toFixed(2)}`;
-
-/** Adds what was spent to what a shoot's spending file says. */
-const save = (path: string, spent: SpendingRecord) =>
-  Effect.gen(function* () {
-    const before = yield* readJson(SpendingRecord, path);
-    yield* writeJson(
-      SpendingRecord,
-      path,
-      merge(
-        Option.getOrElse(before, () => ({})),
-        spent,
-      ),
-    );
-  });
 
 /**
  * `holding` counts a request until it ends, also once it was answered and
@@ -146,7 +101,7 @@ export type Paid = {
    * is coming, or it ended without one. So it stays counted when the answer
    * is lost.
    */
-  readonly answered: Effect.Effect<void, StoreFailed>;
+  readonly answered: Effect.Effect<void>;
   /**
    * Counts what it used, or the most when its answer doesn't say, in place
    * of what `answered` counted.
@@ -156,13 +111,24 @@ export type Paid = {
   ) => Effect.Effect<void, StoreFailed>;
 };
 
-/** Changes what was spent and what is held in one step, and writes it. */
 type Ledger = {
+  /** Changes what was spent and what is held in one step. */
   readonly charge: (
     model: string,
     entry: ModelSpending,
     release: number,
-  ) => Effect.Effect<void, StoreFailed>;
+  ) => Effect.Effect<void>;
+  /**
+   * Adds to what these spending files are to say, or every file saved to
+   * now, and gives the files it added to.
+   */
+  readonly note: (
+    model: string,
+    entry: ModelSpending,
+    files: ReadonlyArray<string> | null,
+  ) => Effect.Effect<ReadonlyArray<string>>;
+  /** Writes what the spending files are to say. */
+  readonly write: Effect.Effect<void, StoreFailed>;
   /** Ends a request that held this much, freeing it unless it was counted. */
   readonly end: (held: number, isCounted: boolean) => Effect.Effect<void>;
 };
@@ -194,6 +160,21 @@ const paymentFor = (
   ledger: Ledger,
 ) => {
   let stage: 'held' | 'answered' | 'settled' = 'held';
+  // The spending files say it cost its most from before it is sent until it
+  // settles, so a charge is on disk before it can be made, also when the
+  // process ends. A request that can't be noted so isn't sent. What it adds
+  // later goes to the same files.
+  let files: ReadonlyArray<string> = [];
+  const atMost = { ...nothing, calls: 1, dollars: most };
+  const note = ledger.note(model, atMost, null).pipe(
+    Effect.tap((chosen) =>
+      Effect.sync(() => {
+        files = chosen;
+      }),
+    ),
+    Effect.andThen(ledger.write),
+    Effect.uninterruptible,
+  );
   const paid: Paid = {
     most,
     answered: Effect.suspend(() => {
@@ -201,8 +182,7 @@ const paymentFor = (
         return Effect.void;
       }
       stage = 'answered';
-      const entry = { ...nothing, calls: 1, dollars: most };
-      return ledger.charge(model, entry, held);
+      return ledger.charge(model, atMost, held);
     }).pipe(Effect.uninterruptible),
     settle: (used) =>
       Effect.suspend(() => {
@@ -212,12 +192,35 @@ const paymentFor = (
         const wasAnswered = stage === 'answered';
         stage = 'settled';
         const entry = settlementOf(model, used, { most, wasAnswered });
-        return ledger.charge(model, entry, wasAnswered ? 0 : held);
+        // The files have had its most since before it was sent.
+        const noted = settlementOf(model, used, { most, wasAnswered: true });
+        return ledger
+          .charge(model, entry, wasAnswered ? 0 : held)
+          .pipe(
+            Effect.andThen(ledger.note(model, noted, files)),
+            Effect.andThen(ledger.write),
+          );
       }).pipe(Effect.uninterruptible),
   };
-  // One that was never counted cost nothing, so what it held is free again.
-  const release = Effect.suspend(() => ledger.end(held, stage !== 'held'));
-  return { paid, release };
+  // One that was never counted cost nothing, so what it held is free again,
+  // and its most comes off the files. Should that write fail, it is tried
+  // again, and reported, when the step ends.
+  const release = Effect.suspend(() => {
+    const isCounted = stage !== 'held';
+    const unsent = { ...nothing, calls: -1, dollars: -most };
+    return ledger
+      .end(held, isCounted)
+      .pipe(
+        Effect.andThen(
+          isCounted || files.length === 0
+            ? Effect.void
+            : ledger
+                .note(model, unsent, files)
+                .pipe(Effect.andThen(ledger.write), Effect.ignore),
+        ),
+      );
+  });
+  return { paid, note, release };
 };
 
 /**
@@ -229,19 +232,26 @@ const makeSaving = Effect.gen(function* () {
   const targets = yield* Ref.make<ReadonlyArray<Target>>([]);
   const writing = yield* Semaphore.make(1);
 
-  const addTo = (path: string | null, spent: SpendingRecord) =>
-    Ref.update(targets, (now) =>
-      now.map((one) =>
-        path === null || one.path === path
-          ? { path: one.path, unsaved: merge(one.unsaved, spent) }
-          : one,
-      ),
+  const addTo = (paths: ReadonlyArray<string> | null, spent: SpendingRecord) =>
+    Ref.modify(
+      targets,
+      (now): [ReadonlyArray<string>, ReadonlyArray<Target>] => {
+        const isChosen = (path: string) =>
+          paths === null || paths.includes(path);
+        return [
+          now.map(({ path }) => path).filter(isChosen),
+          now.map((one) =>
+            isChosen(one.path)
+              ? { path: one.path, unsaved: merge(one.unsaved, spent) }
+              : one,
+          ),
+        ];
+      },
     );
 
   // One snapshot of what every file is still to get, the file of what it is
-  // spent on before the shoot's, so the shoot's never has a charge that the
-  // other lacks. What can't be written stays to be written with the next
-  // request.
+  // spent on before the shoot's, so a charge reaches that file first. What
+  // can't be written stays to be written with the next request.
   const flush = Effect.gen(function* () {
     const pending = yield* Ref.modify(
       targets,
@@ -257,7 +267,7 @@ const makeSaving = Effect.gen(function* () {
           Effect.tapError(() =>
             Effect.forEach(
               pending.slice(index),
-              (left) => addTo(left.path, left.unsaved),
+              (left) => addTo([left.path], left.unsaved),
               { discard: true },
             ),
           ),
@@ -267,8 +277,7 @@ const makeSaving = Effect.gen(function* () {
   }).pipe(writing.withPermits(1), Effect.uninterruptible);
 
   return {
-    /** Notes what was spent, to be written to every file saved to now. */
-    add: (spent: SpendingRecord) => addTo(null, spent),
+    add: addTo,
     flush,
     savingTo:
       (path: string) =>
@@ -296,12 +305,14 @@ export class Spending extends Context.Service<
      * Sends a paid request only when what is left of the budget covers the
      * most it can cost, waiting while other requests hold part of it, and
      * holds that much until the request counts what it cost with `paid`.
+     * Fails without sending it when its most can't be written to the
+     * spending files first.
      */
     readonly paying: <A, E, R>(
       model: string,
       size: RequestSize,
       request: (paid: Paid) => Effect.Effect<A, E, R>,
-    ) => Effect.Effect<A, E | OverBudget, R>;
+    ) => Effect.Effect<A, E | OverBudget | StoreFailed, R>;
     /** Keeps what the paid requests of `work` cost within a budget. */
     readonly within: (
       dollars: number,
@@ -335,11 +346,9 @@ export class Spending extends Context.Service<
             ...now,
             total: merge(now.total, { [model]: entry }),
             held: now.held - release,
-          })).pipe(
-            Effect.andThen(changes.changed),
-            Effect.andThen(saving.add({ [model]: entry })),
-            Effect.andThen(saving.flush),
-          ),
+          })).pipe(Effect.andThen(changes.changed)),
+        note: (model, entry, files) => saving.add(files, { [model]: entry }),
+        write: saving.flush,
         end: (held, isCounted) =>
           held === 0
             ? Effect.void
@@ -368,7 +377,7 @@ export class Spending extends Context.Service<
               Effect.map(holding, (held) =>
                 paymentFor(model, { most: most ?? 0, held }, ledger),
               ),
-              ({ paid }) => request(paid),
+              ({ paid, note }) => Effect.flatMap(note, () => request(paid)),
               ({ release }) => release,
             );
           }),

@@ -1,6 +1,7 @@
 import process from 'node:process';
 import { Effect } from 'effect';
-import { Spending, totalDollars } from '../shared/spending.ts';
+import { Spending } from '../shared/spending.ts';
+import { totalDollars } from '../shared/spending-record.ts';
 
 // stdout carries a command's result as JSON; stderr carries errors and
 // progress as JSON. Pretty-print for people at a terminal; keep piped output

@@ -10,7 +10,7 @@ import {
 import { checkTimeZone } from '../../shared/local-time.ts';
 import { exclusively } from '../../shared/lock.ts';
 import { nameFor } from '../../shared/shoot-names.ts';
-import { SpendingRecord } from '../../shared/spending.ts';
+import { SpendingRecord } from '../../shared/spending-record.ts';
 import {
   exists,
   openShoot,
