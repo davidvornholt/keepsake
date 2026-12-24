@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { Mark } from '../../contract.ts';
 import { indexOf } from '../data/derive.ts';
 import { sampleMark, samplePhoto, sampleShoot } from '../data/sample.ts';
-import { newsShownOf, wordOf } from './word.ts';
+import { canBeSeen, newsShownOf, wordOf } from './word.ts';
 
 const photo = samplePhoto('a');
 const handedAt = '2026-05-21T10:00:00.000Z';
@@ -111,5 +111,56 @@ describe('newsShownOf', () => {
       `added:a:${handedAt}`,
     ]);
     expect(newsShownOf(indexOf(without), 'gone', idle)).toEqual([]);
+  });
+  it('names a stop at every photo it is about, until it was seen', () => {
+    const both = [photo, samplePhoto('b')];
+    const index = indexOf(sampleShoot(both));
+    const stop = (seenAt: string | null) => ({
+      since: null,
+      stopped: {
+        id: 'stop1',
+        at: handedAt,
+        reason: 'Two photos you ordered didn’t go into the album.',
+        needs: 'retry' as const,
+        more: 0,
+        photos: ['a', 'b'],
+        seenAt,
+      },
+    });
+    expect(newsShownOf(index, 'b', stop(null))).toEqual(['stop:stop1']);
+    // It still waits for the owner's word, but there is nothing new to see.
+    expect(newsShownOf(index, 'b', stop(handedAt))).toEqual([]);
+  });
+});
+
+describe('canBeSeen', () => {
+  const stopped = (seenAt: string | null) =>
+    wordOf(indexOf(sampleShoot([photo])), photo, {
+      ...calm,
+      carrying: {
+        since: null,
+        stopped: {
+          id: 'stop1',
+          at: handedAt,
+          reason: 'It stopped.',
+          needs: 'retry',
+          more: 0,
+          photos: ['a'],
+          seenAt,
+        },
+      },
+    });
+
+  it('is true wherever the photo shows something new', () => {
+    expect(canBeSeen(wordFor([answered]))).toBe(true);
+    expect(canBeSeen({ kind: 'added', at: handedAt })).toBe(true);
+    expect(canBeSeen(stopped(null))).toBe(true);
+  });
+
+  it('is false for what was seen or isn’t new', () => {
+    expect(canBeSeen(stopped(handedAt))).toBe(false);
+    expect(canBeSeen(wordFor([handed]))).toBe(false);
+    expect(canBeSeen(wordFor([mine]))).toBe(false);
+    expect(canBeSeen(null)).toBe(false);
   });
 });

@@ -37,6 +37,7 @@ const wanted: ReadonlyArray<Wanted> = [
     month: '2026-06',
     step: 'published',
     toRate: true,
+    added: 'front',
     seed: 3,
   },
   {
@@ -114,6 +115,15 @@ const wanted: ReadonlyArray<Wanted> = [
     step: 'edited',
     seed: 31,
     failedTakeOut: 'Immich did not take it out of the album.',
+  },
+  {
+    name: 'setubal',
+    title: 'Setúbal',
+    about: 'Setúbal, December 2026',
+    month: '2026-12',
+    step: 'published',
+    added: 'behind',
+    seed: 41,
   },
   {
     name: 'tomar',

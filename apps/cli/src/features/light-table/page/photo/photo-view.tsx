@@ -36,7 +36,10 @@ type Props = {
   readonly onClose: () => void;
   /** Whether the photos are what is new, gone through one by one. */
   readonly isPile: boolean;
-  /** Called when the last of what is new was looked at. */
+  /**
+   * Called when the owner moves on from the last of what is new, with "Seen",
+   * an arrow key or a swipe, which ends it.
+   */
   readonly onEnd: () => void;
 };
 
@@ -291,6 +294,9 @@ export const PhotoView = ({
 
   const turn = (direction: -1 | 1, entry?: Entry): boolean => {
     const next = order[at + direction];
+    if (next === undefined && isPile && direction === 1 && !isLeaving) {
+      onEnd();
+    }
     if (isLeaving || at < 0 || next === undefined) {
       return false;
     }
@@ -337,12 +343,8 @@ export const PhotoView = ({
           onClose,
           onPull: (share) => pull(viewRef.current, engineRef.current, share),
           onInfo: info.set,
-          // What was looked at makes way for the next new thing.
-          onSeen: () => {
-            if (isPile && !turn(1)) {
-              onEnd();
-            }
-          },
+          isPile,
+          onSeen: () => isPile && turn(1),
           place: `${isPile ? 'New ' : ''}${at + 1} of ${order.length}`,
         }}
         handleRef={bodyRef}

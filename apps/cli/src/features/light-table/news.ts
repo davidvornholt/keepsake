@@ -4,8 +4,7 @@ import { readCarrying, saveCarrying } from './carrying.ts';
 import { isNews, readMarks, saveMark } from './marks.ts';
 
 // What the owner hasn't looked at yet: the answers to their marks, the photos
-// their order put into the album, and what waits for their word. Each is about
-// a photo, and looking at the photo sees all of it.
+// their order put into the album, and what waits for their word.
 
 const Added = Schema.Array(
   Schema.Struct({
