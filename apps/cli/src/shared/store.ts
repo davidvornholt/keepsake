@@ -140,6 +140,10 @@ const editFilesIn = (path: Path.Path, root: string) => (photo: string) => {
       ...editFiles(path, changes, base),
       camera: files.camera,
       final: files.final,
+      /** A finished photo made anew, which is moved in with its record. */
+      newFinal: path.join(changes, `${base}-keepsake.jpg`),
+      /** What is moved in once it is done, which goes on where it stopped. */
+      movingIn: path.join(changes, 'moving-in.json'),
       /** Where the user wants a change. */
       areas: path.join(changes, 'areas.json'),
       /** What has to change, and where. */

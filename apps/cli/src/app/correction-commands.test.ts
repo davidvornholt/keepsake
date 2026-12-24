@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { existsSync, readFileSync, renameSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import {
   asked,
   editLisbon,
@@ -30,6 +37,7 @@ const choice = (number: number, best: number, notes = 'It looks natural') => ({
 });
 
 const finalFile = () => shootFile('edits', 'B', 'B-keepsake.jpg');
+const recordFile = () => shootFile('edits', 'B', 'edit.json');
 
 /** The finished photo is grey, and the versions take away a chair in it. */
 const grey = 100;
@@ -191,34 +199,6 @@ describe('keepsake edit, with a wish that is more or less than that', () => {
     expect(fakeModels.edits).toHaveLength(6);
   });
 
-  it.each([
-    ['same', [], 4],
-    ['different', ['--image-model', 'azure/gpt-image-2.5-flare'], 5],
-  ] as const)(
-    'resumes a move interrupted after the model record with the %s model',
-    async (_, options, requests) => {
-      await editB();
-      fakeModels.answers.places = {
-        everywhere: true,
-        bringsBack: false,
-        places: [],
-      };
-      fakeModels.answers.assessment = () => new Response(null, { status: 400 });
-      const wish = ['B', '--wish', 'Warmer'];
-      expect((await editLisbon(...wish)).failed).toHaveLength(1);
-      expect(fakeModels.edits).toHaveLength(4);
-      // A move can leave the versions and wish behind in the correction folder.
-      renameSync(
-        shootFile('edits', 'B', 'correction', 'models.json'),
-        shootFile('edits', 'B', 'models.json'),
-      );
-      fakeModels.answers.assessment = undefined;
-      expect((await editLisbon(...wish, ...options)).edited).toBe(1);
-      // Azure makes both versions in one request. The same model reuses them.
-      expect(fakeModels.edits).toHaveLength(requests);
-    },
-  );
-
   it('edits all of it anew when the wish is about all of it', async () => {
     await editB();
     await editLisbon('B', '--wish', 'No chair');
@@ -253,5 +233,68 @@ describe('keepsake edit, with a wish that is more or less than that', () => {
       texts.join(' ').includes('“No chair. A red boat”');
     expect(asked('crops').map(isTold)).toEqual([false, true]);
     expect(asked('removals').map(isTold)).toEqual([false, true]);
+  });
+});
+
+describe('keepsake edit, with a wish about all of a photo that stops', () => {
+  const everywhere = { everywhere: true, bringsBack: false, places: [] };
+
+  it('keeps the finished photo when a change to all of it stops before its record is written, and goes on without paying again', async () => {
+    await editB();
+    const record = readFileSync(recordFile(), 'utf8');
+    const box = { left: 0.1, top: 0.4, right: 0.3, bottom: 0.6 };
+    fakeModels.answers.removals = { remove: [{ what: 'the chair', box }] };
+    fakeModels.answers.places = everywhere;
+    // Stops where it looks where the removals went, after the new finished
+    // photo is written and before its record is.
+    let isWritten = false;
+    fakeTools.pause = ({ command, args }) => {
+      if (
+        command === 'exiftool' &&
+        args.some((arg) => arg.startsWith('-XMP-dc:Description='))
+      ) {
+        isWritten = true;
+      }
+      return isWritten && command === 'magick' && args.includes('rgb:-')
+        ? Promise.reject(new Error('stopped'))
+        : undefined;
+    };
+    const wish = ['B', '--wish', 'Warmer'];
+    await expect(editLisbon(...wish)).rejects.toThrow('stopped');
+    expect(isWritten).toBe(true);
+    expect(final()).toBe('the former edit');
+    expect(readFileSync(recordFile(), 'utf8')).toBe(record);
+    fakeTools.pause = undefined;
+    const paid = [fakeModels.asked.length, fakeModels.edits.length];
+    expect(await editLisbon(...wish)).toMatchObject({ edited: 1, failed: [] });
+    expect([fakeModels.asked.length, fakeModels.edits.length]).toEqual(paid);
+    expect(final()).not.toBe('the former edit');
+    expect(readFileSync(recordFile(), 'utf8')).not.toBe(record);
+  });
+
+  it('finishes a change to all of it that stopped while it was moved in, without paying again', async () => {
+    await editB();
+    const record = readFileSync(recordFile(), 'utf8');
+    fakeModels.answers.places = everywhere;
+    // A folder where the change's model record goes stops the move there.
+    const models = shootFile('edits', 'B', 'models.json');
+    mkdirSync(models);
+    writeFileSync(`${models}/in-the-way`, '');
+    const wish = ['B', '--wish', 'Warmer'];
+    await editLisbon(...wish).catch(() => undefined);
+    expect(existsSync(shootFile('edits', 'B', 'correction'))).toBe(true);
+    expect(final()).toBe('the former edit');
+    expect(readFileSync(recordFile(), 'utf8')).toBe(record);
+    rmSync(models, { recursive: true });
+    const paid = [fakeModels.asked.length, fakeModels.edits.length];
+    expect(await editLisbon(...wish)).toMatchObject({
+      edited: 1,
+      notDone: [],
+      failed: [],
+    });
+    expect([fakeModels.asked.length, fakeModels.edits.length]).toEqual(paid);
+    expect(final()).not.toBe('the former edit');
+    expect(existsSync(shootFile('edits', 'B', 'correction'))).toBe(false);
+    expect(statSync(models).isFile()).toBe(true);
   });
 });
