@@ -46,16 +46,32 @@ const pickedOf = ({ shoot }: Index): ReadonlyArray<string> =>
     .filter(({ standing }) => standing.kind === 'picked')
     .map(({ id }) => id);
 
+type Choice = { readonly model: Editor['model'] | undefined };
+
+/**
+ * The model chosen for each shoot, kept like the place in the list. Each
+ * choice is an object of its own, so a hand-over can tell whether the owner
+ * chose again while it went.
+ */
+const chosenIn = new Map<string, Choice>();
+
 /** The marks, and handing them over while the blue pencil goes around each. */
-const useLedger = () => {
+const useLedger = (shoot: string) => {
   const { index, store } = useShootContext();
   const [going, setGoing] = useState<Going | null>(null);
   const [handed, setHanded] = useState<number | null>(null);
-  const [chosen, choose] = useState<Editor['model'] | undefined>(
-    index.shoot.editors[0]?.model,
+  const [chosen, setChosen] = useState<Editor['model'] | undefined>(
+    chosenIn.get(shoot)?.model ?? index.shoot.editors[0]?.model,
   );
+  const choose = (model: Editor['model'] | undefined) => {
+    chosenIn.set(shoot, { model });
+    setChosen(model);
+  };
+  // A kept choice the server no longer offers falls back to the first model.
   const editor =
-    index.shoot.editors.find(({ model }) => model === chosen) ?? null;
+    index.shoot.editors.find(({ model }) => model === chosen) ??
+    index.shoot.editors[0] ??
+    null;
   // The marks that are going stay where they are until the pencil is done.
   const ledger = ledgerOf(index, going?.ids, editor);
   const marks = ledger.open.length;
@@ -80,6 +96,7 @@ const useLedger = () => {
         since: performance.now(),
         stagger,
       });
+      const choice = chosenIn.get(shoot);
       Promise.all([
         store.handOver({
           imageModel: ledger.edits === 0 ? null : (editor?.model ?? null),
@@ -92,7 +109,9 @@ const useLedger = () => {
         .then(([many]) => {
           setGoing(null);
           setHanded(many);
-          if (many !== null) {
+          // The next hand-over starts with the first model again, unless
+          // the owner left and chose another one meanwhile.
+          if (many !== null && chosenIn.get(shoot) === choice) {
             choose(index.shoot.editors[0]?.model);
           }
         })
@@ -290,7 +309,7 @@ const Sheet = ({
   readonly isLeaving: boolean;
 }) => {
   const { index, store } = useShootContext();
-  const handing = useLedger();
+  const handing = useLedger(sheet.shoot);
   const { ledger } = handing;
   const titleId = useId();
   const viewRef = useRef<HTMLElement>(null);
