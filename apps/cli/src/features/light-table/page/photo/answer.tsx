@@ -6,7 +6,7 @@ import { lookOf, seedTextOf } from '../marks/kinds.ts';
 import { WaxMark } from '../marks/wax-mark.tsx';
 import { pencilButton, sideButton } from '../ui/classes.ts';
 import { Key } from '../ui/controls.tsx';
-import type { Word } from './word.ts';
+import { canBeSeen, type Word } from './word.ts';
 
 // What stands above the pencils of a photo. keepsake's words in its blue
 // pencil: that it is at work on the photo, that it has the mark, what came of
@@ -114,7 +114,7 @@ const Stopped = ({
     </div>
     <div className={buttons}>
       <GoOn carrying={word.carrying} className={sideButton} />
-      {word.carrying.stopped.seenAt === null ? <Seen onSeen={onSeen} /> : null}
+      {canBeSeen(word) ? <Seen onSeen={onSeen} /> : null}
     </div>
   </>
 );

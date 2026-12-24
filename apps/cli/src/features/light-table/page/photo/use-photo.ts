@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Box, NewMark, PhotoView, Picture } from '../../contract.ts';
 import { useShootContext } from '../app/shoot-context.ts';
 import { favoriteHint } from '../app/use-table.ts';
-import { isFavorite, newPhotos, type Pile } from '../data/derive.ts';
+import { isFavorite, type Pile } from '../data/derive.ts';
 import {
   actionFor,
   offeredFor,
@@ -49,7 +49,12 @@ export type Around = {
   readonly onClose: () => void;
   readonly onPull: (share: number) => void;
   readonly onInfo: (isShown: boolean) => void;
-  /** Called when the owner has looked at what is new about the photo. */
+  /** Whether the photos are what is new, where moving on counts a photo as seen. */
+  readonly isPile: boolean;
+  /**
+   * Called when the owner has looked at what is new about the photo. What
+   * was looked at makes way for the next new thing.
+   */
   readonly onSeen: () => void;
 };
 
@@ -251,7 +256,7 @@ export const useVersion = (photo: PhotoView) => {
 
 export type Showing = ReturnType<typeof useVersion>;
 
-/** Making marks, taking them back, and saying an answer was looked at. */
+/** Making marks, taking them back, and saying what was new was looked at. */
 export const useMarking = (
   photo: PhotoView,
   around: Around,
@@ -260,16 +265,18 @@ export const useMarking = (
   const { index, state, store } = useShootContext();
 
   const lookedAt = () => {
-    if (newPhotos(index, state.carrying).includes(photo.id)) {
-      store
-        .seen(newsShownOf(index, photo.id, state.carrying))
-        .catch(() => undefined);
-    }
+    store
+      .seen(newsShownOf(index, photo.id, state.carrying))
+      .catch(() => undefined);
   };
 
   return {
     seen: () => {
-      lookedAt();
+      // In what is new, moving on sends it, so it goes once. A photo
+      // of a stack that isn’t among them can’t be moved on from.
+      if (!around.isPile || around.at < 0) {
+        lookedAt();
+      }
       around.onSeen();
     },
     undo: () => {
@@ -309,7 +316,8 @@ export const keysOf = (
     readonly photo: PhotoView;
     readonly shown: Showing | null;
     readonly marking: Marking;
-    readonly hasAnswer: boolean;
+    /** Whether the photo shows something new, which Enter counts as seen. */
+    readonly canSee: boolean;
     readonly onLabel: () => void;
     readonly onZoom: () => void;
   },
@@ -344,6 +352,6 @@ export const keysOf = (
     ['t', doing.onLabel],
     ['u', marking.undo],
     ['ctrl+z', marking.undo],
-    ['Enter', doing.hasAnswer ? marking.seen : undefined],
+    ['Enter', doing.canSee ? marking.seen : undefined],
   ];
 };

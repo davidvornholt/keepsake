@@ -38,16 +38,22 @@ export const useNews = (
     setPile(null);
   }
   const current = pile?.current ?? null;
+  /** Counts what was shown as new of the photo the owner moves on from. */
+  const leave = () => {
+    if (current !== null) {
+      onSeen(newsShownOf(index, current, carrying)).catch(() => undefined);
+    }
+  };
   return {
     photos: pile?.photos ?? null,
     current,
     /** True when there is nothing to look at. */
     isEmpty: isOn && pile !== null && pile.photos.length === 0,
     show: (photo: string) => {
-      if (current !== null && newPhotos(index, carrying).includes(current)) {
-        onSeen(newsShownOf(index, current, carrying)).catch(() => undefined);
-      }
+      leave();
       setPile((now) => (now === null ? now : { ...now, current: photo }));
     },
+    /** Moves on from the last photo, which ends the pile. */
+    end: leave,
   };
 };

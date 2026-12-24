@@ -59,8 +59,27 @@ export const wordOf = (
     : { kind: 'mine', mark: open };
 };
 
+/**
+ * Whether a word shows something the owner hasn't looked at, which "Seen"
+ * and its key count as seen. A stop shows it at every photo it is about.
+ */
+export const canBeSeen = (word: Word | null): boolean => {
+  switch (word?.kind) {
+    case 'answer':
+    case 'added':
+      return true;
+    case 'stopped':
+      return word.carrying.stopped.seenAt === null;
+    default:
+      return false;
+  }
+};
+
 /** The keys of what is new in a word, as the server knows them. */
 const keysIn = (word: Word | null, photo: string): ReadonlyArray<string> => {
+  if (!canBeSeen(word)) {
+    return [];
+  }
   switch (word?.kind) {
     case 'answer':
       return word.mark.answer === null
