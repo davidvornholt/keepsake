@@ -7,12 +7,10 @@ import {
   forgetOperation,
   notDone,
   type Step,
-  standingsOf,
   stopped,
   versionOf,
 } from './carry-out.ts';
 import { type Carrying, type Progress, saveCarrying } from './carrying.ts';
-import { isStillChosen } from './hand-over.ts';
 import { handOverOf } from './handed.ts';
 import { answerFor, changeUsedUp, takenOut } from './mark-answers.ts';
 import { editOrder, publishOrder } from './order-steps.ts';
@@ -25,6 +23,7 @@ import {
   editedIn,
   isBusy,
 } from './step-outputs.ts';
+import { isStillWanted } from './wanted.ts';
 
 // Carries out one step with a keepsake command, and notes what came of it.
 
@@ -145,9 +144,9 @@ const recordMarkEdit = Effect.fn('recordMarkEdit')(function* (
       ? edited
       : edited.failed.find((one) => one.photo === photo)?.reason;
   if (failed !== undefined) {
-    // `edit --mark` reads the album first, so this knows of a photo taken out.
-    const known = yield* standingsOf(open);
-    yield* isStillChosen(known)(mark)
+    // `edit --mark` reads the album first, so this knows of a photo taken
+    // out, and of one whose taking out waits.
+    yield* (yield* isStillWanted(open, photo))
       ? markStopped(files, carrying, mark, {
           reason: `Changing the photo failed: ${failed}`,
           needs: 'retry',
@@ -188,8 +187,8 @@ const recordMarkPublish = Effect.fn('recordMarkPublish')(function* (
     return;
   }
   if (called.kind === 'failed') {
-    const known = yield* standingsOf(open);
-    yield* isStillChosen(known)(mark)
+    // `publish --mark` fails for a photo whose taking out waits, too.
+    yield* (yield* isStillWanted(open, mark.photo))
       ? stopped(files, carrying, {
           reason: `Putting the changed photo into the album failed: ${called.message}`,
           needs: 'retry',

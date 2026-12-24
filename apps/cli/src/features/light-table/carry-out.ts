@@ -366,8 +366,9 @@ export const plan = Effect.fn('plan')(function* (name: string) {
 
 /**
  * The edited photos of an order that are still chosen and not in the album
- * yet, as they are now: run it under the choice lock up to the publish, so
- * no photo the owner took out meanwhile comes back.
+ * yet, and whose taking out doesn't wait, as they are now: run it under the
+ * choice lock up to the publish, so no photo the owner took out meanwhile
+ * comes back, and none whose taking out waits goes in.
  */
 export const stillOrdered = Effect.fn('stillOrdered')(function* (
   open: OpenShoot,
@@ -380,8 +381,12 @@ export const stillOrdered = Effect.fn('stillOrdered')(function* (
   if (order === undefined || !isOrder(order)) {
     return [];
   }
+  // The choices first, as `isStillWanted` reads them.
+  const leaving = yield* leavingOf(open.files);
   return yield* Effect.filter(
-    waitingOf(yield* standingsOf(open), order),
+    waitingOf(yield* standingsOf(open), order).filter(
+      (photo) => !leaving.has(photo),
+    ),
     (photo) => isEdited(open.files, photo),
   );
 });
