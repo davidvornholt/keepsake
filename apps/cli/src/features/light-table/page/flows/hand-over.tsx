@@ -46,8 +46,14 @@ const pickedOf = ({ shoot }: Index): ReadonlyArray<string> =>
     .filter(({ standing }) => standing.kind === 'picked')
     .map(({ id }) => id);
 
-/** The model chosen for each shoot, kept like the place in the list. */
-const chosenIn = new Map<string, Editor['model'] | undefined>();
+type Choice = { readonly model: Editor['model'] | undefined };
+
+/**
+ * The model chosen for each shoot, kept like the place in the list. Each
+ * choice is an object of its own, so a hand-over can tell whether the owner
+ * chose again while it went.
+ */
+const chosenIn = new Map<string, Choice>();
 
 /** The marks, and handing them over while the blue pencil goes around each. */
 const useLedger = (shoot: string) => {
@@ -55,10 +61,10 @@ const useLedger = (shoot: string) => {
   const [going, setGoing] = useState<Going | null>(null);
   const [handed, setHanded] = useState<number | null>(null);
   const [chosen, setChosen] = useState<Editor['model'] | undefined>(
-    chosenIn.get(shoot) ?? index.shoot.editors[0]?.model,
+    chosenIn.get(shoot)?.model ?? index.shoot.editors[0]?.model,
   );
   const choose = (model: Editor['model'] | undefined) => {
-    chosenIn.set(shoot, model);
+    chosenIn.set(shoot, { model });
     setChosen(model);
   };
   // A kept choice the server no longer offers falls back to the first model.
@@ -90,6 +96,7 @@ const useLedger = (shoot: string) => {
         since: performance.now(),
         stagger,
       });
+      const choice = chosenIn.get(shoot);
       Promise.all([
         store.handOver({
           imageModel: ledger.edits === 0 ? null : (editor?.model ?? null),
@@ -102,7 +109,9 @@ const useLedger = (shoot: string) => {
         .then(([many]) => {
           setGoing(null);
           setHanded(many);
-          if (many !== null) {
+          // The next hand-over starts with the first model again, unless
+          // the owner left and chose another one meanwhile.
+          if (many !== null && chosenIn.get(shoot) === choice) {
             choose(index.shoot.editors[0]?.model);
           }
         })
