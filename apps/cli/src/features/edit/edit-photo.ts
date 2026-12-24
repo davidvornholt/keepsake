@@ -10,6 +10,7 @@ import {
   exists,
   type OpenShoot,
   readJson,
+  type ShootFiles,
   writeJson,
 } from '../../shared/store.ts';
 import { wishIn, writeWish } from '../../shared/wishes.ts';
@@ -76,6 +77,32 @@ const forget = Effect.fn('forget')(function* (
   }
   if (wish !== null) {
     yield* writeWish(files.wish, wish);
+  }
+});
+
+/**
+ * Makes room for a new edit of a finished photo beside it, with what the user
+ * wants of it, since the finished photo stays until the new one is written.
+ */
+const besideFinished = Effect.fn('besideFinished')(function* (
+  files: ReturnType<ShootFiles['edit']>,
+  { wish }: EditOptions,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const { directory, wish: wishFile } = files.startOver;
+  const wanted = wish ?? (yield* wishIn(files.wish));
+  yield* emptied(directory, []);
+  // Also while empty, so that the command run again knows to go on there.
+  yield* fs.makeDirectory(directory, { recursive: true }).pipe(
+    Effect.mapError(
+      ({ message }) =>
+        new StoreFailed({
+          message: `Could not make ${directory}: ${message}`,
+        }),
+    ),
+  );
+  if (wanted !== null) {
+    yield* writeWish(wishFile, wanted);
   }
 });
 
@@ -208,6 +235,8 @@ const moved = (from: EditFiles, to: EditFiles) =>
       to.final,
       to.record,
       to.earlier,
+      // So that the command run again knows that the edit is here now.
+      to.anew,
       from.directory,
     ]);
     for (const name of yield* fs.readDirectory(from.directory)) {
@@ -302,11 +331,11 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
   anew: string | null,
 ) {
   const files = open.files.edit(photo.id);
-  const jobFor = (wanted: string | null): Job => ({
+  const jobFor = (wanted: string | null, inFiles: EditFiles = files): Job => ({
     open,
     pick,
     photo,
-    files,
+    files: inFiles,
     camera: {
       original: `${open.shoot.source}/${photo.file}`,
       timeZone: open.shoot.timeZone,
@@ -341,14 +370,30 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
     yield* noted(changed.notDone);
     return changed;
   }
+  // A finished photo stays until the new one is written, so that is made in a
+  // folder of its own and moved in then.
+  const isBeside = isResumed
+    ? yield* exists(files.startOver.directory)
+    : former !== null;
+  const room: EditFiles = isBeside
+    ? {
+        ...files.startOver,
+        ...(again ? {} : { crop: files.crop, input: files.input }),
+      }
+    : files;
   // What this command made before it stopped stays, since it cost money.
   if (!isResumed) {
-    yield* forget(files, options).pipe(withPhoto(open.files, photo.id));
+    yield* (
+      isBeside ? besideFinished(files, options) : forget(files, options)
+    ).pipe(withPhoto(open.files, photo.id));
     yield* noted(null);
   }
-  const job = jobFor(yield* wishIn(files.wish));
+  const job = jobFor(yield* wishIn(room.wish), room);
   const made = yield* bestEdit(job);
   const record = yield* writeEdit(job, made);
+  if (isBeside) {
+    yield* moved(room, files);
+  }
   const left = keptOnFaces(made);
   yield* noted(left);
   return { record, notDone: left } satisfies Edited;

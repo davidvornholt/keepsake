@@ -127,6 +127,17 @@ const editFilesIn = (path: Path.Path, root: string) => (photo: string) => {
   const changes = path.join(directory, 'correction');
   return {
     ...files,
+    /**
+     * An edit that starts a finished photo over. The finished photo and its
+     * record are written in place once the new ones are ready, and the rest
+     * is moved in then.
+     */
+    startOver: {
+      ...editFiles(path, path.join(directory, 'start-over'), base),
+      camera: files.camera,
+      final: files.final,
+      record: files.record,
+    },
     /** A change to the finished photo, which stays until that is done. */
     correction: {
       ...editFiles(path, changes, base),
