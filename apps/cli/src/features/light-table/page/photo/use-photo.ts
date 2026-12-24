@@ -49,7 +49,12 @@ export type Around = {
   readonly onClose: () => void;
   readonly onPull: (share: number) => void;
   readonly onInfo: (isShown: boolean) => void;
-  /** Called when the owner has looked at what is new about the photo. */
+  /** Whether the photos are what is new, where moving on counts a photo as seen. */
+  readonly isPile: boolean;
+  /**
+   * Called when the owner has looked at what is new about the photo. What
+   * was looked at makes way for the next new thing.
+   */
   readonly onSeen: () => void;
 };
 
@@ -267,7 +272,10 @@ export const useMarking = (
 
   return {
     seen: () => {
-      lookedAt();
+      // In what is new, moving on sends it, so it goes once.
+      if (!around.isPile) {
+        lookedAt();
+      }
       around.onSeen();
     },
     undo: () => {

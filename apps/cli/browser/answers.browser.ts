@@ -12,6 +12,7 @@ const beforeName = /^Before/u;
 const seenName = /^Seen/u;
 const usageLimit = /Claude Code reached its usage limit/u;
 const putIn = 'Your order put it into the album.';
+const portoSeen = /\/api\/shoots\/porto\/seen$/u;
 const portoWaits = /\/porto\/(?:hand-over|news)/u;
 const bestOfFour = 'Which of these 4 photos is best?';
 const secondIsBest = 'Photo 2 of 4 is best. How good is it?';
@@ -28,6 +29,12 @@ test('compares an answer with what was there before', async ({ page }) => {
 });
 
 test('goes through what is new, oldest first', async ({ page }) => {
+  const seen: Array<string | null> = [];
+  page.on('request', (request) => {
+    if (portoSeen.test(request.url())) {
+      seen.push(request.postData());
+    }
+  });
   await lay(page, '/porto', 'Porto');
   await page.getByRole('button', { name: '4 new things' }).click();
   await expect(page.getByText('New 1 of 4')).toBeVisible();
@@ -58,6 +65,9 @@ test('goes through what is new, oldest first', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await expect(large(page)).toBeHidden();
   await expect(page.getByRole('button', { name: 'new thing' })).toBeHidden();
+  // Each photo was noted as seen once, whether by Seen or by moving on.
+  expect(seen).toHaveLength(4);
+  expect(new Set(seen).size).toBe(4);
   // What waits for the owner still says so, until they go on.
   await expect(
     page.getByRole('button', { name: 'Waits for you' }),

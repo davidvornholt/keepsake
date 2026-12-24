@@ -343,7 +343,7 @@ export const PhotoView = ({
           onClose,
           onPull: (share) => pull(viewRef.current, engineRef.current, share),
           onInfo: info.set,
-          // What was looked at makes way for the next new thing.
+          isPile,
           onSeen: () => isPile && turn(1),
           place: `${isPile ? 'New ' : ''}${at + 1} of ${order.length}`,
         }}
