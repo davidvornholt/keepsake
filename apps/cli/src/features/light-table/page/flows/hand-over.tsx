@@ -324,10 +324,17 @@ const Sheet = ({
   useTitle(title, index.shoot.title);
 
   useEffect(() => {
-    viewRef.current?.focus({ preventScroll: true });
     const shown = requestAnimationFrame(() => setIsShown(true));
     return () => cancelAnimationFrame(shown);
   }, []);
+
+  // The sheet takes the focus when it comes, and when the owner comes back
+  // from a photo before it was gone.
+  useEffect(() => {
+    if (!isLeaving) {
+      viewRef.current?.focus({ preventScroll: true });
+    }
+  }, [isLeaving]);
 
   const undo = () => {
     store.undo().catch(() => undefined);
