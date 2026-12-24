@@ -28,9 +28,9 @@ export const isStillWanted = Effect.fn('isStillWanted')(function* (
   open: OpenShoot,
   photo: string,
 ) {
+  // The choices first: the page notes a photo out before it forgets the
+  // choice, so one of the two reads tells of a take-out that ends between.
+  const leaving = yield* leavingOf(open.files);
   const known = yield* standings(open, yield* judgeOf(open, Option.none()));
-  return (
-    isStillChosen(known)({ photo }) &&
-    !(yield* leavingOf(open.files)).has(photo)
-  );
+  return isStillChosen(known)({ photo }) && !leaving.has(photo);
 });

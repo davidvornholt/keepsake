@@ -8,6 +8,7 @@ import {
   spyOn,
 } from 'bun:test';
 import { existsSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { Duration } from 'effect';
 import { takenOut } from '../features/light-table/mark-answers.ts';
 import { choose, publishLisbon } from './choice-fixtures.ts';
@@ -20,6 +21,7 @@ import {
   runOk,
   setUp,
   shootFile,
+  shootJson,
   tearDown,
 } from './command-fixtures.ts';
 import { fakeModels, vertexAnswer } from './fake-models.ts';
@@ -51,13 +53,18 @@ afterEach(tearDown);
 /** More photos than `edit` works on at once, each a moment of its own. */
 const manyPhotos = 7;
 
-/** Picks a shoot of `manyPhotos` photos, all of which are chosen. */
-const pickMany = async () => {
+/** Puts `manyPhotos` photos in the folder, each a moment of its own. */
+const putMany = async () => {
   fakeTools.files = Array.from({ length: manyPhotos }, (_, at) => ({
     file: `P${at + 1}.ARW`,
     second: at * 300,
   }));
   await putPhotos();
+};
+
+/** Picks a shoot of `manyPhotos` photos, all of which are chosen. */
+const pickMany = async () => {
+  await putMany();
   await runOk(
     'scan',
     photosFolder(),
@@ -208,5 +215,69 @@ describe('an edit of the picked photos', () => {
     expect(await editLisbon()).toMatchObject({ takenOut: ['C'] });
     expect(existsSync(shootFile('edits', 'C', 'edit.json'))).toBe(false);
     expect(await editLisbon('C')).toMatchObject({ takenOut: [], edited: 1 });
+  });
+});
+
+describe('a photo taken out while `run` edits', () => {
+  it('isn’t edited when its edit hadn’t begun', async () => {
+    await putMany();
+    let last = '';
+    // The owner takes the last photo out as the first edits are asked for.
+    fakeModels.editAnswer = async () => {
+      if (last === '') {
+        const { picks } = await shootJson('picks.json');
+        last = picks.at(-1).photo;
+        await leaving(last);
+      }
+      return vertexAnswer();
+    };
+    const result = await runOk(
+      'run',
+      photosFolder(),
+      '--name',
+      'lisbon',
+      '--title',
+      'Lisbon',
+      '--about',
+      'Lisbon, May 2026',
+      '--model',
+      judge,
+      '--review-model',
+      judge,
+      '--budget',
+      '50',
+    );
+    expect(result.picked.picked).toBe(manyPhotos);
+    expect(result.edited).toMatchObject({
+      edited: manyPhotos - 1,
+      takenOut: [last],
+    });
+    expect(existsSync(shootFile('edits', last, 'edit.json'))).toBe(false);
+  });
+});
+
+describe('an edit whose budget is used up', () => {
+  it('tells a photo whose taking out waits apart from one it couldn’t pay for', async () => {
+    await pickLisbon();
+    await leaving('C');
+    const edited = await editLisbon('--budget', '0');
+    expect(edited.takenOut).toEqual(['C']);
+    expect(edited.overBudget).not.toContain('C');
+  });
+});
+
+describe('an edit that starts photos over while one is taken out', () => {
+  it('starts all of them over again when it is run once more', async () => {
+    await pickLisbon();
+    await editLisbon();
+    await leaving('C');
+    const before = fakeModels.edits.length;
+    expect(await editLisbon('--again')).toMatchObject({ takenOut: ['C'] });
+    const forTwo = fakeModels.edits.length - before;
+    // The owner took the choice back before it was done.
+    await rm(shootFile('choices.json'));
+    const again = fakeModels.edits.length;
+    await editLisbon('--again');
+    expect((fakeModels.edits.length - again) / forTwo).toBe(3 / 2);
   });
 });

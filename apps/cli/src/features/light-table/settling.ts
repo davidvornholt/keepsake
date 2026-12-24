@@ -59,7 +59,8 @@ export const makeSettling = Effect.fn('makeSettling')(function* (
     /** Does it now, and later what has to wait. */
     now: Effect.fn('now')(function* (name: string) {
       const open = yield* openShoot(name);
-      if (yield* settleIn(open)) {
+      // What failed now is tried again, as a runner may wait for it.
+      if (yield* settleIn(open).pipe(Effect.orElseSucceed(() => true))) {
         yield* start(name);
       }
     }),

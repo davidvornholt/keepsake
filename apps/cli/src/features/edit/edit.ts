@@ -261,8 +261,6 @@ export const edit = Effect.fn('edit')(function* (
       const photo = toEdit.photo.id;
       const edited = yield* withinBudget(
         Effect.gen(function* () {
-          // After it waited for its turn, in which the owner may have taken
-          // it out.
           if (!(yield* isWanted(photo))) {
             return { kind: 'takenOut', photo } satisfies Outcome;
           }
@@ -272,10 +270,12 @@ export const edit = Effect.fn('edit')(function* (
           return { kind: 'done', ...made } satisfies Outcome;
         }),
       );
-      return Option.getOrElse(
-        edited,
-        (): Outcome => ({ kind: 'overBudget', photo }),
-      );
+      if (Option.isSome(edited)) {
+        return edited.value;
+      }
+      return (yield* isWanted(photo))
+        ? ({ kind: 'overBudget', photo } satisfies Outcome)
+        : ({ kind: 'takenOut', photo } satisfies Outcome);
     }).pipe(
       // One photo that can't be edited doesn't stop the others.
       Effect.catchTag(['ModelFailed', 'ToolFailed'], ({ message }) =>
@@ -298,7 +298,11 @@ export const edit = Effect.fn('edit')(function* (
       outcome.kind === 'done' ? [outcome.record] : [],
     ),
   );
-  if (anew !== null && outcomes.every(({ kind }) => kind === 'done')) {
+  // A photo taken out is through too, so the same command later starts over.
+  if (
+    anew !== null &&
+    outcomes.every(({ kind }) => kind === 'done' || kind === 'takenOut')
+  ) {
     yield* doneWithAnew(open);
   }
   return summary;
