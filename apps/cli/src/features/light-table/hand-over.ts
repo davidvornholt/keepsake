@@ -35,7 +35,7 @@ const pickedOf = (known: Standings): ReadonlyArray<string> =>
  */
 export const isStillChosen =
   (known: Standings) =>
-  ({ photo }: Mark): boolean => {
+  ({ photo }: Pick<Mark, 'photo'>): boolean => {
     const kind = known.of.get(photo)?.kind;
     return (
       (kind === 'album' || kind === 'picked') &&

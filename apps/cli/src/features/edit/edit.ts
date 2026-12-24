@@ -74,6 +74,7 @@ const jobs = Effect.fn('jobs')(function* (
 type Outcome =
   | ({ readonly kind: 'done' } & Edited)
   | { readonly kind: 'overBudget'; readonly photo: string }
+  | { readonly kind: 'takenOut'; readonly photo: string }
   | {
       readonly kind: 'failed';
       readonly photo: string;
@@ -178,6 +179,9 @@ const summaryOf = (open: OpenShoot, outcomes: ReadonlyArray<Outcome>) => {
     overBudget: outcomes.flatMap((outcome) =>
       outcome.kind === 'overBudget' ? [outcome.photo] : [],
     ),
+    takenOut: outcomes.flatMap((outcome) =>
+      outcome.kind === 'takenOut' ? [outcome.photo] : [],
+    ),
     failed: outcomes.flatMap((outcome) =>
       outcome.kind === 'failed'
         ? [{ photo: outcome.photo, reason: outcome.reason }]
@@ -202,16 +206,28 @@ export type Keep = (
   FileSystem.FileSystem | Path.Path | Spending
 >;
 
+/**
+ * Whether the owner still wants a photo edited, asked again just before its
+ * paid work begins, since an edit runs for minutes and the owner may take
+ * photos out meanwhile.
+ */
+export type IsWanted = (
+  photo: string,
+) => Effect.Effect<boolean, StoreFailed, FileSystem.FileSystem | Path.Path>;
+
 /** Edits the picked photos until the budget is used up. */
 export const edit = Effect.fn('edit')(function* (
   open: OpenShoot,
   names: ReadonlyArray<string>,
-  options: EditOptions & { readonly budget: number },
+  options: EditOptions & {
+    readonly budget: number;
+    readonly isWanted?: IsWanted;
+  },
   keep: Keep = () => Effect.void,
 ) {
   yield* checkPrices((yield* ImageModel).model);
   const todo = yield* jobs(open, names);
-  const { again, wish, areas } = options;
+  const { again, wish, areas, isWanted = () => Effect.succeed(true) } = options;
   const photos = todo.map(({ photo }) => photo.id);
   const imageModel = (yield* ImageModel).model;
   const reviewModel = (yield* ReviewVision).model;
@@ -244,16 +260,24 @@ export const edit = Effect.fn('edit')(function* (
           notDone: notDone.value,
         } satisfies Outcome;
       }
+      const photo = toEdit.photo.id;
       const edited = yield* withinBudget(
-        editPhoto(open, toEdit, options, anew).pipe(during(toEdit.photo.id)),
-      );
-      return Option.match(edited, {
-        onNone: (): Outcome => ({
-          kind: 'overBudget',
-          photo: toEdit.photo.id,
+        Effect.gen(function* () {
+          if (!(yield* isWanted(photo))) {
+            return { kind: 'takenOut', photo } satisfies Outcome;
+          }
+          const made = yield* editPhoto(open, toEdit, options, anew).pipe(
+            during(photo),
+          );
+          return { kind: 'done', ...made } satisfies Outcome;
         }),
-        onSome: (made): Outcome => ({ kind: 'done', ...made }),
-      });
+      );
+      if (Option.isSome(edited)) {
+        return edited.value;
+      }
+      return (yield* isWanted(photo))
+        ? ({ kind: 'overBudget', photo } satisfies Outcome)
+        : ({ kind: 'takenOut', photo } satisfies Outcome);
     }).pipe(
       // One photo that can't be edited doesn't stop the others.
       Effect.catchTag(['ModelFailed', 'ToolFailed'], ({ message }) =>
@@ -276,7 +300,11 @@ export const edit = Effect.fn('edit')(function* (
       outcome.kind === 'done' ? [outcome.record] : [],
     ),
   );
-  if (anew !== null && outcomes.every(({ kind }) => kind === 'done')) {
+  // A photo taken out is through too, so the same command later starts over.
+  if (
+    anew !== null &&
+    outcomes.every(({ kind }) => kind === 'done' || kind === 'takenOut')
+  ) {
     yield* doneWithAnew(open);
   }
   return summary;
