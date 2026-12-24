@@ -45,8 +45,8 @@ export const ordering = (
         },
   );
 
-/** The marks, stopped at one photo until the owner says to go on. */
-export const stoppedAt = (root: string, photo: string) =>
+/** The marks, stopped at these photos until the owner says to go on. */
+export const stoppedAt = (root: string, photos: ReadonlyArray<string>) =>
   carrying(root, {
     id: 'limit',
     at: marksStoppedAt,
@@ -54,7 +54,7 @@ export const stoppedAt = (root: string, photo: string) =>
       'Changing the photo failed: Claude Code reached its usage limit. It is free again at 14:00.',
     needs: 'retry',
     handOver: 'marks',
-    photos: [photo],
+    photos,
     seenAt: null,
   });
 

@@ -272,8 +272,9 @@ export const useMarking = (
 
   return {
     seen: () => {
-      // In what is new, moving on sends it, so it goes once.
-      if (!around.isPile) {
+      // In what is new, moving on sends it, so it goes once. A photo
+      // of a stack that isn’t among them can’t be moved on from.
+      if (!around.isPile || around.at < 0) {
         lookedAt();
       }
       around.onSeen();
