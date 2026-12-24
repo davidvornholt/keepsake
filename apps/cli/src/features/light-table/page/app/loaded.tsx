@@ -280,7 +280,7 @@ export const Loaded = (props: Props) => {
         <div
           className="absolute inset-0"
           data-away={!isOnTable}
-          inert={!(isOnTable || held.isLeaving)}
+          inert={!isOnTable}
         >
           <Sheet
             cursorLabel={labelOf(index, table.cursor, table.opened)}

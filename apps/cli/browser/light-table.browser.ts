@@ -143,13 +143,23 @@ test('hands marks over, which wait behind what stopped before', async ({
     handing.getByText('About $0.60', { exact: true }).first(),
   ).toBeVisible();
   await scan(page);
-  // The choice outlasts a look at a photo, which takes the sheet away, and
-  // the photo has to be gone before the table under the sheet is inert again.
+  // The choice outlasts a look at a photo, which takes the sheet away.
   await handing.getByRole('link', { name: 'Photo 24' }).click();
   await expect(large(page)).toBeFocused();
   await expect(handing).toHaveCount(0);
   await page.keyboard.press('Escape');
+  // Coming back, the sheet has the focus at once, and keeps it once the photo
+  // is back on the table, which stays inert under the sheet.
+  await expect(handing).toBeFocused();
+  await expect(title(page)).toHaveText('Hand over');
   await expect(large(page)).toHaveCount(0);
+  await expect(handing).toBeFocused();
+  // So it has when the owner comes back before the sheet was gone.
+  await handing.getByRole('link', { name: 'Photo 24' }).click();
+  await expect(large(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(large(page)).toHaveCount(0);
+  await expect(handing).toBeFocused();
   await expect(gpt).toBeChecked();
   await expect(
     handing.getByText('About $0.60', { exact: true }).first(),
