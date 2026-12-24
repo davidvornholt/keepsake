@@ -15,6 +15,11 @@ export const Edited = Schema.fromJsonString(
       Schema.Struct({ photo: Schema.String, what: Schema.String }),
     ),
     overBudget: Schema.Array(Schema.String),
+    /**
+     * The photos the owner took out before their edit began, which what an
+     * older keepsake noted under an edit's id doesn't say.
+     */
+    takenOut: Schema.optionalKey(Schema.Array(Schema.String)),
     failed: Schema.Array(
       Schema.Struct({ photo: Schema.String, reason: Schema.String }),
     ),

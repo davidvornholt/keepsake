@@ -28,6 +28,7 @@ import { modelForPhoto, readHandOvers, saveHandOver } from './handed.ts';
 import { changeUsedUp, takenOut } from './mark-answers.ts';
 import { answerMark, isWaiting, readMarks } from './marks.ts';
 import type { HandOverRecord, Mark } from './schemas.ts';
+import { leavingOf } from './wanted.ts';
 
 // What is to be done next about what the owner handed over, worked out from
 // what is written down each time, so that it goes on alike after a restart:
@@ -59,6 +60,8 @@ export type Step =
     }
   | { readonly kind: 'publishOrder'; readonly handOver: string }
   | { readonly kind: 'explain' }
+  /** The owner took out a photo the next step is about, which waits to be done. */
+  | { readonly kind: 'wait' }
   /** Something was noted, so there is more to work out. */
   | { readonly kind: 'again' }
   /** Nothing is left, or nothing goes on without the owner. */
@@ -289,6 +292,18 @@ const nextMark = (
   }
 };
 
+/** The photos the next step is about: a mark's, or else an order's. */
+const photosOfNext = (
+  known: Standings,
+  next: OrderedMark | undefined,
+  order: HandOverRecord | undefined,
+) => {
+  if (next !== undefined) {
+    return [next.mark.photo];
+  }
+  return order === undefined ? [] : waitingOf(known, order);
+};
+
 /** Whether the owner paid more for a stop, which then waits no more. */
 const isPaidFor = (stop: Stop, unsettled: ReadonlyArray<HandOverRecord>) =>
   stop.needs === 'money' &&
@@ -329,10 +344,17 @@ export const plan = Effect.fn('plan')(function* (name: string) {
     return end;
   }
   const next = nextMark(yield* readMarks(files), unsettled);
+  const order = unsettled.find(isOrder);
+  // Nothing is edited or published of a photo whose taking out waits, so
+  // the runner waits for it to be done, and then goes on without the photo.
+  const leaving = yield* leavingOf(files);
+  if (photosOfNext(known, next, order).some((photo) => leaving.has(photo))) {
+    yield* saveCarrying(files, going);
+    return { kind: 'wait' } satisfies Step;
+  }
   if (next !== undefined) {
     return yield* planMark(files, known, going, next);
   }
-  const order = unsettled.find(isOrder);
   if (order === undefined) {
     yield* saveCarrying(files, going);
     return end;

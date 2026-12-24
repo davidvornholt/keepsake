@@ -4,6 +4,7 @@ import { cull as cullShoot, judgedTooFew } from '../features/cull/cull.ts';
 import { checkPrices, edit as editShoot } from '../features/edit/edit.ts';
 import { ImageModel, imageModelAccess } from '../features/edit/image-model.ts';
 import { explain as explainShoot } from '../features/explain/explain.ts';
+import { isStillWanted } from '../features/light-table/wanted.ts';
 import { pick as pickShoot } from '../features/pick/pick.ts';
 import { tellOutdated } from '../features/publish/outdated.ts';
 import { publish as publishShoot } from '../features/publish/publish.ts';
@@ -90,6 +91,7 @@ export const run = Command.make(
                 again: false,
                 wish: null,
                 areas: [],
+                isWanted: (photo) => isStillWanted(open, photo),
               }),
             ).pipe(Effect.provide(ImageModel.layer(imageModel)));
         const published = flags.publish

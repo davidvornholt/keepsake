@@ -9,6 +9,7 @@ import { large, lay, open, type Page, scan, shelf, title } from './page.ts';
 
 const albumCount = /^\d+ albums$/u;
 const editAll = /^Edit 10 photos, about \$3\.00$/u;
+const editOne = /^Edit 1 photo, about \$/u;
 const coimbra = /Coimbra/u;
 const tavira = /Tavira/u;
 const stopped = /has stopped$/u;
@@ -312,4 +313,41 @@ test('orders an album, which keepsake edits at once', async ({ page }) => {
     ordered.getByRole('heading', { name: 'The album is ordered' }),
   ).toBeVisible();
   await scan(page);
+});
+
+test('keeps a model chosen while an earlier order is still on its way', async ({
+  page,
+}) => {
+  // The server never gets the order, so the album stays as it was for the
+  // other tests, and the answer comes only once the test lets it go.
+  let answer: () => void = () => undefined;
+  const answered = new Promise<void>((done) => {
+    answer = done;
+  });
+  await page.route('**/api/shoots/faro/hand-over', async (route) => {
+    await answered;
+    await route.fulfill({ json: [] });
+  });
+  await lay(page, '/faro', 'Faro');
+  const orderTheAlbum = page
+    .getByRole('region', { name: 'The choice' })
+    .getByRole('button', { name: 'Order the album' });
+  const order = page.getByRole('region', { name: 'Order the album' });
+  const gpt = order.getByRole('radio', { name: 'GPT-Image-2.6' });
+  await orderTheAlbum.click();
+  const sent = page.waitForRequest('**/api/shoots/faro/hand-over');
+  await order.getByRole('button', { name: editOne }).click();
+  await sent;
+  await page.keyboard.press('Escape');
+  await expect(order).toHaveCount(0);
+
+  await orderTheAlbum.click();
+  await gpt.check();
+  const handedOver = page.waitForResponse('**/api/shoots/faro/hand-over');
+  answer();
+  await handedOver;
+  await page.keyboard.press('Escape');
+  await expect(order).toHaveCount(0);
+  await orderTheAlbum.click();
+  await expect(gpt).toBeChecked();
 });
