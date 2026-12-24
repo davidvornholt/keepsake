@@ -30,6 +30,7 @@ import { ImageModel } from './image-model.ts';
 import { keptOnFace, removalsOnFaces } from './keep-originals.ts';
 import { remembered } from './prepare.ts';
 import { sentence } from './prompt.ts';
+import { besideFinished, movedIn } from './start-over.ts';
 import { bothWishes, emptied } from './wishes.ts';
 
 export type EditOptions = {
@@ -302,11 +303,11 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
   anew: string | null,
 ) {
   const files = open.files.edit(photo.id);
-  const jobFor = (wanted: string | null): Job => ({
+  const jobFor = (wanted: string | null, inFiles: EditFiles = files): Job => ({
     open,
     pick,
     photo,
-    files,
+    files: inFiles,
     camera: {
       original: `${open.shoot.source}/${photo.file}`,
       timeZone: open.shoot.timeZone,
@@ -323,9 +324,12 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
   if (!isResumed) {
     yield* keepEarlier(files);
   }
-  // Marked places change alone, also in the camera's own picture.
+  // Marked places change alone, also in the camera's own picture. An edit anew
+  // that this command started goes on as one, also once it is written.
   const isChange =
-    former !== null && (former.version === 'ai' || areas.length > 0);
+    !isResumed &&
+    former !== null &&
+    (former.version === 'ai' || areas.length > 0);
   if (wish !== null && wish !== '' && !again && isChange) {
     const { correction } = files;
     const changed = yield* change({
@@ -341,14 +345,28 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
     yield* noted(changed.notDone);
     return changed;
   }
+  const isBeside = isResumed
+    ? yield* exists(files.startOver.directory)
+    : former !== null;
+  const room: EditFiles = isBeside
+    ? {
+        ...files.startOver,
+        ...(again ? {} : { crop: files.crop, input: files.input }),
+      }
+    : files;
   // What this command made before it stopped stays, since it cost money.
   if (!isResumed) {
-    yield* forget(files, options).pipe(withPhoto(open.files, photo.id));
+    yield* (
+      isBeside ? besideFinished(files, wish) : forget(files, options)
+    ).pipe(withPhoto(open.files, photo.id));
     yield* noted(null);
   }
-  const job = jobFor(yield* wishIn(files.wish));
+  const job = jobFor(yield* wishIn(room.wish), room);
   const made = yield* bestEdit(job);
   const record = yield* writeEdit(job, made);
+  if (isBeside) {
+    yield* movedIn(open, photo.id);
+  }
   const left = keptOnFaces(made);
   yield* noted(left);
   return { record, notDone: left } satisfies Edited;

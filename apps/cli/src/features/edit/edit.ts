@@ -27,6 +27,7 @@ import {
   type ToEdit,
 } from './edit-photo.ts';
 import { ImageModel } from './image-model.ts';
+import { doneMovingIn } from './start-over.ts';
 
 /** More photos than image requests at once, so reviews don't hold those up. */
 const concurrency = 5;
@@ -245,6 +246,7 @@ export const edit = Effect.fn('edit')(function* (
   const withinBudget = yield* makeBudget();
   const outcomes = yield* inSteps('edit', todo, concurrency, (toEdit) =>
     Effect.gen(function* () {
+      yield* doneMovingIn(open, toEdit.photo.id);
       const before = yield* editOf(open, toEdit.photo.id);
       // Done before, or by this command before it stopped.
       const notDone =
