@@ -8,12 +8,16 @@ import {
   spyOn,
 } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
-import { Duration } from 'effect';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { BunServices } from '@effect/platform-bun';
+import { ConfigProvider, Duration, Effect, Semaphore } from 'effect';
 import { takenOut } from '../features/light-table/mark-answers.ts';
-import { choose, publishLisbon } from './choice-fixtures.ts';
+import { makeSettling } from '../features/light-table/settling.ts';
+import { choose, publishLisbon, standingOf } from './choice-fixtures.ts';
 import {
   editLisbon,
+  fake,
   judge,
   photosFolder,
   pickLisbon,
@@ -25,7 +29,7 @@ import {
   tearDown,
 } from './command-fixtures.ts';
 import { fakeModels, vertexAnswer } from './fake-models.ts';
-import { fakeTools } from './fake-tools.ts';
+import { fakeTools, fakeToolsLayer } from './fake-tools.ts';
 import {
   change,
   eventually,
@@ -35,6 +39,7 @@ import {
   shootOf,
   whileServing,
 } from './light-table-fixtures.ts';
+import { publishingLayer } from './publishing.ts';
 import {
   answeredOf,
   keepsakeInProcess,
@@ -279,5 +284,45 @@ describe('an edit that starts photos over while one is taken out', () => {
     const again = fakeModels.edits.length;
     await editLisbon('--again');
     expect((fakeModels.edits.length - again) / forTwo).toBe(3 / 2);
+  });
+});
+
+describe('a take-out whose first attempt failed', () => {
+  it('is tried again until it is done', async () => {
+    await publishLisbon();
+    await leaving('C');
+    const shoot = shootFile('shoot.json');
+    const saved = await readFile(shoot, 'utf8');
+    // The shoot can't be read for a moment, just after the choice was noted.
+    await writeFile(shoot, 'not json');
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const page = yield* makeSettling(
+          yield* Semaphore.make(1),
+          Duration.millis(50),
+        );
+        yield* page.now('lisbon');
+        yield* Effect.promise(() => writeFile(shoot, saved));
+        yield* Effect.promise(() =>
+          eventually(
+            () => readFile(shootFile('choices.json'), 'utf8'),
+            (choices) => choices === '[]',
+          ),
+        );
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(publishingLayer),
+        Effect.provide(fakeToolsLayer),
+        Effect.provide(BunServices.layer),
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromDotEnvContents(
+              `HOME=${fake.home}\nXDG_DATA_HOME=${join(fake.home, 'data')}`,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect((await standingOf('C')).kind).toBe('taken-out');
   });
 });
