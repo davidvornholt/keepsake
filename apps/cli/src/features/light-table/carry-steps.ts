@@ -5,7 +5,6 @@ import type { Called } from './calls.ts';
 import {
   answered,
   forgetOperation,
-  handOverOf,
   notDone,
   type Step,
   standingsOf,
@@ -14,6 +13,7 @@ import {
 } from './carry-out.ts';
 import { type Carrying, type Progress, saveCarrying } from './carrying.ts';
 import { isStillChosen } from './hand-over.ts';
+import { handOverOf } from './handed.ts';
 import { answerFor, changeUsedUp, takenOut } from './mark-answers.ts';
 import { editOrder, publishOrder } from './order-steps.ts';
 import type { Mark } from './schemas.ts';

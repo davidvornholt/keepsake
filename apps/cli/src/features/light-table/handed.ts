@@ -2,7 +2,7 @@ import { Effect, FileSystem, Option } from 'effect';
 import { StoreFailed } from '../../shared/errors/errors.ts';
 import { SpendingRecord, totalDollars } from '../../shared/spending.ts';
 import { readJson, type ShootFiles, writeJson } from '../../shared/store.ts';
-import { HandOverRecord } from './schemas.ts';
+import { HandOverRecord, type Mark } from './schemas.ts';
 
 // What the owner handed over: a file for each time, written in one go.
 
@@ -67,3 +67,20 @@ export const readHandOvers = Effect.fn('readHandOvers')(function* (
 
 export const saveHandOver = (files: ShootFiles, record: HandOverRecord) =>
   writeJson(HandOverRecord, fileOf(files, record.id), record);
+
+/**
+ * The hand-over a mark came with, or the one that pays for its edit, such as
+ * the order of a photo whose first edit it wishes for.
+ */
+export const handOverOf = (
+  files: ShootFiles,
+  mark: Mark,
+  { isPaying }: { readonly isPaying: boolean } = { isPaying: false },
+) =>
+  Effect.map(readHandOvers(files), (records) => {
+    const record = records.find(({ marks }) => marks.includes(mark.id));
+    if (record === undefined) {
+      return '';
+    }
+    return isPaying ? payerOf(record, mark.photo) : record.id;
+  });

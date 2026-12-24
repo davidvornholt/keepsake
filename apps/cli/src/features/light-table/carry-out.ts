@@ -152,23 +152,6 @@ export const stopped = Effect.fn('stopped')(function* (
   return end;
 });
 
-/**
- * The hand-over a mark came with, or the one that pays for its edit, such as
- * the order of a photo whose first edit it wishes for.
- */
-export const handOverOf = (
-  files: ShootFiles,
-  mark: Mark,
-  { isPaying }: { readonly isPaying: boolean } = { isPaying: false },
-) =>
-  Effect.map(readHandOvers(files), (records) => {
-    const record = records.find(({ marks }) => marks.includes(mark.id));
-    if (record === undefined) {
-      return '';
-    }
-    return isPaying ? payerOf(record, mark.photo) : record.id;
-  });
-
 type OrderedMark = { readonly mark: Mark; readonly record: HandOverRecord };
 
 /** Starts the edit of a mark, or goes on with one that was started. */
