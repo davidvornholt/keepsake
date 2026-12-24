@@ -44,7 +44,7 @@ export type Step =
   | {
       readonly kind: 'editMark';
       readonly mark: Mark;
-      /** The hand-over it came with, which pays for it. */
+      /** The hand-over that pays for the edit. */
       readonly handOver: string;
       readonly budget: number;
       readonly imageModel: HandOverRecord['imageModel'];

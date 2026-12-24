@@ -209,3 +209,43 @@ describe('a wish for the first edit of a photo on order', () => {
     expect(correction).toEndWith(`--hand-over ${changeId}`);
   });
 });
+
+describe('two wishes for the first edit of a photo on order, handed over one after the other', () => {
+  it('are both paid for by the order, also after a restart', async () => {
+    await publishLisbon();
+    keepsakeInProcess();
+    const wishA2 = (address: string, note: string) =>
+      send('PUT', `${address}/api/shoots/lisbon/marks`, {
+        photo: 'A2',
+        note,
+        boxes: [],
+      });
+    const stopped = await whileServing(async (address) => {
+      await choose(address, { photo: 'A2', wants: 'in' });
+      await handOver(address, { dollars: 0, album: ['A2'] });
+      await stopOf(address);
+      await wishA2(address, 'Warmer light');
+      await handOver(address, { dollars: 0, imageModel: null });
+      await wishA2(address, 'Less sky');
+      await handOver(address, { dollars: 0, imageModel: null });
+      return stopOf(address);
+    });
+    const carrying = await whileServing(async (address) => {
+      await goOn(address, stopped.id, agreed);
+      await bothAnsweredOf(address);
+      return restingOf(address);
+    });
+    expect(carrying).toEqual({ since: null, stopped: null });
+    const records = await Promise.all(
+      readdirSync(shootFile('hand-overs')).map((name) =>
+        shootJson('hand-overs', name),
+      ),
+    );
+    const orderId = records.find(({ album }) => album !== null)?.id;
+    const edits = keepsakeRuns().filter((args) => args.startsWith('edit'));
+    expect(edits).toHaveLength(2);
+    for (const edit of edits) {
+      expect(edit).toEndWith(`--hand-over ${orderId}`);
+    }
+  });
+});
