@@ -189,13 +189,24 @@ const editorsFor = Effect.fn('editorsFor')(function* (
   marks: ReadonlyArray<Mark>,
   order: Effect.Success<ReturnType<typeof orderOf>>,
 ) {
-  // A wish for a first edit already on order uses that order's model, even
-  // when handed over with corrections for which the owner chose another.
+  // A wish for a first edit already on order is paid for by that order and
+  // uses its model, even when handed over with corrections for which the
+  // owner chose another.
   const wishes = yield* Effect.filter(marks, ({ photo }) =>
     order?.photos.includes(photo)
       ? Effect.map(isEdited(files, photo), (done) => !done)
       : Effect.succeed(false),
   );
+  const ordered =
+    order === null || wishes.length === 0
+      ? {}
+      : {
+          orderedWishes: {
+            handOver: order.id,
+            imageModel: order.imageModel,
+            photos: wishes.map(({ photo }) => photo),
+          },
+        };
   if (imageModel === null) {
     const choose = new Outdated({
       message: 'Choose an image model for the edits.',
@@ -208,7 +219,10 @@ const editorsFor = Effect.fn('editorsFor')(function* (
         return yield* choose;
       }
     }
-    return { imageModel: order?.imageModel ?? defaultImageModel };
+    return {
+      imageModel: order?.imageModel ?? defaultImageModel,
+      ...ordered,
+    };
   }
   if (!(yield* availableEditors).some(({ model }) => model === imageModel)) {
     return yield* new Outdated({
@@ -216,20 +230,7 @@ const editorsFor = Effect.fn('editorsFor')(function* (
         'The chosen image model is unavailable. Reload the page and check the sign-in.',
     });
   }
-  if (
-    order === null ||
-    order.imageModel === imageModel ||
-    wishes.length === 0
-  ) {
-    return { imageModel };
-  }
-  return {
-    imageModel,
-    orderedWishes: {
-      imageModel: order.imageModel,
-      photos: wishes.map(({ photo }) => photo),
-    },
-  };
+  return { imageModel, ...ordered };
 });
 
 /**

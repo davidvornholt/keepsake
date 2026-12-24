@@ -238,30 +238,32 @@ const makeSaving = Effect.gen(function* () {
       ),
     );
 
-  // What can't be written stays to be written with the next request.
-  const flushTo = (path: string) =>
-    Effect.gen(function* () {
-      const spent = yield* Ref.modify(
-        targets,
-        (now): [SpendingRecord, ReadonlyArray<Target>] => [
-          now.find((one) => one.path === path)?.unsaved ?? {},
-          now.map((one) => (one.path === path ? { path, unsaved: {} } : one)),
-        ],
-      );
-      if (Object.keys(spent).length === 0) {
-        return;
-      }
-      yield* save(path, spent).pipe(
-        Effect.provideContext(services),
-        Effect.tapError(() => addTo(path, spent)),
-      );
-    });
-
-  // The file of what it is spent on first, so a stop in between never
-  // leaves it counting less than the shoot's.
+  // One snapshot of what every file is still to get, the file of what it is
+  // spent on before the shoot's, so the shoot's never has a charge that the
+  // other lacks. What can't be written stays to be written with the next
+  // request.
   const flush = Effect.gen(function* () {
-    const paths = (yield* Ref.get(targets)).map(({ path }) => path);
-    yield* Effect.forEach(paths.toReversed(), flushTo, { discard: true });
+    const pending = yield* Ref.modify(
+      targets,
+      (now): [ReadonlyArray<Target>, ReadonlyArray<Target>] => [
+        now.toReversed(),
+        now.map(({ path }) => ({ path, unsaved: {} })),
+      ],
+    );
+    for (const [index, { path, unsaved }] of pending.entries()) {
+      if (Object.keys(unsaved).length > 0) {
+        yield* save(path, unsaved).pipe(
+          Effect.provideContext(services),
+          Effect.tapError(() =>
+            Effect.forEach(
+              pending.slice(index),
+              (left) => addTo(left.path, left.unsaved),
+              { discard: true },
+            ),
+          ),
+        );
+      }
+    }
   }).pipe(writing.withPermits(1), Effect.uninterruptible);
 
   return {

@@ -14,6 +14,12 @@ export const modelForPhoto = (
     ? orderedWishes.imageModel
     : imageModel;
 
+/** The id of the hand-over that pays for the edit of a photo that came with this one. */
+export const payerOf = (
+  { id, orderedWishes }: HandOverRecord,
+  photo: string,
+) => (orderedWishes?.photos.includes(photo) ? orderedWishes.handOver : id);
+
 const extension = '.json';
 
 const storeFailed = (error: { readonly message: string }) =>

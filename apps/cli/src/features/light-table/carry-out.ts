@@ -24,7 +24,12 @@ import {
   leftFor,
   unsettledOf,
 } from './hand-over.ts';
-import { modelForPhoto, readHandOvers, saveHandOver } from './handed.ts';
+import {
+  modelForPhoto,
+  payerOf,
+  readHandOvers,
+  saveHandOver,
+} from './handed.ts';
 import { changeUsedUp, takenOut } from './mark-answers.ts';
 import { answerMark, isWaiting, readMarks } from './marks.ts';
 import type { HandOverRecord, Mark } from './schemas.ts';
@@ -144,12 +149,22 @@ export const stopped = Effect.fn('stopped')(function* (
   return end;
 });
 
-/** The hand-over a mark came with. */
-export const handOverOf = (files: ShootFiles, mark: Mark) =>
-  Effect.map(
-    readHandOvers(files),
-    (records) => records.find(({ marks }) => marks.includes(mark.id))?.id ?? '',
-  );
+/**
+ * The hand-over a mark came with, or the one that pays for its edit, such as
+ * the order of a photo whose first edit it wishes for.
+ */
+export const handOverOf = (
+  files: ShootFiles,
+  mark: Mark,
+  { isPaying }: { readonly isPaying: boolean } = { isPaying: false },
+) =>
+  Effect.map(readHandOvers(files), (records) => {
+    const record = records.find(({ marks }) => marks.includes(mark.id));
+    if (record === undefined) {
+      return '';
+    }
+    return isPaying ? payerOf(record, mark.photo) : record.id;
+  });
 
 type OrderedMark = { readonly mark: Mark; readonly record: HandOverRecord };
 
@@ -167,12 +182,14 @@ const startMarkEdit = Effect.fn('startMarkEdit')(function* (
   // An edit that ended before it was noted is noted from what it came to,
   // whatever is left of the money now.
   const operation = progress?.operation ?? null;
-  const budget = yield* leftFor(files, record);
+  const paying = payerOf(record, mark.photo);
+  const payer = (yield* readHandOvers(files)).find(({ id }) => id === paying);
+  const budget = payer === undefined ? 0 : yield* leftFor(files, payer);
   if (operation === null && budget <= 0) {
     return yield* stopped(files, carrying, {
       reason: changeUsedUp,
       needs: 'money',
-      handOver: record.id,
+      handOver: paying,
       photos: [mark.photo],
     });
   }
@@ -188,7 +205,7 @@ const startMarkEdit = Effect.fn('startMarkEdit')(function* (
     kind: 'editMark',
     imageModel: modelForPhoto(record, mark.photo),
     mark,
-    handOver: record.id,
+    handOver: paying,
     budget,
     operation: given,
   } satisfies Step;

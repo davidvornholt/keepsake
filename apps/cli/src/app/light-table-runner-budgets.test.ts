@@ -7,8 +7,9 @@ import {
   setDefaultTimeout,
   spyOn,
 } from 'bun:test';
+import { readdirSync } from 'node:fs';
 import { choose, publishLisbon } from './choice-fixtures.ts';
-import { setUp, tearDown } from './command-fixtures.ts';
+import { setUp, shootFile, shootJson, tearDown } from './command-fixtures.ts';
 import {
   change,
   eventually,
@@ -160,5 +161,51 @@ describe('an order that waits while marks beside it are carried out', () => {
       'edit lisbon A2',
     ]);
     expect(budgetsOfEdits()).toEqual([agreed, agreed]);
+  });
+});
+
+describe('a wish for the first edit of a photo on order', () => {
+  it('is paid for by the order, and leaves a change handed over with it all of its money', async () => {
+    await publishLisbon();
+    keepsakeInProcess();
+    const carrying = await whileServing(async (address) => {
+      await choose(address, { photo: 'A2', wants: 'in' });
+      await handOver(address, { dollars: 0, album: ['A2'] });
+      const order = await stopOf(address);
+      // The page counts the wish as paid for by the order.
+      await send('PUT', `${address}/api/shoots/lisbon/marks`, {
+        photo: 'A2',
+        note: 'Warmer light',
+        boxes: [],
+      });
+      await markB(address);
+      await handOver(address, { dollars: agreed });
+      await goOn(address, order.id, agreed);
+      await answeredOf(address);
+      return restingOf(address);
+    });
+    expect(carrying).toEqual({ since: null, stopped: null });
+    const records = await Promise.all(
+      readdirSync(shootFile('hand-overs')).map((name) =>
+        shootJson('hand-overs', name),
+      ),
+    );
+    const orderId = records.find(({ album }) => album !== null)?.id;
+    const changeId = records.find(({ album }) => album === null)?.id;
+    const edits = keepsakeRuns().filter((args) => args.startsWith('edit'));
+    expect(edits).toHaveLength(2);
+    const marks = await Promise.all(
+      readdirSync(shootFile('marks')).map((name) => shootJson('marks', name)),
+    );
+    const idOf = (photo: string) =>
+      marks.find((one) => one.photo === photo)?.id;
+    const wish = edits.find((args) => args.includes(`--mark ${idOf('A2')} `));
+    const correction = edits.find((args) =>
+      args.includes(`--mark ${idOf('B')} `),
+    );
+    expect(wish).toContain(`--budget ${agreed} `);
+    expect(wish).toEndWith(`--hand-over ${orderId}`);
+    expect(correction).toContain(`--budget ${agreed} `);
+    expect(correction).toEndWith(`--hand-over ${changeId}`);
   });
 });

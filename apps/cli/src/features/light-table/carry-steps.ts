@@ -81,7 +81,9 @@ const markStopped = (
     yield* stopped(files, withEdit(carrying, mark, null), {
       reason,
       needs,
-      handOver: yield* handOverOf(files, mark),
+      handOver: yield* handOverOf(files, mark, {
+        isPaying: needs === 'money',
+      }),
       photos: [mark.photo],
     });
   });
