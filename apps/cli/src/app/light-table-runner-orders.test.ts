@@ -204,9 +204,11 @@ describe('wishes added while an order waits', () => {
     const edits = keepsakeRuns().filter((args) =>
       args.startsWith('edit lisbon --mark '),
     );
+    // Each mark once, in whichever order the marks of one hand-over come.
     expect(
       edits.map((args) => args.split('--image-model ')[1]?.split(' ')[0]),
-    ).toEqual([gpt, nano]);
+    ).toEqual(expect.arrayContaining([gpt, nano]));
+    expect(edits).toHaveLength(2);
     expect(stopped).toMatchObject({
       photos: ['A2'],
       needs: 'money',
