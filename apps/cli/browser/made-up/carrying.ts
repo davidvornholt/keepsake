@@ -65,7 +65,6 @@ export const orderOf = (
 ) => ({
   id: 'order',
   ...agreed,
-  spentBefore: 0,
   marks: [],
   album,
   fulfilledAt: null,

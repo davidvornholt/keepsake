@@ -50,6 +50,28 @@ describe('what a command spends', () => {
     expect(onDisk[model]).toMatchObject({ calls: 1, dollars: 0.15 });
   });
 
+  it('is written also to the file of what it is spent on, only while it is', async () => {
+    const path = join(directory, 'spending.json');
+    const part = join(directory, 'part', 'spending.json');
+    const [inside, onDisk] = await run(
+      Effect.gen(function* () {
+        const spending = yield* Spending;
+        return yield* Effect.gen(function* () {
+          yield* request(spending);
+          const within = yield* request(spending).pipe(
+            Effect.andThen(Effect.promise(() => spent(part))),
+            spending.savingTo(part),
+          );
+          yield* request(spending);
+          return [within, yield* Effect.promise(() => spent(path))];
+        }).pipe(spending.savingTo(path));
+      }),
+    );
+    expect(inside[model]).toMatchObject({ calls: 1, dollars: 0.15 });
+    expect((await spent(part))[model]).toMatchObject({ calls: 1 });
+    expect(onDisk[model]).toMatchObject({ calls: 3 });
+  });
+
   it('says when it can’t be written, and writes it with the next', async () => {
     const path = join(directory, 'spending.json');
     await chmod(directory, readOnly);

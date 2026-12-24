@@ -169,7 +169,7 @@ export const markB = (address: string, note = change.note) =>
 
 /** The operation an edit was given, from its arguments. */
 export const operationOf = (args: string) =>
-  args.split('--operation ')[1] ?? '';
+  args.split('--operation ')[1]?.split(' ')[0] ?? '';
 
 /** The noted progress of each mark, while there is any. */
 export const progressOf = async () =>

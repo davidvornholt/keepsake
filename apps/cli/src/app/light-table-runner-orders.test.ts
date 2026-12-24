@@ -62,20 +62,27 @@ const spentOn = async () =>
     0,
   );
 
-/** Notes a charge as an edit that ran meanwhile would. */
-const charge = async (dollars: number) =>
-  writeFile(
+/**
+ * Notes a charge as an edit for the hand-over that ran meanwhile would: on
+ * the shoot, and on the hand-over.
+ */
+const charge = async (dollars: number, id: string) => {
+  const earlier = {
+    'an earlier edit': { calls: 1, inputTokens: 0, outputTokens: 0, dollars },
+  };
+  await writeFile(
     shootFile('spending.json'),
     JSON.stringify({
       ...((await shootJson('spending.json')) as Charged),
-      'an earlier edit': {
-        calls: 1,
-        inputTokens: 0,
-        outputTokens: 0,
-        dollars,
-      },
+      ...earlier,
     }),
   );
+  await mkdir(shootFile('hand-over-spending'), { recursive: true });
+  await writeFile(
+    shootFile('hand-over-spending', `${id}.json`),
+    JSON.stringify(earlier),
+  );
+};
 
 describe('an order that is handed over', () => {
   it('is edited, put into the album, and new until it was looked at', async () => {
@@ -102,7 +109,7 @@ describe('an order that is handed over', () => {
     });
     expect(inImmich()).toContain('A2');
     const [edit, publish, ...rest] = keepsakeRuns();
-    expect(edit).toStartWith('edit lisbon A2 --budget 5 --order ');
+    expect(edit).toStartWith('edit lisbon A2 --budget 5 --hand-over ');
     expect(publish).toStartWith('publish lisbon --order ');
     expect(rest).toEqual(['explain lisbon']);
     expect(list).toMatchObject({ news: 1, newSince: expect.any(String) });
@@ -221,7 +228,6 @@ describe('publishing an order', () => {
           id,
           at: '2026-05-01T10:00:00.000Z',
           dollars: 5,
-          spentBefore: 0,
           marks: [],
           album: ['A2'],
           fulfilledAt,
@@ -249,8 +255,9 @@ describe('an order whose server stopped while its edit went on', () => {
     // The edit an earlier server started charges what is left of the order
     // just before the new one takes the shoot's lock.
     keepsakeInProcess(async ([command, ...rest]) => {
-      if (command === 'edit' && rest.includes('--order')) {
-        await charge(agreed);
+      const at = rest.indexOf('--hand-over');
+      if (command === 'edit' && at !== -1) {
+        await charge(agreed, rest[at + 1] ?? '');
       }
     });
     const stopped = await whileServing(async (address) => {
@@ -259,7 +266,7 @@ describe('an order whose server stopped while its edit went on', () => {
       return stopOf(address);
     });
     expect(keepsakeRuns()[0]).toStartWith(
-      `edit lisbon A2 --budget ${agreed} --order `,
+      `edit lisbon A2 --budget ${agreed} --hand-over `,
     );
     expect(stopped).toMatchObject({ needs: 'money', photos: ['A2'] });
     expect(fakeModels.edits.length).toBe(edits);

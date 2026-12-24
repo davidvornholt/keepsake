@@ -139,7 +139,7 @@ export const editOrder = Effect.fn('editOrder')(function* (
     ...photos,
     '--budget',
     `${budget}`,
-    '--order',
+    '--hand-over',
     handOver,
     '--image-model',
     step.imageModel,

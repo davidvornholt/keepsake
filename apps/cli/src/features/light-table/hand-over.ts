@@ -151,31 +151,28 @@ export const roughlyUnsettled = Effect.fn('roughlyUnsettled')(function* (
   );
 });
 
+/** What is left of what the owner agreed to pay for a hand-over. */
+export const leftFor = Effect.fn('leftFor')(function* (
+  files: ShootFiles,
+  { id, dollars }: HandOverRecord,
+) {
+  return downToCents(Math.max(0, dollars - (yield* spentOn(files, id))));
+});
+
 /**
  * What is left of what the owner agreed to pay for what is still to be
- * done. What was spent on the shoot counts against what was agreed before it,
- * oldest first, and never against what was agreed only later.
+ * done: of each hand-over, what was agreed for it less what its own edits
+ * spent.
  */
 export const agreedDollars = Effect.fn('agreedDollars')(function* (
   files: ShootFiles,
   known: Standings,
 ) {
-  const unsettled = yield* unsettledOf(files, known);
-  const [first] = unsettled;
-  if (first === undefined) {
-    return 0;
-  }
-  const atLast = unsettled.reduce(
-    (left, { spentBefore, dollars }) => ({
-      dollars:
-        Math.max(0, left.dollars - Math.max(0, spentBefore - left.spent)) +
-        dollars,
-      spent: Math.max(left.spent, spentBefore),
-    }),
-    { dollars: 0, spent: first.spentBefore },
+  const left = yield* Effect.forEach(
+    yield* unsettledOf(files, known),
+    (record) => leftFor(files, record),
   );
-  const spentSince = (yield* spentOn(files)) - atLast.spent;
-  return downToCents(Math.max(0, atLast.dollars - spentSince));
+  return inCents(left.reduce((sum, dollars) => sum + dollars, 0));
 });
 
 const keyOf = (ids: ReadonlyArray<string> | null) =>
@@ -280,7 +277,6 @@ export const handOver = Effect.fn('handOver')(function* (
     id: crypto.randomUUID().replaceAll('-', '').slice(0, idLength),
     at,
     dollars: wanted.dollars,
-    spentBefore: yield* spentOn(files),
     marks: ids,
     album,
     fulfilledAt: null,

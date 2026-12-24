@@ -65,6 +65,9 @@ type State = {
   readonly holding: number;
 };
 
+/** A spending file, and what is still to be added to it. */
+type Target = { readonly path: string; readonly unsaved: SpendingRecord };
+
 /** A budget, and what was spent before it began. */
 type Limit = { readonly dollars: number; readonly from: number };
 
@@ -217,6 +220,72 @@ const paymentFor = (
   return { paid, release };
 };
 
+/**
+ * The spending files that what is spent is added to as it is spent, each
+ * with what is still to be written to it.
+ */
+const makeSaving = Effect.gen(function* () {
+  const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const targets = yield* Ref.make<ReadonlyArray<Target>>([]);
+  const writing = yield* Semaphore.make(1);
+
+  const addTo = (path: string | null, spent: SpendingRecord) =>
+    Ref.update(targets, (now) =>
+      now.map((one) =>
+        path === null || one.path === path
+          ? { path: one.path, unsaved: merge(one.unsaved, spent) }
+          : one,
+      ),
+    );
+
+  // What can't be written stays to be written with the next request.
+  const flushTo = (path: string) =>
+    Effect.gen(function* () {
+      const spent = yield* Ref.modify(
+        targets,
+        (now): [SpendingRecord, ReadonlyArray<Target>] => [
+          now.find((one) => one.path === path)?.unsaved ?? {},
+          now.map((one) => (one.path === path ? { path, unsaved: {} } : one)),
+        ],
+      );
+      if (Object.keys(spent).length === 0) {
+        return;
+      }
+      yield* save(path, spent).pipe(
+        Effect.provideContext(services),
+        Effect.tapError(() => addTo(path, spent)),
+      );
+    });
+
+  // The file of what it is spent on first, so a stop in between never
+  // leaves it counting less than the shoot's.
+  const flush = Effect.gen(function* () {
+    const paths = (yield* Ref.get(targets)).map(({ path }) => path);
+    yield* Effect.forEach(paths.toReversed(), flushTo, { discard: true });
+  }).pipe(writing.withPermits(1), Effect.uninterruptible);
+
+  return {
+    /** Notes what was spent, to be written to every file saved to now. */
+    add: (spent: SpendingRecord) => addTo(null, spent),
+    flush,
+    savingTo:
+      (path: string) =>
+      <A, E, R>(work: Effect.Effect<A, E, R>) =>
+        Effect.acquireUseRelease(
+          Ref.update(targets, (now) => [...now, { path, unsaved: {} }]),
+          () => work,
+          () =>
+            flush.pipe(
+              Effect.ensuring(
+                Ref.update(targets, (now) =>
+                  now.filter((one) => one.path !== path),
+                ),
+              ),
+            ),
+        ),
+  };
+});
+
 /** Adds up what one command spends on models. */
 export class Spending extends Context.Service<
   Spending,
@@ -239,7 +308,10 @@ export class Spending extends Context.Service<
     readonly left: Effect.Effect<number>;
     /** Everything this command spent. */
     readonly soFar: Effect.Effect<SpendingRecord>;
-    /** Adds what `work` spends to a shoot's spending file as it is spent. */
+    /**
+     * Adds what `work` spends to a spending file as it is spent, such as the
+     * shoot's, and also to that of what it is spent on within that.
+     */
     readonly savingTo: (
       path: string,
     ) => <A, E, R>(
@@ -250,33 +322,10 @@ export class Spending extends Context.Service<
   static readonly layer = Layer.effect(
     Spending,
     Effect.gen(function* () {
-      const services = yield* Effect.context<
-        FileSystem.FileSystem | Path.Path
-      >();
       const state = yield* Ref.make<State>({ total: {}, held: 0, holding: 0 });
       const changes = yield* makeSignal;
-      const unsaved = yield* Ref.make<SpendingRecord>({});
-      const target = yield* Ref.make(Option.none<string>());
       const limit = yield* Ref.make(Option.none<Limit>());
-      const writing = yield* Semaphore.make(1);
-
-      // What can't be written stays to be written with the next request.
-      const flush = Effect.gen(function* () {
-        const path = yield* Ref.get(target);
-        if (Option.isNone(path)) {
-          return;
-        }
-        const spent = yield* Ref.getAndSet(unsaved, {});
-        if (Object.keys(spent).length === 0) {
-          return;
-        }
-        yield* save(path.value, spent).pipe(
-          Effect.provideContext(services),
-          Effect.tapError(() =>
-            Ref.update(unsaved, (later) => merge(spent, later)),
-          ),
-        );
-      }).pipe(writing.withPermits(1), Effect.uninterruptible);
+      const saving = yield* makeSaving;
 
       const ledger: Ledger = {
         charge: (model, entry, release) =>
@@ -286,10 +335,8 @@ export class Spending extends Context.Service<
             held: now.held - release,
           })).pipe(
             Effect.andThen(changes.changed),
-            Effect.andThen(
-              Ref.update(unsaved, (now) => merge(now, { [model]: entry })),
-            ),
-            Effect.andThen(flush),
+            Effect.andThen(saving.add({ [model]: entry })),
+            Effect.andThen(saving.flush),
           ),
         end: (held, isCounted) =>
           held === 0
@@ -338,12 +385,7 @@ export class Spending extends Context.Service<
           Effect.map(Ref.get(state), (now) => leftOf(now, budget)),
         ),
         soFar: Effect.map(Ref.get(state), ({ total }) => total),
-        savingTo: (path) => (work) =>
-          Effect.acquireUseRelease(
-            Ref.set(target, Option.some(path)),
-            () => work,
-            () => flush.pipe(Effect.ensuring(Ref.set(target, Option.none()))),
-          ),
+        savingTo: saving.savingTo,
       });
     }),
   );

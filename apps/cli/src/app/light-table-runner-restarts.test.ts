@@ -135,7 +135,7 @@ describe('a change mark of a photo that wasn’t edited before', () => {
     expect(inImmich()).toContain('B');
     const edits = keepsakeRuns().filter((args) => args.startsWith('edit '));
     expect(edits.some((args) => args.includes('--mark'))).toBe(true);
-    expect(edits.some((args) => args.includes('--order'))).toBe(true);
+    expect(edits.some((args) => args.includes('--hand-over'))).toBe(true);
     for (const edit of edits) {
       expect(edit).toContain('--image-model openai/gpt-image-2.6-sunburst');
     }

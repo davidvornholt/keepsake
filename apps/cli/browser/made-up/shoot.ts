@@ -245,7 +245,6 @@ const writePublished = (root: string, wanted: Wanted) =>
       id: 'marks',
       at: handed,
       dollars: perEdit,
-      spentBefore: 0,
       marks: marks.flatMap(({ id, handedOverAt }) =>
         handedOverAt === null ? [] : [id],
       ),

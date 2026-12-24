@@ -24,9 +24,12 @@ const storeFailed = (error: { readonly message: string }) =>
 const fileOf = (files: ShootFiles, id: string) =>
   `${files.handOvers}/${id}${extension}`;
 
-/** What was spent on the shoot so far. */
-export const spentOn = (files: ShootFiles) =>
-  Effect.map(readJson(SpendingRecord, files.spending), (record) =>
+/**
+ * What was spent on a hand-over so far, as the edits given its id noted it
+ * while they spent it.
+ */
+export const spentOn = (files: ShootFiles, id: string) =>
+  Effect.map(readJson(SpendingRecord, files.handOverSpending(id)), (record) =>
     Option.match(record, { onNone: () => 0, onSome: totalDollars }),
   );
 

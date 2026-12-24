@@ -31,7 +31,12 @@ import {
   shootArgument,
   visionModel,
 } from './command-inputs.ts';
-import { keepingEdit, operationOf, resultOf } from './operations.ts';
+import {
+  handOverIdOf,
+  keepingEdit,
+  operationOf,
+  resultOf,
+} from './operations.ts';
 import { emit, emitWithCost, withCost } from './output.ts';
 import { whatToEdit } from './what-to-edit.ts';
 
@@ -215,9 +220,9 @@ export const edit = Command.make(
       'mark',
       'Edit the photo that a mark of the owner is about, with its note as the wish and at the places it marks. `keepsake marks` lists the marks.',
     ),
-    order: optionalString(
-      'order',
-      'The id of the order handed over that this edit is for: under the shoot’s lock, the budget is cut to what is left of what the owner agreed to pay for it',
+    handOver: optionalString(
+      'hand-over',
+      'The id of what the owner handed over on the page that this edit is for: under the shoot’s lock, the budget is cut to what is left of what they agreed to pay for it, and what the edit spends is counted to it',
     ),
     operation: optionalString(
       'operation',
@@ -233,7 +238,7 @@ export const edit = Command.make(
     mark,
     again: startOver,
     operation: id,
-    order,
+    handOver,
     ...flags
   }) =>
     Effect.gen(function* () {
@@ -246,6 +251,9 @@ export const edit = Command.make(
               : `the photos ${photos.join(', ')}`,
           }
         : null;
+      const given = Option.isSome(handOver)
+        ? Option.some(yield* handOverIdOf(handOver.value))
+        : Option.none<string>();
       const { files } = yield* openShoot(shoot);
       const saved =
         operation === null ? null : yield* resultOf(files, operation);
@@ -259,13 +267,14 @@ export const edit = Command.make(
         again: startOver,
         budget: flags.budget,
       });
+      const spending = yield* Spending;
       yield* workOn(shoot, (open) =>
         Effect.gen(function* () {
           // What an edit that ended since the runner planned charged counts.
-          const budget = Option.isSome(order)
-            ? Math.min(input.budget, yield* allowanceOf(open, order.value))
+          const budget = Option.isSome(given)
+            ? Math.min(input.budget, yield* allowanceOf(open, given.value))
             : input.budget;
-          return yield* editOnce(open, operation, (keep) =>
+          const editing = editOnce(open, operation, (keep) =>
             editShoot(
               open,
               asked.photos,
@@ -279,6 +288,11 @@ export const edit = Command.make(
               keep,
             ),
           );
+          return yield* Option.isSome(given)
+            ? editing.pipe(
+                spending.savingTo(open.files.handOverSpending(given.value)),
+              )
+            : editing;
         }),
       ).pipe(
         Effect.flatMap(emit),

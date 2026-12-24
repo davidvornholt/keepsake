@@ -238,6 +238,8 @@ export const act = Effect.fn('act')(function* (
         step.imageModel,
         '--operation',
         operation,
+        '--hand-over',
+        step.handOver,
       ]);
       return yield* isBusy(called)
         ? Effect.sleep(busyFor)

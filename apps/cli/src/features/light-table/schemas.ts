@@ -146,9 +146,8 @@ export const HandOverRecord = Schema.Struct({
   ),
   id: Schema.String,
   at: Schema.String,
+  /** What the owner agreed to pay for it, which only its own edits spend. */
   dollars: Schema.Finite,
-  /** What had been spent on the shoot until then. */
-  spentBefore: Schema.Finite,
   marks: Schema.Array(Schema.String),
   album: Schema.NullOr(Schema.Array(Schema.String)),
   /** When none of the ordered photos waited to be put into the album any more. */

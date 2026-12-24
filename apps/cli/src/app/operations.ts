@@ -34,6 +34,18 @@ export const operationOf = (id: string) =>
         }),
       );
 
+const handOverPattern = /^[a-z0-9-]{1,32}$/u;
+
+/** The id of a hand-over, as one that names a file of the shoot's and no other. */
+export const handOverIdOf = (id: string) =>
+  handOverPattern.test(id)
+    ? Effect.succeed(id)
+    : Effect.fail(
+        new InvalidInput({
+          message: `A hand-over id has up to 32 lowercase letters, digits and hyphens, unlike ${JSON.stringify(id)}.`,
+        }),
+      );
+
 /**
  * What the command given this id came to, if it ended. An id given to a
  * command about something else can't be given again.
