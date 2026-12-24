@@ -51,6 +51,14 @@ const throughOf = (address: string) =>
 
 type Added = { readonly photo: string; readonly at: string };
 
+/** Once the clock is past `at`, so that what is made next is later. */
+const laterThan = async (at: string): Promise<void> => {
+  if (Date.now() <= Date.parse(at)) {
+    await Bun.sleep(1);
+    return laterThan(at);
+  }
+};
+
 const byOrder = /^publish lisbon --order /u;
 
 type Charged = Record<string, { readonly dollars: number }>;
@@ -183,11 +191,16 @@ describe('wishes added while an order waits', () => {
       await choose(address, { photo: 'A2', wants: 'in' });
       await handOver(address, { dollars: 0, album: ['A2'], imageModel: gpt });
       const order = await stopOf(address);
-      await send('PUT', `${address}/api/shoots/lisbon/marks`, {
-        photo: 'A2',
-        note: 'Warmer light',
-        boxes: [],
-      });
+      const wish = await (
+        await send('PUT', `${address}/api/shoots/lisbon/marks`, {
+          photo: 'A2',
+          note: 'Warmer light',
+          boxes: [],
+        })
+      ).json();
+      // Marks made in the same millisecond are carried out by id, which
+      // a warm test process can do, so the correction comes a moment later.
+      await laterThan(wish.madeAt);
       await markB(address);
       await handOver(address, { dollars: 5, imageModel: nano });
       // The order pays for the wish, so it waits for the order's money.
@@ -204,11 +217,10 @@ describe('wishes added while an order waits', () => {
     const edits = keepsakeRuns().filter((args) =>
       args.startsWith('edit lisbon --mark '),
     );
-    // Each mark once, in whichever order the marks of one hand-over come.
+    // Each mark once, oldest first: the wish, then the correction.
     expect(
       edits.map((args) => args.split('--image-model ')[1]?.split(' ')[0]),
-    ).toEqual(expect.arrayContaining([gpt, nano]));
-    expect(edits).toHaveLength(2);
+    ).toEqual([gpt, nano]);
     expect(stopped).toMatchObject({
       photos: ['A2'],
       needs: 'money',
