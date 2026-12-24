@@ -39,12 +39,16 @@ export type Wanted = {
   readonly failedTakeOut?: string;
   /** The image model that edited it, and how strong its colours come out. */
   readonly imageModel?: { readonly name: string; readonly strength: number };
+  /** Whether an order put a photo into the album that the owner hasn't looked at. */
+  readonly hasAdded?: boolean;
 };
 
 const model = 'claude/claude-opus-5-5';
 const minimumScore = 7;
 const previewSize = { width: 480, height: 320 };
 const readAt = '2026-05-09T12:00:00.000Z';
+/** Between the answers to the marks and the stop after them. */
+const addedAt = '2026-05-10T20:15:00.000Z';
 
 const idsOf = (index: number, { frames }: MadeUp) =>
   Array.from({ length: frames }, (_, frame) => `D${(index + 1) * 10 + frame}`);
@@ -241,6 +245,13 @@ const writePublished = (root: string, wanted: Wanted) =>
       }),
     ),
     write(root, 'carrying-out.json', stoppedAt(root, shownOf('D160'))),
+    ...(wanted.hasAdded === true
+      ? [
+          write(root, 'added.json', [
+            { photo: shownOf('D10'), at: addedAt, seenAt: null },
+          ]),
+        ]
+      : []),
     write(root, join('hand-overs', 'marks.json'), {
       id: 'marks',
       at: handed,

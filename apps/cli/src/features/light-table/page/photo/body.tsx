@@ -41,6 +41,7 @@ import {
 } from './use-photo.ts';
 import { useRooms } from './use-rooms.ts';
 import { useSaidHeights } from './use-said-heights.ts';
+import { canBeSeen } from './word.ts';
 
 // One photo, looked at: the picture itself, what is known about it beside
 // it, and the owner's pencils below.
@@ -75,7 +76,7 @@ type Doing = {
   readonly shown: Showing;
   readonly composing: Composing;
   readonly marking: Marking;
-  readonly hasAnswer: boolean;
+  readonly canSee: boolean;
   /** Whether the photo is looked at from close. */
   readonly isClose: boolean;
   readonly onLabel: () => void;
@@ -84,7 +85,7 @@ type Doing = {
 
 /** What the keys do: nothing on the way back, less while writing, more from close. */
 const useBodyKeys = (around: Around, doing: Doing) => {
-  const { photo, shown, composing, marking, hasAnswer, isClose } = doing;
+  const { photo, shown, composing, marking, canSee, isClose } = doing;
   const isComposing = composing.draft !== null;
   const chosen = composing.selected;
   const removeChosen =
@@ -105,7 +106,7 @@ const useBodyKeys = (around: Around, doing: Doing) => {
     photo,
     shown: photo.edit === null ? null : shown,
     marking,
-    hasAnswer,
+    canSee,
     onLabel: doing.onLabel,
     onZoom: doing.onWhole,
   });
@@ -306,7 +307,7 @@ export const Body = ({
     shown,
     composing,
     marking,
-    hasAnswer: word?.kind === 'answer',
+    canSee: canBeSeen(word),
     isClose,
     onLabel: () => {
       around.onInfo(true);

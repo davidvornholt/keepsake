@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Box, NewMark, PhotoView, Picture } from '../../contract.ts';
 import { useShootContext } from '../app/shoot-context.ts';
 import { favoriteHint } from '../app/use-table.ts';
-import { isFavorite, newPhotos, type Pile } from '../data/derive.ts';
+import { isFavorite, type Pile } from '../data/derive.ts';
 import {
   actionFor,
   offeredFor,
@@ -260,11 +260,9 @@ export const useMarking = (
   const { index, state, store } = useShootContext();
 
   const lookedAt = () => {
-    if (newPhotos(index, state.carrying).includes(photo.id)) {
-      store
-        .seen(newsShownOf(index, photo.id, state.carrying))
-        .catch(() => undefined);
-    }
+    store
+      .seen(newsShownOf(index, photo.id, state.carrying))
+      .catch(() => undefined);
   };
 
   return {
@@ -309,7 +307,8 @@ export const keysOf = (
     readonly photo: PhotoView;
     readonly shown: Showing | null;
     readonly marking: Marking;
-    readonly hasAnswer: boolean;
+    /** Whether the photo shows something new, which Enter counts as seen. */
+    readonly canSee: boolean;
     readonly onLabel: () => void;
     readonly onZoom: () => void;
   },
@@ -344,6 +343,6 @@ export const keysOf = (
     ['t', doing.onLabel],
     ['u', marking.undo],
     ['ctrl+z', marking.undo],
-    ['Enter', doing.hasAnswer ? marking.seen : undefined],
+    ['Enter', doing.canSee ? marking.seen : undefined],
   ];
 };

@@ -326,7 +326,10 @@ export const Loaded = (props: Props) => {
             isPile={pile !== null}
             key={held.visit}
             onClose={() => leave(sheet, { isPile: pile !== null, isAcross })}
-            onEnd={() => walkOut(sheet, isAcross)}
+            onEnd={() => {
+              answers.end();
+              walkOut(sheet, isAcross);
+            }}
             onGone={() => {
               held.letGo();
               cursorRef.current?.focus({ preventScroll: true });

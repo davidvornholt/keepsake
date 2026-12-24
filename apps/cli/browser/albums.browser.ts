@@ -1,6 +1,6 @@
 import { mobileDeviceTag } from '@davidvornholt/browser-testing/playwright-config';
 import { expect, test } from '@playwright/test';
-import { large, lay, type Page, scan, shelf, title } from './page.ts';
+import { large, lay, open, type Page, scan, shelf, title } from './page.ts';
 
 // The shelf of albums, and the way of a new one: from a folder of photos
 // to the choice, the order, and keepsake editing it. Tests that change
@@ -22,6 +22,8 @@ const newThings = /^\d+ new things? to look at$/u;
 const goOnForMore = /^Go on, at most \$4\.50 more$/u;
 const usedUp = /^What you agreed to pay is used up/u;
 const sintraNews = /\/sintra\/news\?across$/u;
+const sintraSeen = /\/api\/shoots\/sintra\/seen$/u;
+const seenName = /^Seen/u;
 const albumsAnswer = '**/api/albums';
 const looking = 'Looking for albums of this name in Immich.';
 const sharedLagos =
@@ -233,6 +235,19 @@ test('walks to what waits for the owner, who goes on', async ({ page }) => {
   await scan(page);
   await page.keyboard.press('Escape');
   await expect(title(page)).toHaveText('Keepsake');
+
+  // Any photo the order stopped at can be seen, not only the first.
+  const stop = (await (await page.request.get('/api/shoots/sintra')).json())
+    .carrying.stopped;
+  await open(page, `/sintra/photos/${stop.photos[1]}`);
+  await expect(large(page).getByText(usedUp).first()).toBeVisible();
+  const seen = page.waitForRequest(sintraSeen);
+  await large(page).getByRole('button', { name: seenName }).click();
+  expect((await seen).postDataJSON()).toEqual({ items: [`stop:${stop.id}`] });
+  await expect(
+    large(page).getByRole('button', { name: seenName }),
+  ).toBeHidden();
+  await page.keyboard.press('Escape');
 
   await lay(page, '/sintra', 'Sintra');
   const ordered = page.getByRole('region', { name: 'The order', exact: true });

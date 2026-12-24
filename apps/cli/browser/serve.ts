@@ -37,6 +37,7 @@ const wanted: ReadonlyArray<Wanted> = [
     month: '2026-06',
     step: 'published',
     toRate: true,
+    hasAdded: true,
     seed: 3,
   },
   {
