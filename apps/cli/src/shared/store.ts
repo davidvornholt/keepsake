@@ -238,6 +238,9 @@ export const shootFiles = Effect.fn('shootFiles')(function* (name: string) {
     activity: path.join(root, 'activity.json'),
     /** What the owner handed over, a file for each time. */
     handOvers: path.join(root, 'hand-overs'),
+    /** What was spent on what the owner handed over, by its id. */
+    handOverSpending: (id: string) =>
+      path.join(root, 'hand-over-spending', `${id}.json`),
     /** How the page's server carries out what was handed over. */
     carrying: path.join(root, 'carrying-out.json'),
     /**

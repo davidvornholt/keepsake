@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
 import { chmod, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BunServices } from '@effect/platform-bun';
-import { Deferred, Effect, Fiber, Option } from 'effect';
+import { Deferred, Effect, Fiber, FileSystem, Layer, Option } from 'effect';
 import { mostCostOf } from './prices.ts';
 import { Spending } from './spending.ts';
 
@@ -82,6 +83,91 @@ describe('what a command spends', () => {
       }).pipe(Effect.result),
     );
     expect(result).toMatchObject({ failure: { _tag: 'StoreFailed' } });
+  });
+});
+
+describe('what a command spends on something within a shoot', () => {
+  it('is written also to the file of what it is spent on, only while it is', async () => {
+    const path = join(directory, 'spending.json');
+    const part = join(directory, 'part', 'spending.json');
+    const [inside, onDisk] = await run(
+      Effect.gen(function* () {
+        const spending = yield* Spending;
+        return yield* Effect.gen(function* () {
+          yield* request(spending);
+          const within = yield* request(spending).pipe(
+            Effect.andThen(Effect.promise(() => spent(part))),
+            spending.savingTo(part),
+          );
+          yield* request(spending);
+          return [within, yield* Effect.promise(() => spent(path))];
+        }).pipe(spending.savingTo(path));
+      }),
+    );
+    expect(inside[model]).toMatchObject({ calls: 1, dollars: 0.15 });
+    expect((await spent(part))[model]).toMatchObject({ calls: 1 });
+    expect(onDisk[model]).toMatchObject({ calls: 3 });
+  });
+
+  it('never writes a charge to the outer file that the inner one lacks', async () => {
+    const path = join(directory, 'spending.json');
+    const part = join(directory, 'part', 'spending.json');
+    const callsIn = (file: string) =>
+      existsSync(file)
+        ? (JSON.parse(readFileSync(file, 'utf8'))[model]?.calls ?? 0)
+        : 0;
+    /** The calls in each file whenever the outer one was written. */
+    const written: Array<{ outer: number; inner: number }> = [];
+    const reached = Deferred.makeUnsafe<void>();
+    const go = Deferred.makeUnsafe<void>();
+    let isPaused = false;
+    // The first write of the inner file waits while another request counts.
+    const pausing = Layer.effect(
+      FileSystem.FileSystem,
+      Effect.map(FileSystem.FileSystem, (fs) => ({
+        ...fs,
+        rename: (from: string, to: string) => {
+          if (to === part && !isPaused) {
+            isPaused = true;
+            return Deferred.succeed(reached, undefined).pipe(
+              Effect.andThen(Deferred.await(go)),
+              Effect.andThen(fs.rename(from, to)),
+            );
+          }
+          return fs.rename(from, to).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                if (to === path) {
+                  written.push({ outer: callsIn(path), inner: callsIn(part) });
+                }
+              }),
+            ),
+          );
+        },
+      })),
+    );
+    await Effect.gen(function* () {
+      const spending = yield* Spending;
+      yield* Effect.gen(function* () {
+        const first = yield* Effect.forkChild(request(spending));
+        yield* Deferred.await(reached);
+        const second = yield* Effect.forkChild(request(spending));
+        yield* Effect.sleep('20 millis');
+        yield* Deferred.succeed(go, undefined);
+        yield* Fiber.join(first);
+        yield* Fiber.join(second);
+      }).pipe(spending.savingTo(part), spending.savingTo(path));
+    }).pipe(
+      Effect.provide(Spending.layer),
+      Effect.provide(pausing),
+      Effect.provide(BunServices.layer),
+      Effect.runPromise,
+    );
+    expect(written.length).toBeGreaterThan(0);
+    for (const { outer, inner } of written) {
+      expect(outer).toBeLessThanOrEqual(inner);
+    }
+    expect(callsIn(part)).toBe(2);
   });
 });
 

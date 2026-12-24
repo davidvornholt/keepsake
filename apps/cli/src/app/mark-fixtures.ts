@@ -20,7 +20,6 @@ export const handedOver = async (id: string, overrides: object = {}) =>
       id,
       at: '2026-04-01T11:00:00Z',
       dollars: 0,
-      spentBefore: await spentSoFar(),
       marks: [],
       album: null,
       fulfilledAt: null,

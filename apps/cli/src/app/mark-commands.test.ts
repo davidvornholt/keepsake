@@ -88,37 +88,37 @@ describe('keepsake marks', () => {
 });
 
 describe('a hand-over', () => {
-  it('counts what was spent since against what was agreed', async () => {
+  it('counts what its own edits spent against what was agreed for it', async () => {
     await pickLisbon();
     await handedOver('order', { dollars: 1.5, album: ['A1', 'B'] });
-    await editLisbon('A1');
-    const spent = await spentSoFar();
+    await editLisbon('A1', '--budget', '1');
+    const before = await spentSoFar();
+    await editLisbon('B', '--budget', '1.5', '--hand-over', 'order');
+    const spent = (await spentSoFar()) - before;
+    expect(spent).toBeGreaterThan(0);
     const { agreedDollars } = await runOk('marks', 'lisbon');
     expect(agreedDollars).toBe(
-      Math.max(0, Math.round((1.5 - spent) * 100) / 100),
+      Math.max(0, Math.floor((1.5 - spent) * 100 + 1e-6) / 100),
     );
-    expect(agreedDollars).toBeLessThan(1.5);
   });
 
-  it('counts what was spent only against what was agreed before', async () => {
+  it('counts what was spent on one hand-over only against that one', async () => {
     await pickLisbon();
+    await editLisbon('B', 'C', '--budget', '2');
     await mark('one', notHandedOver);
     await mark('two', { ...notHandedOver, photo: 'C' });
-    const spend = (dollars: number) =>
-      Bun.write(
-        shootFile('spending.json'),
-        JSON.stringify({
-          model: { calls: 1, inputTokens: 0, outputTokens: 0, dollars },
-        }),
-      );
-    await spend(0);
     await handedOver('first', { dollars: 1, marks: ['one'] });
-    await spend(2);
     await handedOver('second', {
       at: '2026-04-01T12:00:00Z',
       dollars: 1,
       marks: ['two'],
     });
+    await Bun.write(
+      shootFile('hand-over-spending', 'first.json'),
+      JSON.stringify({
+        model: { calls: 1, inputTokens: 0, outputTokens: 0, dollars: 2 },
+      }),
+    );
     expect(await runOk('marks', 'lisbon')).toMatchObject({ agreedDollars: 1 });
   });
 

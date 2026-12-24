@@ -17,14 +17,19 @@ import {
   saveCarrying,
 } from './carrying.ts';
 import {
-  agreedDollars,
   isApproved,
   isEdited,
   isOrder,
   isStillChosen,
+  leftFor,
   unsettledOf,
 } from './hand-over.ts';
-import { modelForPhoto, readHandOvers, saveHandOver } from './handed.ts';
+import {
+  modelForPhoto,
+  payerOf,
+  readHandOvers,
+  saveHandOver,
+} from './handed.ts';
 import { changeUsedUp, takenOut } from './mark-answers.ts';
 import { answerMark, isWaiting, readMarks } from './marks.ts';
 import type { HandOverRecord, Mark } from './schemas.ts';
@@ -40,6 +45,8 @@ export type Step =
   | {
       readonly kind: 'editMark';
       readonly mark: Mark;
+      /** The hand-over that pays for the edit. */
+      readonly handOver: string;
       readonly budget: number;
       readonly imageModel: HandOverRecord['imageModel'];
       /** The id the edit notes what it came to under. */
@@ -145,19 +152,11 @@ export const stopped = Effect.fn('stopped')(function* (
   return end;
 });
 
-/** The hand-over a mark came with. */
-export const handOverOf = (files: ShootFiles, mark: Mark) =>
-  Effect.map(
-    readHandOvers(files),
-    (records) => records.find(({ marks }) => marks.includes(mark.id))?.id ?? '',
-  );
-
 type OrderedMark = { readonly mark: Mark; readonly record: HandOverRecord };
 
 /** Starts the edit of a mark, or goes on with one that was started. */
 const startMarkEdit = Effect.fn('startMarkEdit')(function* (
   files: ShootFiles,
-  known: Standings,
   carrying: Carrying,
   { mark, record }: OrderedMark,
 ) {
@@ -169,12 +168,14 @@ const startMarkEdit = Effect.fn('startMarkEdit')(function* (
   // An edit that ended before it was noted is noted from what it came to,
   // whatever is left of the money now.
   const operation = progress?.operation ?? null;
-  const budget = yield* agreedDollars(files, known);
+  const paying = payerOf(record, mark.photo);
+  const payer = (yield* readHandOvers(files)).find(({ id }) => id === paying);
+  const budget = payer === undefined ? 0 : yield* leftFor(files, payer);
   if (operation === null && budget <= 0) {
     return yield* stopped(files, carrying, {
       reason: changeUsedUp,
       needs: 'money',
-      handOver: record.id,
+      handOver: paying,
       photos: [mark.photo],
     });
   }
@@ -190,6 +191,7 @@ const startMarkEdit = Effect.fn('startMarkEdit')(function* (
     kind: 'editMark',
     imageModel: modelForPhoto(record, mark.photo),
     mark,
+    handOver: paying,
     budget,
     operation: given,
   } satisfies Step;
@@ -208,7 +210,7 @@ const planMark = Effect.fn('planMark')(function* (
     return yield* answered(files, carrying, mark, notDone(takenOut));
   }
   if (edited === null) {
-    return yield* startMarkEdit(files, known, carrying, { mark, record });
+    return yield* startMarkEdit(files, carrying, { mark, record });
   }
   if (!isDone) {
     yield* saveCarrying(files, carrying);
@@ -245,7 +247,7 @@ const planOrder = Effect.fn('planOrder')(function* (
     yield* saveCarrying(files, carrying);
     return { kind: 'publishOrder', handOver: order.id } satisfies Step;
   }
-  const budget = yield* agreedDollars(files, known);
+  const budget = yield* leftFor(files, order);
   if (budget <= 0) {
     return yield* stopped(files, carrying, {
       reason: usedUp(unedited.length),
@@ -385,18 +387,18 @@ export const stillOrdered = Effect.fn('stillOrdered')(function* (
 });
 
 /**
- * What is left now of what the owner agreed to pay, for an order that is
- * still open, from what was charged so far: nothing once it is through. Run
- * it under the shoot's lock, so an edit that ended after the runner planned
- * counts too.
+ * What is left now of what the owner agreed to pay for a hand-over that is
+ * still to be acted on, from what its edits were charged so far: nothing
+ * once it is through. Run it under the shoot's lock, so an edit that ended
+ * after the runner planned counts too.
  */
 export const allowanceOf = Effect.fn('allowanceOf')(function* (
   open: OpenShoot,
   handOver: string,
 ) {
   const known = yield* standingsOf(open);
-  const unsettled = yield* unsettledOf(open.files, known);
-  return unsettled.some((record) => record.id === handOver && isOrder(record))
-    ? yield* agreedDollars(open.files, known)
-    : 0;
+  const record = (yield* unsettledOf(open.files, known)).find(
+    ({ id }) => id === handOver,
+  );
+  return record === undefined ? 0 : yield* leftFor(open.files, record);
 });

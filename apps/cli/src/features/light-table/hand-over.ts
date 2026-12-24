@@ -4,7 +4,7 @@ import { defaultImageModel } from '../../shared/models.ts';
 import type { Standings } from '../../shared/standing.ts';
 import { exists, type ShootFiles } from '../../shared/store.ts';
 import { availableEditors } from './editors.ts';
-import { readHandOvers, saveHandOver, spentOn } from './handed.ts';
+import { payerOf, readHandOvers, saveHandOver, spentOn } from './handed.ts';
 import { isOpen, isWaiting, readMarks } from './marks.ts';
 import type { HandOver, HandOverRecord, Mark } from './schemas.ts';
 
@@ -118,6 +118,34 @@ export const agreeToMore = Effect.fn('agreeToMore')(function* (
 });
 
 /**
+ * Of what was handed over, the orders not through, those with a mark that
+ * has no answer yet, and the order that pays for such a mark's edit, as one
+ * wishing for a photo's first edit, even once that order is through.
+ */
+const stillToActOn = (
+  records: ReadonlyArray<HandOverRecord>,
+  marks: ReadonlyArray<Mark>,
+) => {
+  const waiting = new Map(
+    marks.filter(isWaiting).map((mark) => [mark.id, mark] as const),
+  );
+  const paying = new Set(
+    records.flatMap((record) =>
+      record.marks.flatMap((id) => {
+        const mark = waiting.get(id);
+        return mark === undefined ? [] : [payerOf(record, mark.photo)];
+      }),
+    ),
+  );
+  return records.filter(
+    (record) =>
+      isOrder(record) ||
+      paying.has(record.id) ||
+      record.marks.some((id) => waiting.has(id)),
+  );
+};
+
+/**
  * The hand-overs still to be acted on, oldest first: orders whose photos
  * aren't all in the album, and those with a mark that has no answer yet.
  * A mark of a photo that was taken out counts too, since it gets the answer
@@ -127,11 +155,9 @@ export const unsettledOf = Effect.fn('unsettledOf')(function* (
   files: ShootFiles,
   known: Standings,
 ) {
-  const waiting = new Set(
-    (yield* readMarks(files)).filter(isWaiting).map(({ id }) => id),
-  );
-  return (yield* handOversOf(files, known)).filter(
-    (record) => isOrder(record) || record.marks.some((id) => waiting.has(id)),
+  return stillToActOn(
+    yield* handOversOf(files, known),
+    yield* readMarks(files),
   );
 });
 
@@ -143,39 +169,31 @@ export const unsettledOf = Effect.fn('unsettledOf')(function* (
 export const roughlyUnsettled = Effect.fn('roughlyUnsettled')(function* (
   files: ShootFiles,
 ) {
-  const waiting = new Set(
-    (yield* readMarks(files)).filter(isWaiting).map(({ id }) => id),
-  );
-  return (yield* readHandOvers(files)).filter(
-    (record) => isOrder(record) || record.marks.some((id) => waiting.has(id)),
-  );
+  return stillToActOn(yield* readHandOvers(files), yield* readMarks(files));
+});
+
+/** What is left of what the owner agreed to pay for a hand-over. */
+export const leftFor = Effect.fn('leftFor')(function* (
+  files: ShootFiles,
+  { id, dollars }: HandOverRecord,
+) {
+  return downToCents(Math.max(0, dollars - (yield* spentOn(files, id))));
 });
 
 /**
  * What is left of what the owner agreed to pay for what is still to be
- * done. What was spent on the shoot counts against what was agreed before it,
- * oldest first, and never against what was agreed only later.
+ * done: of each hand-over, what was agreed for it less what its own edits
+ * spent.
  */
 export const agreedDollars = Effect.fn('agreedDollars')(function* (
   files: ShootFiles,
   known: Standings,
 ) {
-  const unsettled = yield* unsettledOf(files, known);
-  const [first] = unsettled;
-  if (first === undefined) {
-    return 0;
-  }
-  const atLast = unsettled.reduce(
-    (left, { spentBefore, dollars }) => ({
-      dollars:
-        Math.max(0, left.dollars - Math.max(0, spentBefore - left.spent)) +
-        dollars,
-      spent: Math.max(left.spent, spentBefore),
-    }),
-    { dollars: 0, spent: first.spentBefore },
+  const left = yield* Effect.forEach(
+    yield* unsettledOf(files, known),
+    (record) => leftFor(files, record),
   );
-  const spentSince = (yield* spentOn(files)) - atLast.spent;
-  return downToCents(Math.max(0, atLast.dollars - spentSince));
+  return inCents(left.reduce((sum, dollars) => sum + dollars, 0));
 });
 
 const keyOf = (ids: ReadonlyArray<string> | null) =>
@@ -192,13 +210,24 @@ const editorsFor = Effect.fn('editorsFor')(function* (
   marks: ReadonlyArray<Mark>,
   order: Effect.Success<ReturnType<typeof orderOf>>,
 ) {
-  // A wish for a first edit already on order uses that order's model, even
-  // when handed over with corrections for which the owner chose another.
+  // A wish for a first edit already on order is paid for by that order and
+  // uses its model, even when handed over with corrections for which the
+  // owner chose another.
   const wishes = yield* Effect.filter(marks, ({ photo }) =>
     order?.photos.includes(photo)
       ? Effect.map(isEdited(files, photo), (done) => !done)
       : Effect.succeed(false),
   );
+  const ordered =
+    order === null || wishes.length === 0
+      ? {}
+      : {
+          orderedWishes: {
+            handOver: order.id,
+            imageModel: order.imageModel,
+            photos: wishes.map(({ photo }) => photo),
+          },
+        };
   if (imageModel === null) {
     const choose = new Outdated({
       message: 'Choose an image model for the edits.',
@@ -211,7 +240,10 @@ const editorsFor = Effect.fn('editorsFor')(function* (
         return yield* choose;
       }
     }
-    return { imageModel: order?.imageModel ?? defaultImageModel };
+    return {
+      imageModel: order?.imageModel ?? defaultImageModel,
+      ...ordered,
+    };
   }
   if (!(yield* availableEditors).some(({ model }) => model === imageModel)) {
     return yield* new Outdated({
@@ -219,20 +251,7 @@ const editorsFor = Effect.fn('editorsFor')(function* (
         'The chosen image model is unavailable. Reload the page and check the sign-in.',
     });
   }
-  if (
-    order === null ||
-    order.imageModel === imageModel ||
-    wishes.length === 0
-  ) {
-    return { imageModel };
-  }
-  return {
-    imageModel,
-    orderedWishes: {
-      imageModel: order.imageModel,
-      photos: wishes.map(({ photo }) => photo),
-    },
-  };
+  return { imageModel, ...ordered };
 });
 
 /**
@@ -280,7 +299,6 @@ export const handOver = Effect.fn('handOver')(function* (
     id: crypto.randomUUID().replaceAll('-', '').slice(0, idLength),
     at,
     dollars: wanted.dollars,
-    spentBefore: yield* spentOn(files),
     marks: ids,
     album,
     fulfilledAt: null,

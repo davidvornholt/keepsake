@@ -2,7 +2,7 @@ import { Effect, FileSystem, Option } from 'effect';
 import { StoreFailed } from '../../shared/errors/errors.ts';
 import { SpendingRecord, totalDollars } from '../../shared/spending.ts';
 import { readJson, type ShootFiles, writeJson } from '../../shared/store.ts';
-import { HandOverRecord } from './schemas.ts';
+import { HandOverRecord, type Mark } from './schemas.ts';
 
 // What the owner handed over: a file for each time, written in one go.
 
@@ -14,6 +14,12 @@ export const modelForPhoto = (
     ? orderedWishes.imageModel
     : imageModel;
 
+/** The id of the hand-over that pays for the edit of a photo that came with this one. */
+export const payerOf = (
+  { id, orderedWishes }: HandOverRecord,
+  photo: string,
+) => (orderedWishes?.photos.includes(photo) ? orderedWishes.handOver : id);
+
 const extension = '.json';
 
 const storeFailed = (error: { readonly message: string }) =>
@@ -24,9 +30,12 @@ const storeFailed = (error: { readonly message: string }) =>
 const fileOf = (files: ShootFiles, id: string) =>
   `${files.handOvers}/${id}${extension}`;
 
-/** What was spent on the shoot so far. */
-export const spentOn = (files: ShootFiles) =>
-  Effect.map(readJson(SpendingRecord, files.spending), (record) =>
+/**
+ * What was spent on a hand-over so far, as the edits given its id noted it
+ * while they spent it.
+ */
+export const spentOn = (files: ShootFiles, id: string) =>
+  Effect.map(readJson(SpendingRecord, files.handOverSpending(id)), (record) =>
     Option.match(record, { onNone: () => 0, onSome: totalDollars }),
   );
 
@@ -58,3 +67,20 @@ export const readHandOvers = Effect.fn('readHandOvers')(function* (
 
 export const saveHandOver = (files: ShootFiles, record: HandOverRecord) =>
   writeJson(HandOverRecord, fileOf(files, record.id), record);
+
+/**
+ * The hand-over a mark came with, or the one that pays for its edit, such as
+ * the order of a photo whose first edit it wishes for.
+ */
+export const handOverOf = (
+  files: ShootFiles,
+  mark: Mark,
+  { isPaying }: { readonly isPaying: boolean } = { isPaying: false },
+) =>
+  Effect.map(readHandOvers(files), (records) => {
+    const record = records.find(({ marks }) => marks.includes(mark.id));
+    if (record === undefined) {
+      return '';
+    }
+    return isPaying ? payerOf(record, mark.photo) : record.id;
+  });
