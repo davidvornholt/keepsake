@@ -30,7 +30,7 @@ import {
   readHandOvers,
   saveHandOver,
 } from './handed.ts';
-import { changeUsedUp, takenOut } from './mark-answers.ts';
+import { changedButOut, changeUsedUp, takenOut } from './mark-answers.ts';
 import { answerMark, isWaiting, readMarks } from './marks.ts';
 import type { HandOverRecord, Mark } from './schemas.ts';
 import { leavingOf } from './wanted.ts';
@@ -207,7 +207,8 @@ const planMark = Effect.fn('planMark')(function* (
   const edited = progress?.edited ?? null;
   const isDone = edited !== null && (!edited.changed || progress?.published);
   if (!(isStillChosen(known)(mark) || isDone)) {
-    return yield* answered(files, carrying, mark, notDone(takenOut));
+    const note = edited?.changed === true ? changedButOut : takenOut;
+    return yield* answered(files, carrying, mark, notDone(note));
   }
   if (edited === null) {
     return yield* startMarkEdit(files, carrying, { mark, record });
@@ -348,7 +349,7 @@ export const plan = Effect.fn('plan')(function* (name: string) {
   const next = nextMark(yield* readMarks(files), unsettled);
   const order = unsettled.find(isOrder);
   // Nothing is edited or published of a photo whose taking out waits, so
-  // the runner waits for it to be done, and then goes on without the photo.
+  // the runner waits for it to be done or to fail.
   const leaving = yield* leavingOf(files);
   if (photosOfNext(known, next, order).some((photo) => leaving.has(photo))) {
     yield* saveCarrying(files, going);
