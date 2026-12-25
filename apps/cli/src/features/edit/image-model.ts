@@ -14,7 +14,7 @@ import type { Frame, Size } from '../../shared/pictures.ts';
 import { bytesOf } from '../../shared/prices.ts';
 import { type Paid, Spending } from '../../shared/spending.ts';
 import { toolBytes } from '../../shared/tools.ts';
-import { modelFrame, widestForGptImage } from './geometry.ts';
+import { gptImageFrame, gptImageSizes, type Sizes } from './geometry.ts';
 import {
   type Asking,
   type ImageEdit,
@@ -22,7 +22,7 @@ import {
   unreadable,
 } from './image-api/asking.ts';
 import { openAiAsking } from './image-api/openai.ts';
-import { geminiFrame, vertexAsking } from './image-api/vertex.ts';
+import { geminiFrame, geminiSizes, vertexAsking } from './image-api/vertex.ts';
 
 export type { ImageEdit } from './image-api/asking.ts';
 
@@ -241,6 +241,8 @@ export class ImageModel extends Context.Service<
      * Banana's do and GPT-Image's don't.
      */
     readonly timid: boolean;
+    /** The sizes it edits pictures at. */
+    readonly sizes: Sizes;
     /**
      * The frame it edits a picture of the given size in: the picture, or the
      * picture with grey on two sides in a shape it draws, so that nothing is
@@ -331,10 +333,9 @@ export class ImageModel extends Context.Service<
         return ImageModel.of({
           model,
           timid: name.provider === 'vertex',
-          frameOf:
-            name.provider === 'vertex'
-              ? geminiFrame
-              : (size) => modelFrame(size, widestForGptImage),
+          ...(name.provider === 'vertex'
+            ? { sizes: geminiSizes, frameOf: geminiFrame }
+            : { sizes: gptImageSizes, frameOf: gptImageFrame }),
           edit,
         });
       }),

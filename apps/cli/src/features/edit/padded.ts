@@ -92,12 +92,16 @@ export const paddingOf = (size: Size, made: Size): Frame | undefined => {
   };
 };
 
-/** Cuts a version back to the picture, unless it is already. */
+/**
+ * Cuts a version back to the picture, at its size, unless it is already. One
+ * saved for an image model with other sizes is scaled.
+ */
 const cutBack = Effect.fn('cutBack')(function* (version: string, size: Size) {
-  const frame = paddingOf(size, yield* sizeOf(version));
-  if (frame === undefined) {
+  const made = yield* sizeOf(version);
+  if (!isPadded(size, made)) {
     return;
   }
+  const frame = paddingOf(size, made) ?? { left: 0, top: 0, ...size };
   yield* atomically(version, (draft) =>
     cutOut(version, draft, {
       size: frame,

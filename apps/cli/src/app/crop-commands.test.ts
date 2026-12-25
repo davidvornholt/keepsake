@@ -95,30 +95,30 @@ describe('keepsake edit, a panorama', () => {
     {
       shape: 'wide',
       camera: '12000 2000',
-      input: '3840x640!',
+      input: '5440x907!',
       edited: '16:9 4K',
       edges: 'top and bottom edges',
-      grey: '3840x2160+0-760',
-      kept: '3840x640+0+760',
+      grey: '5440x3060+0-1076',
+      kept: '5440x907+0+1076',
     },
     {
       shape: 'tall',
       camera: '2000 12000',
-      input: '640x3840!',
+      input: '907x5440!',
       edited: '9:16 4K',
       edges: 'left and right edges',
-      grey: '2160x3840-760+0',
-      kept: '640x3840+760+0',
+      grey: '3060x5440-1076+0',
+      kept: '907x5440+1076+0',
     },
     // Gemini draws 3:2 nearest to 16:10, and would stretch it to that.
     {
       shape: '16:10',
       camera: '6000 3750',
-      input: '3632x2272!',
+      input: '4992x3120!',
       edited: '3:2 4K',
       edges: 'top and bottom edges',
-      grey: '3632x2421+0-74',
-      kept: '3632x2272+0+74',
+      grey: '4992x3328+0-104',
+      kept: '4992x3120+0+104',
     },
   ])(
     'edits all of a $shape one with grey beside it, which it cuts away again',
@@ -163,7 +163,7 @@ describe('keepsake edit, a panorama', () => {
   it('pays once for versions it couldn’t cut back the first time', async () => {
     fakeTools.cameraSize = '12000 2000';
     await pickLisbon();
-    const kept = '3840x640+0+760';
+    const kept = '5440x907+0+1076';
     let cuts = 0;
     fakeTools.pause = ({ args }) => {
       cuts += args.includes(kept) ? 1 : 0;

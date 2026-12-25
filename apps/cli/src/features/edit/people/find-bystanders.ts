@@ -2,6 +2,7 @@ import { Effect, Schema } from 'effect';
 import { coverage, tidyBox, wholePicture } from '../../../shared/boxes.ts';
 import { Box, type Person } from '../../../shared/domain.ts';
 import { Vision } from '../../../shared/vision.ts';
+import { fineness } from '../geometry.ts';
 import { inParts, inPhoto } from '../parts.ts';
 import { withoutUnwanted } from '../removals.ts';
 import { shareOn } from './outline.ts';
@@ -55,7 +56,7 @@ export const findBystanders = Effect.fn('findBystanders')(function* (
       (box) =>
         coverage(box) > 0 &&
         coverage(box) <= most &&
-        (box.bottom - box.top) * size.height >= leastHeight &&
+        (box.bottom - box.top) * size.height >= leastHeight * fineness(size) &&
         kept.every((person) => shareOn(person, box) < samePerson),
     );
 });

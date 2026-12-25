@@ -3,11 +3,12 @@ import { aspectNames, ratioOf } from '../../shared/domain.ts';
 import {
   editableSize,
   exactFrame,
+  fineness,
   fitAspect,
-  modelFrame,
+  gptImageFrame,
+  gptImageSizes,
   outOf,
   outputSize,
-  widestForGptImage,
   within,
 } from './geometry.ts';
 
@@ -116,6 +117,7 @@ describe('outputSize', () => {
     const { width, height } = outputSize(
       fitAspect(everything, camera, aspect),
       camera,
+      gptImageSizes,
     );
     expect(width % 16).toBe(0);
     expect(height % 16).toBe(0);
@@ -151,17 +153,17 @@ describe('outputSize', () => {
       { width: 12, height: 3840 },
     ],
   ])('keeps all of a panorama of %o in its shape', (panorama, size) => {
-    expect(outputSize(everything, panorama)).toEqual(size);
+    expect(outputSize(everything, panorama, gptImageSizes)).toEqual(size);
   });
 });
 
-describe('modelFrame', () => {
+describe('gptImageFrame', () => {
   it.each([
     { width: 3840, height: 2560 },
     { width: 3840, height: 1280 },
     { width: 1280, height: 3840 },
   ])('is a picture of %o that the model makes itself', (size) => {
-    expect(modelFrame(size, widestForGptImage)).toEqual({
+    expect(gptImageFrame(size)).toEqual({
       left: 0,
       top: 0,
       ...size,
@@ -194,15 +196,15 @@ describe('modelFrame', () => {
       { left: -4, top: 0, width: 1296, height: 3840 },
     ],
   ])('adds as much grey to %o as the model needs', (size, frame) => {
-    expect(modelFrame(size, widestForGptImage)).toEqual(frame);
+    expect(gptImageFrame(size)).toEqual(frame);
   });
 
   it('makes a frame the model takes of any panorama', () => {
     for (let height = 1; height <= 1280; height += 1) {
-      const { width, height: frameHeight } = modelFrame(
-        { width: 3840, height },
-        widestForGptImage,
-      );
+      const { width, height: frameHeight } = gptImageFrame({
+        width: 3840,
+        height,
+      });
       expect(frameHeight % 16).toBe(0);
       expect(width / frameHeight).toBeLessThanOrEqual(3);
       expect(frameHeight - height).toBeLessThan(1280);
@@ -221,12 +223,12 @@ describe('editableSize', () => {
       { width: 12, height: 3840 },
     ],
   ])('keeps the shape of a long panorama of %o', (panorama, size) => {
-    expect(editableSize(panorama)).toEqual(size);
+    expect(editableSize(panorama, gptImageSizes)).toEqual(size);
   });
 
   it('is a picture’s own if the model makes it', () => {
     const own = { width: 3520, height: 2352 };
-    expect(editableSize(own)).toEqual(own);
+    expect(editableSize(own, gptImageSizes)).toEqual(own);
   });
 
   it.each([
@@ -234,7 +236,7 @@ describe('editableSize', () => {
     { width: 2523, height: 1677 },
     { width: 7008, height: 4672 },
   ])('has the shape of any other picture: %o', (size) => {
-    const { width, height } = editableSize(size);
+    const { width, height } = editableSize(size, gptImageSizes);
     expect(width % 16).toBe(0);
     expect(height % 16).toBe(0);
     expect(width * height).toBeGreaterThan(8_000_000);
@@ -244,10 +246,26 @@ describe('editableSize', () => {
   });
 });
 
+describe('fineness', () => {
+  it('is how much finer a picture is than the largest of GPT-Image', () => {
+    expect(fineness({ width: 7680, height: 4320 })).toBe(2);
+    expect(fineness({ width: 3840, height: 2160 })).toBe(1);
+  });
+
+  it('counts the longer side of a panorama, which GPT-Image limits first', () => {
+    expect(fineness({ width: 7680, height: 2560 })).toBe(2);
+    expect(fineness({ width: 1280, height: 3840 })).toBe(1);
+  });
+
+  it('is 1 for a smaller picture', () => {
+    expect(fineness({ width: 1000, height: 800 })).toBe(1);
+  });
+});
+
 describe('exactFrame', () => {
   it('has the shape of the output and stays inside the crop', () => {
     const almost = { left: 0, top: 0, right: 1, bottom: 0.999 };
-    const output = outputSize(almost, camera);
+    const output = outputSize(almost, camera, gptImageSizes);
     const frame = exactFrame(almost, camera, output);
     expect(frame.width / frame.height).toBeCloseTo(
       output.width / output.height,
@@ -261,14 +279,22 @@ describe('exactFrame', () => {
   it('takes every pixel of the whole photo', () => {
     const panorama = { width: 12_345, height: 2048 };
     expect(
-      exactFrame(everything, panorama, outputSize(everything, panorama)),
+      exactFrame(
+        everything,
+        panorama,
+        outputSize(everything, panorama, gptImageSizes),
+      ),
     ).toEqual({ left: 0, top: 0, ...panorama });
   });
 
   it.each(aspectNames)('is never a pixel outside a %s crop', (aspect) => {
     const corner = { left: 0.71, top: 0.67, right: 1, bottom: 1 };
     const crop = fitAspect(corner, camera, aspect);
-    const frame = exactFrame(crop, camera, outputSize(crop, camera));
+    const frame = exactFrame(
+      crop,
+      camera,
+      outputSize(crop, camera, gptImageSizes),
+    );
     expect(frame.left + frame.width).toBeLessThanOrEqual(camera.width);
     expect(frame.top + frame.height).toBeLessThanOrEqual(camera.height);
   });

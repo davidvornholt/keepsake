@@ -1,6 +1,10 @@
 import { Effect, Schema } from 'effect';
 import { HttpClientRequest } from 'effect/http';
-import { aspectNames, ratioOf } from '../../../shared/domain.ts';
+import {
+  type AspectName,
+  aspectNames,
+  ratioOf,
+} from '../../../shared/domain.ts';
 import {
   ModelFailed,
   PhotoRefused,
@@ -8,6 +12,7 @@ import {
 } from '../../../shared/errors/errors.ts';
 import type { Frame, Size } from '../../../shared/pictures.ts';
 import type { Usage } from '../../../shared/prices.ts';
+import type { Sizes } from '../geometry.ts';
 import { type Asking, isPassing, type Reached, unreadable } from './asking.ts';
 
 /** The nearest of the shapes keepsake crops to, which Gemini all draws. */
@@ -16,6 +21,22 @@ const shapeOf = ({ width, height }: Size) => {
   const distance = (aspect: (typeof aspectNames)[number]) =>
     Math.abs(Math.log(ratioOf(aspect)) - ratio);
   return [...aspectNames].sort((a, b) => distance(a) - distance(b))[0] ?? '1:1';
+};
+
+/**
+ * What Gemini draws at 4K. It draws 8K only by enlarging a finished picture
+ * without a prompt, which keepsake doesn't ask for.
+ */
+const fourK: Record<AspectName, Size> = {
+  '1:1': { width: 4096, height: 4096 },
+  '2:3': { width: 3328, height: 4992 },
+  '3:2': { width: 4992, height: 3328 },
+  '3:4': { width: 3504, height: 4672 },
+  '4:3': { width: 4672, height: 3504 },
+  '4:5': { width: 3634, height: 4544 },
+  '5:4': { width: 4544, height: 3634 },
+  '9:16': { width: 3060, height: 5440 },
+  '16:9': { width: 5440, height: 3060 },
 };
 
 /** A shape this far off Gemini's can be drawn in it without being seen. */
@@ -29,7 +50,8 @@ const half = 2;
  * otherwise be stretched to.
  */
 export const geminiFrame = ({ width, height }: Size): Frame => {
-  const ratio = ratioOf(shapeOf({ width, height }));
+  const drawn = fourK[shapeOf({ width, height })];
+  const ratio = drawn.width / drawn.height;
   if (Math.abs(width / height / ratio - 1) <= unseen) {
     return { left: 0, top: 0, width, height };
   }
@@ -41,6 +63,38 @@ export const geminiFrame = ({ width, height }: Size): Frame => {
     width: frameWidth,
     height: frameHeight,
   };
+};
+
+/** A shape this far off Gemini's is edited in it without grey beside it. */
+const tolerance = 0.006;
+
+/**
+ * The sizes Gemini edits pictures at: exactly those it draws, or for
+ * another shape as much of the nearest of them as it fills.
+ */
+export const geminiSizes: Sizes = {
+  largest: (ratio) => {
+    const shape = shapeOf({ width: ratio, height: 1 });
+    const drawn = fourK[shape];
+    const off = ratio / ratioOf(shape);
+    if (Math.abs(off - 1) <= tolerance) {
+      return drawn;
+    }
+    return off > 1
+      ? {
+          width: drawn.width,
+          height: Math.max(1, Math.round(drawn.width / ratio)),
+        }
+      : {
+          width: Math.max(1, Math.round(drawn.height * ratio)),
+          height: drawn.height,
+        };
+  },
+  makes: (size) => {
+    const frame = geminiFrame(size);
+    const drawn = fourK[shapeOf(size)];
+    return frame.width <= drawn.width && frame.height <= drawn.height;
+  },
 };
 
 // Gemini's sizes by the longest side they have at least. keepsake asks for

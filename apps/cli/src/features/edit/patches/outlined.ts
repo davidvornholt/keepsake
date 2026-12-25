@@ -1,4 +1,5 @@
 import type { Frame, Raster, Size } from '../../../shared/pictures.ts';
+import { fineness } from '../geometry.ts';
 import { matteBetween } from '../people/matte.ts';
 import { pixelsWhere } from '../people/spread.ts';
 import { distanceFrom } from '../pixels/frames.ts';
@@ -158,7 +159,7 @@ export const outlined = (
 ): Part => {
   const { frame, exact, shift, room } = patch.place;
   const scale = Math.max(1, Math.max(exact.width, exact.height) / boxSide);
-  if (scale > mostScale) {
+  if (scale > mostScale * fineness(original)) {
     return part;
   }
   const size = {

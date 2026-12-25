@@ -1,10 +1,10 @@
 import { Effect, Schema } from 'effect';
 import { coverage, tidyBox } from '../../shared/boxes.ts';
 import { Box } from '../../shared/domain.ts';
-import { frameOf, rendered, sizeOf } from '../../shared/pictures.ts';
+import { rendered, sizeOf } from '../../shared/pictures.ts';
 import { type Piece, Vision } from '../../shared/vision.ts';
 import { aboutBeyond } from './beyond.ts';
-import { inPhoto, partsOf } from './parts.ts';
+import { closeUp, inPhoto, partsOf } from './parts.ts';
 import { aboutRemoved, aboutWish } from './removals.ts';
 
 const wholeSide = 1024;
@@ -77,11 +77,9 @@ export const inspect = Effect.fn('inspect')(function* (
     Effect.gen(function* () {
       return [
         `Part ${index + 1}, original:`,
-        yield* rendered(files.original, {
-          frame: frameOf(part, originalSize),
-        }),
+        yield* closeUp(files.original, part, originalSize),
         `Part ${index + 1}, edit:`,
-        yield* rendered(files.version, { frame: frameOf(part, size) }),
+        yield* closeUp(files.version, part, size),
       ] satisfies Array<Piece>;
     }),
   );

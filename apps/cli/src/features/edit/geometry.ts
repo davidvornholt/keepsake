@@ -102,13 +102,21 @@ export const outOf = (box: Box, crop: Box): Box => {
   };
 };
 
-// What the image model takes: both sides multiples of 16, the longer one at
-// most 3840 pixels and, for GPT-Image, at most 3 times the shorter one, and at
-// most 8,294,400 pixels in all.
+/** The sizes an image model edits pictures at. */
+export type Sizes = {
+  /** The largest it makes for a picture of that width to height. */
+  readonly largest: (ratio: number) => Size;
+  /** Whether it makes a picture of this size as it is. */
+  readonly makes: (size: Size) => boolean;
+};
+
+// What GPT-Image takes: both sides multiples of 16, the longer one at most
+// 3840 pixels and at most 3 times the shorter one, and at most 8,294,400
+// pixels in all.
 const step = 16;
 const longestSide = 3840;
 /** How many times its shorter side GPT-Image draws the longer one at most. */
-export const widestForGptImage = 3;
+const widest = 3;
 const mostPixels = 8_294_400;
 /** A shape this far off the wanted one can't be told from it. */
 const tolerance = 0.006;
@@ -116,14 +124,26 @@ const tolerance = 0.006;
 const fits = ({ width, height }: Size): boolean =>
   Math.max(width, height) <= longestSide && width * height <= mostPixels;
 
+/**
+ * How many times a picture's sides are those of the largest one GPT-Image
+ * makes in its shape, at least 1. Limits in pixels were tried out on pictures
+ * of that size.
+ */
+export const fineness = ({ width, height }: Size): number =>
+  Math.max(
+    1,
+    Math.max(width, height) / longestSide,
+    Math.sqrt((width * height) / mostPixels),
+  );
+
 const stepsFor = (length: number): number => Math.ceil(length / step) * step;
 
 /**
- * The frame the image model edits a picture of the given size in: the picture
+ * The frame GPT-Image edits a picture of the given size in: the picture
  * itself, or, when it is longer than the model's widest shape, the picture
  * with as much grey on both sides as that takes.
  */
-export const modelFrame = ({ width, height }: Size, widest: number): Frame => {
+export const gptImageFrame = ({ width, height }: Size): Frame => {
   const frameWidth = Math.max(stepsFor(width), stepsFor(height / widest));
   const frameHeight = Math.max(stepsFor(height), stepsFor(width / widest));
   return {
@@ -136,7 +156,7 @@ export const modelFrame = ({ width, height }: Size, widest: number): Frame => {
 
 /**
  * The size a picture of that width to height is edited at: the largest the
- * image model makes in its shape. A shape so long that sides in steps of 16
+ * model makes in its shape. A shape so long that sides in steps of 16
  * can't come close to it in a large size has its short side to the pixel
  * instead, and grey around it.
  */
@@ -162,24 +182,28 @@ const largestSize = (ratio: number): Size => {
     ratio >= 1
       ? { width: longestSide, height: short }
       : { width: short, height: longestSide };
-  return fits(modelFrame(long, widestForGptImage)) &&
+  return fits(gptImageFrame(long)) &&
     Math.max(best.width, best.height) < longestSide
     ? long
     : best;
 };
 
+export const gptImageSizes: Sizes = {
+  largest: largestSize,
+  makes: (size) =>
+    size.width % step === 0 && size.height % step === 0 && fits(size),
+};
+
 /** The size a crop is edited at, as large as the image model makes its shape. */
-export const outputSize = (box: Box, size: Size): Size =>
-  largestSize(
+export const outputSize = (box: Box, size: Size, { largest }: Sizes): Size =>
+  largest(
     ((box.right - box.left) * size.width) /
       ((box.bottom - box.top) * size.height),
   );
 
 /** The size a picture is edited at, its own if it can be. */
-export const editableSize = (size: Size): Size =>
-  size.width % step === 0 && size.height % step === 0 && fits(size)
-    ? size
-    : largestSize(size.width / size.height);
+export const editableSize = (size: Size, { largest, makes }: Sizes): Size =>
+  makes(size) ? size : largest(size.width / size.height);
 
 const isWholePicture = (box: Box): boolean =>
   box.left === 0 && box.top === 0 && box.right === 1 && box.bottom === 1;
