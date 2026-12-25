@@ -9,12 +9,17 @@ import {
 } from 'bun:test';
 import { appendFileSync, existsSync, readdirSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { BunServices } from '@effect/platform-bun';
+import { ConfigProvider, Effect, Semaphore } from 'effect';
 import {
   changeUsedUp,
   takenOut,
 } from '../features/light-table/mark-answers.ts';
+import { makeRunner } from '../features/light-table/runner.ts';
 import { inImmich, publishLisbon } from './choice-fixtures.ts';
 import {
+  fake,
   runOk,
   setUp,
   shootFile,
@@ -22,8 +27,13 @@ import {
   tearDown,
 } from './command-fixtures.ts';
 import { fakeModels, freeChatUsage } from './fake-models.ts';
-import { fakeTools } from './fake-tools.ts';
-import { handOver, marksOf, whileServing } from './light-table-fixtures.ts';
+import { fakeTools, fakeToolsLayer } from './fake-tools.ts';
+import {
+  eventually,
+  handOver,
+  marksOf,
+  whileServing,
+} from './light-table-fixtures.ts';
 import { whileHeld } from './lock-fixtures.ts';
 import {
   answeredOf,
@@ -202,6 +212,41 @@ describe('a change mark that runs out of money', () => {
       'An earlier attempt failed: A leg of it is left.',
     );
     expect(marks[0].answer?.note).toContain('A leg of it is left');
+  });
+});
+
+describe('a runner that is started', () => {
+  it('works on the shoot before it gets to take its lock', async () => {
+    await publishLisbon();
+    // Otherwise the page says that nothing works on what was just handed
+    // over, until the runner's fiber runs, which a loaded machine delays.
+    const [justStarted, through] = await Effect.runPromise(
+      Effect.gen(function* () {
+        const runner = yield* makeRunner(['keepsake'], Semaphore.makeUnsafe(1));
+        yield* runner.start('lisbon');
+        const isWorking = runner.isWorking('lisbon');
+        yield* Effect.promise(() =>
+          eventually(
+            async () => runner.isWorking('lisbon'),
+            (working) => !working,
+          ),
+        );
+        return [isWorking, !runner.isWorking('lisbon')];
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(fakeToolsLayer),
+        Effect.provide(BunServices.layer),
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromDotEnvContents(
+              `HOME=${fake.home}\nXDG_DATA_HOME=${join(fake.home, 'data')}`,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(justStarted).toBe(true);
+    expect(through).toBe(true);
   });
 });
 
