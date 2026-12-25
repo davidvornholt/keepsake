@@ -30,6 +30,10 @@ const prices: ReadonlyMap<string, Price> = new Map([
   // With `high` detail a picture takes at most 1445 tokens by tiles, or
   // 1536 patches times up to 2.46 for models that count patches.
   [
+    'gpt-6.3-astra',
+    { input: 8, output: 40, most: { picture: 6000, output: 6000 } },
+  ],
+  [
     'gpt-6-astra',
     { input: 10, output: 50, most: { picture: 6000, output: 6000 } },
   ],

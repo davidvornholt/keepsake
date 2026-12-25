@@ -36,7 +36,7 @@ const aboutBurst = (command: string) => {
 const cull = (model: string) => runOk('cull', 'lisbon', '--model', model);
 
 describe('claude models', () => {
-  const opus = 'claude/claude-opus-5-5';
+  const opus = 'claude/claude-opus-5-6';
 
   it('judge photos on the subscription, without costing money', async () => {
     fakeTools.assistant = () =>
@@ -50,7 +50,7 @@ describe('claude models', () => {
     });
     const verdict = await shootJson(
       'verdicts',
-      'claude--claude-opus-5-5',
+      'claude--claude-opus-5-6',
       'B.json',
     );
     expect(verdict).toMatchObject({ best: ['B'], score: 8, model: opus });
