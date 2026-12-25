@@ -10,7 +10,10 @@ import {
 import { join } from 'node:path';
 import { BunServices } from '@effect/platform-bun';
 import { ConfigProvider, Duration, Effect } from 'effect';
-import { takenOut } from '../features/light-table/mark-answers.ts';
+import {
+  changedButOut,
+  takenOut,
+} from '../features/light-table/mark-answers.ts';
 import { withChoice } from '../shared/lock.ts';
 import { shootFiles } from '../shared/store.ts';
 import { choose, inImmich, publishLisbon, settled } from './choice-fixtures.ts';
@@ -174,7 +177,7 @@ describe('a marked photo taken out just before its change is published', () => {
     expect(race.uploads()).toEqual([]);
     expect(mark.answer).toMatchObject({
       outcome: 'not-done',
-      note: 'It was changed, but you took the photo out meanwhile, so it isn’t in the album.',
+      note: changedButOut,
     });
   });
 });
