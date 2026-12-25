@@ -130,9 +130,9 @@ const extraCost = (stop: Stop, unsettled: ReadonlyArray<HandOverRecord>) => {
 /**
  * How what was handed over goes, as the page shows it: whether a server
  * holds the shoot's runner lock and works on it now, which `isWorking` says
- * for this server, and what waits for the owner. What is still to be done
- * while nothing works on it and nothing says why waits for the owner too, so
- * the page never says it is being done.
+ * for this server from the moment it starts its runner, and what waits for
+ * the owner. What is still to be done while nothing works on it and nothing
+ * says why waits for the owner too, so the page never says it is being done.
  */
 export const carryingOf = Effect.fn('carryingOf')(function* (
   files: ShootFiles,
