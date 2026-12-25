@@ -1,11 +1,12 @@
 // What the owner is told about a mark, from what keepsake found while it acted
 // on it, without asking a model for the words.
 
-export const takenOut =
-  'You took the photo out, so it wasn’t changed and isn’t in the album.';
+// These don't say whether the photo is in an album, because an earlier album
+// the shoot was published to can still have it.
+export const takenOut = 'You took the photo out, so it wasn’t changed.';
 
 export const changedButOut =
-  'It was changed, but you took the photo out meanwhile, so it isn’t in the album.';
+  'It was changed, but you took the photo out meanwhile, so the change wasn’t published.';
 
 /** Why a change waits for the owner to pay more. */
 export const changeUsedUp =
