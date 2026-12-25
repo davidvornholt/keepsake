@@ -62,6 +62,15 @@ describe('geminiSizes', () => {
       { width: 6000, height: 3750 },
       { width: 4992, height: 3120 },
     ],
+    // Gemini's 5:4 is a little wider than 5:4.
+    [
+      { width: 1280, height: 1000 },
+      { width: 4544, height: 3550 },
+    ],
+    [
+      { width: 1000, height: 1280 },
+      { width: 3550, height: 4544 },
+    ],
     [
       { width: 10_000, height: 1 },
       { width: 5440, height: 1 },

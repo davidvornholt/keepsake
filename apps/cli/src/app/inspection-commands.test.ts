@@ -91,6 +91,25 @@ const finishedFrom = () =>
     .filter(({ command }) => command === 'magick')
     .map(({ args }) => args[0]);
 
+const inspectedPicture = /\/(?:input\.jpeg|version-\d+(?:-kept)?\.png)$/u;
+
+describe('the close-ups of an inspection', () => {
+  it('sends no close-up larger than vision models are asked to take', async () => {
+    await pickLisbon();
+    await editLisbon('B');
+    const closeUps = fakeTools.runs.filter(
+      ({ args }) =>
+        inspectedPicture.test(args[0] ?? '') &&
+        args.includes('-extent') &&
+        args.at(-1) === 'jpg:-',
+    );
+    expect(closeUps.some(({ args }) => args[0]?.endsWith('.png'))).toBe(true);
+    for (const { args } of closeUps) {
+      expect(args).toContain('-resize');
+    }
+  });
+});
+
 describe('keepsake edit, looking closely', () => {
   it('puts back what few notice too', async () => {
     await pickLisbon();

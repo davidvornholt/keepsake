@@ -45,6 +45,10 @@ export const inPhoto = (part: Box, box: Box): Box => {
   };
 };
 
+/** Part of a picture as a model looks at it closely. */
+export const closeUp = (file: string, part: Box, size: Size) =>
+  rendered(file, { frame: frameOf(part, size), longSide: mostPartSide });
+
 /** A photo as a model sees it when nothing small may be missed. */
 export const inParts = Effect.fn('inParts')(function* (
   file: string,
@@ -54,7 +58,7 @@ export const inParts = Effect.fn('inParts')(function* (
   const size = yield* sizeOf(file);
   const parts = [...partsOf(size), ...marked];
   const pictures = yield* Effect.forEach(parts, (part) =>
-    rendered(file, { frame: frameOf(part, size), longSide: mostPartSide }),
+    closeUp(file, part, size),
   );
   const pieces: ReadonlyArray<Piece> = [
     'The photo:',

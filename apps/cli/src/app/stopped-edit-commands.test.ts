@@ -124,7 +124,9 @@ describe('an edit with Nano Banana that was stopped', () => {
     expect(await shootJson('edits', 'B', 'attempt-1.json')).toEqual([1, 3]);
     expect(await shootJson('edits', 'B', 'attempt-2.json')).toEqual([4]);
   });
+});
 
+describe('an edit that goes on with another image model', () => {
   it('sends a picture of the size the image model it goes on with makes', async () => {
     // The picture written for Nano Banana is found as large as it was made.
     fakeTools.cameraSize = '4992 3328';
@@ -144,6 +146,24 @@ describe('an edit with Nano Banana that was stopped', () => {
     fakeModels.editAnswer = undefined;
     await editLisbon('B', '--image-model', 'openai/gpt-image-2.6-sunburst');
     expect(sizesWritten().slice(0, 2)).toEqual(['4992x3328!', '3520x2352!']);
+  });
+
+  it('scales a version that was saved for an image model with other sizes', async () => {
+    fakeTools.cameraSize = '4672 4672';
+    await pickLisbon();
+    const versions = [versionFile(1), versionFile(2)];
+    await Promise.all(
+      versions.map((version) => Bun.write(version, 'a png#size=2880 2880')),
+    );
+    await editLisbon('B', '--image-model', nanoBanana);
+    expect(fakeModels.edits).toHaveLength(0);
+    for (const version of versions) {
+      const scaled = fakeTools.runs.find(
+        ({ args }) =>
+          args[0] === version && args.at(-1)?.endsWith('png') === true,
+      );
+      expect(scaled?.args).toContain('4096x4096!');
+    }
   });
 
   it('cuts a version back from the frame another image model made it in', async () => {

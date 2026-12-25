@@ -252,6 +252,11 @@ describe('fineness', () => {
     expect(fineness({ width: 3840, height: 2160 })).toBe(1);
   });
 
+  it('counts the longer side of a panorama, which GPT-Image limits first', () => {
+    expect(fineness({ width: 7680, height: 2560 })).toBe(2);
+    expect(fineness({ width: 1280, height: 3840 })).toBe(1);
+  });
+
   it('is 1 for a smaller picture', () => {
     expect(fineness({ width: 1000, height: 800 })).toBe(1);
   });

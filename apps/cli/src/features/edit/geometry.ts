@@ -125,12 +125,16 @@ const fits = ({ width, height }: Size): boolean =>
   Math.max(width, height) <= longestSide && width * height <= mostPixels;
 
 /**
- * How many times finer than the largest picture GPT-Image makes a picture
- * shows the same, or 1 when it isn't. What is measured in pixels of a picture
- * was tried out on pictures of that size.
+ * How many times a picture's sides are those of the largest one GPT-Image
+ * makes in its shape, at least 1. Limits in pixels were tried out on pictures
+ * of that size.
  */
 export const fineness = ({ width, height }: Size): number =>
-  Math.max(1, Math.sqrt((width * height) / mostPixels));
+  Math.max(
+    1,
+    Math.max(width, height) / longestSide,
+    Math.sqrt((width * height) / mostPixels),
+  );
 
 const stepsFor = (length: number): number => Math.ceil(length / step) * step;
 

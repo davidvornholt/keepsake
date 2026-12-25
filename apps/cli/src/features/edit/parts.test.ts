@@ -11,10 +11,21 @@ describe('partsOf', () => {
     expect(parts[5]).toMatchObject({ right: 1, bottom: 1 });
   });
 
-  it('has as many parts for a finer picture of the same', () => {
-    expect(partsOf({ width: 4992, height: 3328 })).toEqual(
-      partsOf({ width: 3520, height: 2352 }),
-    );
+  it.each([
+    [
+      { width: 4992, height: 3328 },
+      { width: 3520, height: 2352 },
+    ],
+    [
+      { width: 5440, height: 1813 },
+      { width: 3840, height: 1280 },
+    ],
+    [
+      { width: 1813, height: 5440 },
+      { width: 1280, height: 3840 },
+    ],
+  ])('has the same parts for %o as for %o', (finer, size) => {
+    expect(partsOf(finer)).toEqual(partsOf(size));
   });
 
   it('leaves a small photo whole', () => {
