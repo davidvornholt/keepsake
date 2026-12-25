@@ -2,17 +2,10 @@ import { Effect, Option } from 'effect';
 import { EditRecord } from '../../shared/domain.ts';
 import { digestOf, readJson, type ShootFiles } from '../../shared/store.ts';
 import type { Called } from './calls.ts';
-import {
-  answered,
-  forgetOperation,
-  notDone,
-  type Step,
-  stopped,
-  versionOf,
-} from './carry-out.ts';
+import { forgetOperation, type Step, stopped, versionOf } from './carry-out.ts';
 import { type Carrying, type Progress, saveCarrying } from './carrying.ts';
 import { handOverOf } from './handed.ts';
-import { answerFor, changeUsedUp, takenOut } from './mark-answers.ts';
+import { answerFor, changeUsedUp } from './mark-answers.ts';
 import { editOrder, publishOrder } from './order-steps.ts';
 import type { Mark } from './schemas.ts';
 import {
@@ -26,9 +19,6 @@ import {
 import { isStillWanted } from './wanted.ts';
 
 // Carries out one step with a keepsake command, and notes what came of it.
-
-const changedButOut =
-  'It was changed, but you took the photo out meanwhile, so it isn’t in the album.';
 
 const changedSince =
   'The photo was edited again after this change was made, so it isn’t put into the album. Go on to make the change again.';
@@ -143,17 +133,21 @@ const recordMarkEdit = Effect.fn('recordMarkEdit')(function* (
     typeof edited === 'string'
       ? edited
       : edited.failed.find((one) => one.photo === photo)?.reason;
-  if (failed !== undefined) {
-    // `edit --mark` reads the album first, so this knows of a photo taken
-    // out, and of one whose taking out waits.
-    yield* (yield* isStillWanted(open, photo))
-      ? markStopped(files, carrying, mark, {
-          reason: `Changing the photo failed: ${failed}`,
-          needs: 'retry',
-        })
-      : answered(files, carrying, mark, notDone(takenOut));
-  } else if (typeof edited !== 'string' && edited.takenOut?.includes(photo)) {
-    yield* answered(files, carrying, mark, notDone(takenOut));
+  // `edit --mark` reads the album first, so this knows of a photo taken
+  // out, and of one whose taking out waits. The plan answers for such a
+  // photo once Immich took it out, or edits it again when that failed.
+  const isTakenOut =
+    typeof edited !== 'string' && edited.takenOut?.includes(photo) === true;
+  if (
+    isTakenOut ||
+    (failed !== undefined && !(yield* isStillWanted(open, photo)))
+  ) {
+    yield* saveCarrying(files, withEdit(carrying, mark, null));
+  } else if (failed !== undefined) {
+    yield* markStopped(files, carrying, mark, {
+      reason: `Changing the photo failed: ${failed}`,
+      needs: 'retry',
+    });
   } else if (typeof edited !== 'string' && edited.overBudget.includes(photo)) {
     // Still to be made with its wish, once the owner pays more.
     yield* markStopped(files, carrying, mark, {
@@ -187,14 +181,16 @@ const recordMarkPublish = Effect.fn('recordMarkPublish')(function* (
     return;
   }
   if (called.kind === 'failed') {
-    yield* (yield* isStillWanted(open, mark.photo))
-      ? stopped(files, carrying, {
-          reason: `Putting the changed photo into the album failed: ${called.message}`,
-          needs: 'retry',
-          handOver: yield* handOverOf(files, mark),
-          photos: [mark.photo],
-        })
-      : answered(files, carrying, mark, notDone(changedButOut));
+    // The plan answers for a photo taken out once Immich took it out, or
+    // publishes it again when that failed.
+    if (yield* isStillWanted(open, mark.photo)) {
+      yield* stopped(files, carrying, {
+        reason: `Putting the changed photo into the album failed: ${called.message}`,
+        needs: 'retry',
+        handOver: yield* handOverOf(files, mark),
+        photos: [mark.photo],
+      });
+    }
     return;
   }
   if (progress !== undefined) {

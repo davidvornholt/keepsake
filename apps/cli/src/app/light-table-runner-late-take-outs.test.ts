@@ -13,7 +13,7 @@ import { ConfigProvider, Duration, Effect } from 'effect';
 import { takenOut } from '../features/light-table/mark-answers.ts';
 import { withChoice } from '../shared/lock.ts';
 import { shootFiles } from '../shared/store.ts';
-import { choose, inImmich, publishLisbon } from './choice-fixtures.ts';
+import { choose, inImmich, publishLisbon, settled } from './choice-fixtures.ts';
 import { fake, setUp, shootFile, tearDown } from './command-fixtures.ts';
 import { fakeTools } from './fake-tools.ts';
 import { handOver, whileServing } from './light-table-fixtures.ts';
@@ -82,6 +82,36 @@ const takeOutBefore = (
             args.some((arg) => arg.endsWith(`${photo}-keepsake.jpg`)),
         ),
     hasTakenOut: () => from !== null,
+  };
+};
+
+/**
+ * Like `takeOutBefore`, but Immich refuses to take the photo out, so it
+ * stays in the album. Immich lets it go again once the runner's step comes
+ * again, so that the step can replace the photo.
+ */
+const refusedTakeOutBefore = (photo: string, step: 'edit' | 'publish') => {
+  let address = '';
+  let refused: string | null = null;
+  keepsakeInProcess(async (args) => {
+    if (args[0] !== step || !args.includes('--mark')) {
+      return;
+    }
+    if (refused === null) {
+      refused =
+        fakeTools.albums[0]?.assets.find(({ fileName }) =>
+          fileName.startsWith(`${photo}-`),
+        )?.id ?? '';
+      fakeTools.refused.add(refused);
+      await holdingTheChoice(() => choose(address, { photo, wants: 'out' }));
+    } else {
+      fakeTools.refused.delete(refused);
+    }
+  });
+  return {
+    serve: (served: string) => {
+      address = served;
+    },
   };
 };
 
@@ -155,4 +185,32 @@ describe('a marked photo taken out just before its change is made', () => {
       before,
     );
   });
+});
+
+describe('a marked photo whose take-out Immich refuses while the runner works on it', () => {
+  // The take-out waits for the runner's step, which leaves the photo alone,
+  // and fails after it: the photo stays in the album, so its change is made
+  // and published after all, and the mark doesn't say it is out.
+  for (const step of ['edit', 'publish'] as const) {
+    it(`is changed in the album when it was refused during the ${step}`, async () => {
+      await publishLisbon();
+      await publishedBefore('B');
+      const race = refusedTakeOutBefore('B', step);
+      const [[mark], choices] = await whileServing(
+        async (address) => {
+          race.serve(address);
+          await markB(address);
+          await handOver(address, { dollars: 5 });
+          const answered = await answeredOf(address);
+          await restingOf(address);
+          return [answered, await settled(address)] as const;
+        },
+        { settlingPause },
+      );
+      expect(mark.answer).toMatchObject({ outcome: 'done' });
+      expect(choices).toMatchObject([{ photo: 'B', wants: 'out' }]);
+      expect(choices[0]?.failed).toContain('did not take B out');
+      expect(inImmich()).toContain('B');
+    });
+  }
 });

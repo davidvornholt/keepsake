@@ -30,7 +30,7 @@ import {
   readHandOvers,
   saveHandOver,
 } from './handed.ts';
-import { changeUsedUp, takenOut } from './mark-answers.ts';
+import { changedButOut, changeUsedUp, takenOut } from './mark-answers.ts';
 import { answerMark, isWaiting, readMarks } from './marks.ts';
 import type { HandOverRecord, Mark } from './schemas.ts';
 import { leavingOf } from './wanted.ts';
@@ -207,7 +207,8 @@ const planMark = Effect.fn('planMark')(function* (
   const edited = progress?.edited ?? null;
   const isDone = edited !== null && (!edited.changed || progress?.published);
   if (!(isStillChosen(known)(mark) || isDone)) {
-    return yield* answered(files, carrying, mark, notDone(takenOut));
+    const note = edited?.changed === true ? changedButOut : takenOut;
+    return yield* answered(files, carrying, mark, notDone(note));
   }
   if (edited === null) {
     return yield* startMarkEdit(files, carrying, { mark, record });

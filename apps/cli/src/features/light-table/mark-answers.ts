@@ -4,6 +4,9 @@
 export const takenOut =
   'You took the photo out, so it wasn’t changed and isn’t in the album.';
 
+export const changedButOut =
+  'It was changed, but you took the photo out meanwhile, so it isn’t in the album.';
+
 /** Why a change waits for the owner to pay more. */
 export const changeUsedUp =
   'What you agreed to pay is used up before the change you marked was made.';
