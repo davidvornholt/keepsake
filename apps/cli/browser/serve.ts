@@ -178,19 +178,50 @@ const serveOn = (at: number) =>
     stderr: 'inherit',
   });
 
+/** How long a server that warming lost may take to end, so it can say how. */
+const endingMillis = 2000;
+
+/**
+ * Why warming failed, with how its server ended if it did, since a server
+ * that the system stopped, as for lack of memory, prints nothing itself.
+ */
+const whyNotWarm = async (lost: Bun.Subprocess, error: unknown) => {
+  const hasEnded = await Promise.race([
+    lost.exited.then(() => true),
+    Bun.sleep(endingMillis).then(() => false),
+  ]);
+  const { exitCode, signalCode } = lost;
+  let ending = 'its server still runs';
+  if (hasEnded) {
+    ending =
+      signalCode === null
+        ? `its server ended with exit code ${exitCode}`
+        : `its server was stopped with ${signalCode}`;
+  }
+  return `${error instanceof Error ? error.message : String(error)}; ${ending}`;
+};
+
 // One server makes what is kept from then on. The tests get the one after it,
-// which has all of it from the start.
-let server = serveOn(Number(port) + 1);
+// which has all of it from the start. Warming only spares the first tests
+// the wait, so when it fails, they make what they show themselves.
+const warming = serveOn(Number(port) + 1);
+let server = warming;
 const stop = () => server.kill();
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 // It says where it is once it can be reached.
-for await (const said of server.stdout.pipeThrough(new TextDecoderStream())) {
-  await warm(String(JSON.parse(said).url));
+for await (const said of warming.stdout.pipeThrough(new TextDecoderStream())) {
+  try {
+    await warm(String(JSON.parse(said).url));
+  } catch (error) {
+    process.stderr.write(
+      `The pictures aren't made ahead, because warming failed: ${await whyNotWarm(warming, error)}\n`,
+    );
+  }
   break;
 }
-server.kill();
-await server.exited;
+warming.kill();
+await warming.exited;
 server = serveOn(Number(port));
 await server.exited;
 await rm(home, { recursive: true, force: true });

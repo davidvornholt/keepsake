@@ -13,7 +13,7 @@ const atOnce = 4;
 const [width] = pictureWidths;
 
 export const warm = async (server: string): Promise<void> => {
-  const address = (path: string) => `${server}${path}`;
+  const address = (path: string) => new URL(path, server).href;
   const { shoots }: ShootList = await (
     await fetch(address('/api/shoots'))
   ).json();
