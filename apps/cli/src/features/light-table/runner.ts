@@ -56,8 +56,6 @@ export const makeRunner = Effect.fn('makeRunner')(function* (
   const call = callerOf(keepsake);
   /** The shoots being worked on, with the fiber once it is known. */
   const running = new Map<string, Fiber.Fiber<void> | null>();
-  /** Those whose runner lock this server holds now. */
-  const holding = new Set<string>();
   /** Those that were handed something while they were. */
   const wanted = new Set<string>();
 
@@ -92,7 +90,6 @@ export const makeRunner = Effect.fn('makeRunner')(function* (
 
   const work = (name: string) =>
     Effect.gen(function* () {
-      holding.add(name);
       let isDone = false;
       while (!isDone) {
         yield* once(name).pipe(
@@ -100,7 +97,7 @@ export const makeRunner = Effect.fn('makeRunner')(function* (
         );
         isDone = yield* isThrough(name);
       }
-    }).pipe(Effect.ensuring(Effect.sync(() => holding.delete(name))));
+    });
 
   const loop = (
     name: string,
@@ -134,8 +131,12 @@ export const makeRunner = Effect.fn('makeRunner')(function* (
 
   return {
     start,
-    /** Whether this server holds the shoot's runner lock and works on it now. */
-    isWorking: (name: string) => holding.has(name),
+    /**
+     * Whether this server works on the shoot now, from the moment it is
+     * started, before its runner takes the lock: what was just handed over
+     * would otherwise wait for the owner in between, with nothing to say why.
+     */
+    isWorking: (name: string) => running.has(name),
     /** Stops working on a shoot that is forgotten. */
     stop: Effect.fn('stop')(function* (name: string) {
       wanted.delete(name);
