@@ -349,7 +349,7 @@ export const plan = Effect.fn('plan')(function* (name: string) {
   const next = nextMark(yield* readMarks(files), unsettled);
   const order = unsettled.find(isOrder);
   // Nothing is edited or published of a photo whose taking out waits, so
-  // the runner waits for it to be done, and then goes on without the photo.
+  // the runner waits for it to be done or to fail.
   const leaving = yield* leavingOf(files);
   if (photosOfNext(known, next, order).some((photo) => leaving.has(photo))) {
     yield* saveCarrying(files, going);

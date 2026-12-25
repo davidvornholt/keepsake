@@ -23,6 +23,14 @@ import { isStillWanted } from './wanted.ts';
 const changedSince =
   'The photo was edited again after this change was made, so it isn’t put into the album. Go on to make the change again.';
 
+/**
+ * Whether a command did nothing for a mark as its photo was taken out, or
+ * its taking out waited. The plan answers for it once Immich took the photo
+ * out, or goes on with the mark when that failed.
+ */
+const isPhotoTakenOut = (called: Called) =>
+  called.kind === 'failed' && called.tag === 'PhotoTakenOut';
+
 /** Whether a photo's finished file is still the one an edit left. */
 const isStill = (
   files: ShootFiles,
@@ -134,10 +142,10 @@ const recordMarkEdit = Effect.fn('recordMarkEdit')(function* (
       ? edited
       : edited.failed.find((one) => one.photo === photo)?.reason;
   // `edit --mark` reads the album first, so this knows of a photo taken
-  // out, and of one whose taking out waits. The plan answers for such a
-  // photo once Immich took it out, or edits it again when that failed.
+  // out, and of one whose taking out waits, even when that failed since.
   const isTakenOut =
-    typeof edited !== 'string' && edited.takenOut?.includes(photo) === true;
+    isPhotoTakenOut(called) ||
+    (typeof edited !== 'string' && edited.takenOut?.includes(photo) === true);
   if (
     isTakenOut ||
     (failed !== undefined && !(yield* isStillWanted(open, photo)))
@@ -181,9 +189,7 @@ const recordMarkPublish = Effect.fn('recordMarkPublish')(function* (
     return;
   }
   if (called.kind === 'failed') {
-    // The plan answers for a photo taken out once Immich took it out, or
-    // publishes it again when that failed.
-    if (yield* isStillWanted(open, mark.photo)) {
+    if (!isPhotoTakenOut(called) && (yield* isStillWanted(open, mark.photo))) {
       yield* stopped(files, carrying, {
         reason: `Putting the changed photo into the album failed: ${called.message}`,
         needs: 'retry',

@@ -88,13 +88,21 @@ const takeOutBefore = (
 /**
  * Like `takeOutBefore`, but Immich refuses to take the photo out, so it
  * stays in the album. Immich lets it go again once the runner's step comes
- * again, so that the step can replace the photo.
+ * again, so that the step can replace the photo. With `isEarly`, the
+ * take-out fails before the server hears what came of the first step.
  */
-const refusedTakeOutBefore = (photo: string, step: 'edit' | 'publish') => {
+const refusedTakeOutBefore = (
+  photo: string,
+  step: 'edit' | 'publish',
+  isEarly: boolean,
+) => {
   let address = '';
   let refused: string | null = null;
-  keepsakeInProcess(async (args) => {
-    if (args[0] !== step || !args.includes('--mark')) {
+  let hasSettled = !isEarly;
+  const isStep = (args: ReadonlyArray<string>) =>
+    args[0] === step && args.includes('--mark');
+  const before = async (args: ReadonlyArray<string>) => {
+    if (!isStep(args)) {
       return;
     }
     if (refused === null) {
@@ -106,6 +114,12 @@ const refusedTakeOutBefore = (photo: string, step: 'edit' | 'publish') => {
       await holdingTheChoice(() => choose(address, { photo, wants: 'out' }));
     } else {
       fakeTools.refused.delete(refused);
+    }
+  };
+  keepsakeInProcess(before, async (args) => {
+    if (!hasSettled && isStep(args)) {
+      hasSettled = true;
+      await settled(address);
     }
   });
   return {
@@ -190,14 +204,18 @@ describe('a marked photo taken out just before its change is made', () => {
 });
 
 describe('a marked photo whose take-out Immich refuses while the runner works on it', () => {
-  // The take-out waits for the runner's step, which leaves the photo alone,
-  // and fails after it: the photo stays in the album, so its change is made
-  // and published after all, and the mark doesn't say it is out.
-  for (const step of ['edit', 'publish'] as const) {
-    it(`is changed in the album when it was refused during the ${step}`, async () => {
+  const cases = [
+    ['edit', false],
+    ['edit', true],
+    ['publish', false],
+    ['publish', true],
+  ] as const;
+  for (const [step, isEarly] of cases) {
+    const when = isEarly ? 'before its result was noted' : 'after it';
+    it(`is changed in the album when it was refused during the ${step}, ${when}`, async () => {
       await publishLisbon();
       await publishedBefore('B');
-      const race = refusedTakeOutBefore('B', step);
+      const race = refusedTakeOutBefore('B', step, isEarly);
       const [[mark], choices] = await whileServing(
         async (address) => {
           race.serve(address);

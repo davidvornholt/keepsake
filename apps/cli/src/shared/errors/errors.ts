@@ -66,6 +66,13 @@ export class OverBudget extends Schema.TaggedError<OverBudget>()('OverBudget', {
   message: Schema.String,
 }) {}
 
+// The owner took out the photo of a mark, or its taking out waits, so
+// nothing is done for the mark.
+export class PhotoTakenOut extends Schema.TaggedError<PhotoTakenOut>()(
+  'PhotoTakenOut',
+  { message: Schema.String },
+) {}
+
 // The finished photo is no more the file that was to be published, as
 // another edit came in between, so nothing is published.
 export class PhotoChanged extends Schema.TaggedError<PhotoChanged>()(

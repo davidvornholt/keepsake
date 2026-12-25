@@ -2,7 +2,7 @@ import { Effect, Option } from 'effect';
 import { markWith } from '../features/light-table/marks.ts';
 import { isStillWanted } from '../features/light-table/wanted.ts';
 import { readAlbum } from '../shared/album.ts';
-import { InvalidInput } from '../shared/errors/errors.ts';
+import { InvalidInput, PhotoTakenOut } from '../shared/errors/errors.ts';
 import { type OpenShoot, openShoot } from '../shared/store.ts';
 
 /**
@@ -18,7 +18,7 @@ export const markOfChosen = Effect.fn('markOfChosen')(function* (
   // From Immich, where the owner may have taken it out, and never the cache.
   yield* readAlbum(open);
   if (!(yield* isStillWanted(open, mark.photo))) {
-    return yield* new InvalidInput({
+    return yield* new PhotoTakenOut({
       message: `${mark.photo} was taken out meanwhile, so nothing was done for the mark ${id}.`,
     });
   }
