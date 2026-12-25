@@ -101,7 +101,7 @@ const refusedTakeOutBefore = (
   let hasSettled = !isEarly;
   const isStep = (args: ReadonlyArray<string>) =>
     args[0] === step && args.includes('--mark');
-  const before = async (args: ReadonlyArray<string>) => {
+  const before = async (args: ReadonlyArray<string>): Promise<undefined> => {
     if (!isStep(args)) {
       return;
     }
@@ -127,7 +127,7 @@ const refusedTakeOutBefore = (
       address = served;
     },
     /** The upload of the photo that was in the album before. */
-    original: () => refused,
+    original: () => refused ?? '',
   };
 };
 
