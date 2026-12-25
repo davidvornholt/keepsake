@@ -125,8 +125,29 @@ describe('an edit with Nano Banana that was stopped', () => {
     expect(await shootJson('edits', 'B', 'attempt-2.json')).toEqual([4]);
   });
 
+  it('sends a picture of the size the image model it goes on with makes', async () => {
+    // The picture written for Nano Banana is found as large as it was made.
+    fakeTools.cameraSize = '4992 3328';
+    await pickLisbon();
+    const sizesWritten = () =>
+      fakeTools.runs.flatMap(({ args }) => {
+        const resize = args.indexOf('-resize');
+        return resize > 0 && args.at(-1)?.includes('/edits/B/') === true
+          ? [args[resize + 1]]
+          : [];
+      });
+    answeringFirst(0);
+    const stopped = editing();
+    await until(() => fakeModels.edits.length > 0);
+    await stop(stopped);
+    expect(sizesWritten()).toEqual(['4992x3328!']);
+    fakeModels.editAnswer = undefined;
+    await editLisbon('B', '--image-model', 'openai/gpt-image-2.6-sunburst');
+    expect(sizesWritten().slice(0, 2)).toEqual(['4992x3328!', '3520x2352!']);
+  });
+
   it('cuts a version back from the frame another image model made it in', async () => {
-    // A panorama, edited at 3840 by 640.
+    // A panorama, edited at 5440 by 907.
     fakeTools.cameraSize = '7008 1168';
     await pickLisbon();
     // An earlier command saved both versions in GPT-Image's frame, 3 times as
@@ -141,7 +162,7 @@ describe('an edit with Nano Banana that was stopped', () => {
       ({ args }) => args[0] === versions[0] && args.includes('-extent'),
     );
     expect(cut?.args).toEqual(
-      expect.arrayContaining(['3840x1280!', '3840x640+0+320']),
+      expect.arrayContaining(['5440x1813!', '5440x907+0+453']),
     );
   });
 });

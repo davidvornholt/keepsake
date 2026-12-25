@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { modelFrame, widestForGptImage } from './geometry.ts';
+import { gptImageFrame } from './geometry.ts';
 import { geminiFrame } from './image-api/vertex.ts';
 import { paddingOf } from './padded.ts';
 
@@ -7,7 +7,7 @@ const panorama = { width: 3840, height: 640 };
 
 describe('the frame a version was made in', () => {
   it('is GPT-Image’s for a version it made, whatever model asks', () => {
-    const frame = modelFrame(panorama, widestForGptImage);
+    const frame = gptImageFrame(panorama);
     expect(paddingOf(panorama, frame)).toEqual(frame);
   });
 

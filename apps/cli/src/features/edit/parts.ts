@@ -3,17 +3,24 @@ import { clamp } from '../../shared/boxes.ts';
 import type { Box } from '../../shared/domain.ts';
 import { frameOf, rendered, type Size, sizeOf } from '../../shared/pictures.ts';
 import type { Piece } from '../../shared/vision.ts';
+import { fineness } from './geometry.ts';
 
 const pictureSide = 1536;
-/** Parts are about this large, so small things are seen and found exactly. */
+/**
+ * Parts are about this large, so small things are seen and found exactly. A
+ * finer picture has the same parts with more pixels.
+ */
 const partSide = 1400;
+/** The longest side a part is shown with, as models refuse large files. */
+const mostPartSide = 2000;
 /** How far parts reach into each other, so nothing small is cut in all. */
 const overlap = 0.03;
 
 /** Boxes that cover a photo like tiles. */
-export const partsOf = ({ width, height }: Size): ReadonlyArray<Box> => {
-  const columns = Math.ceil(width / partSide);
-  const rows = Math.ceil(height / partSide);
+export const partsOf = (size: Size): ReadonlyArray<Box> => {
+  const side = partSide * fineness(size);
+  const columns = Math.ceil(size.width / side);
+  const rows = Math.ceil(size.height / side);
   return Array.from({ length: columns * rows }, (_, index) => {
     const column = index % columns;
     const row = Math.floor(index / columns);
@@ -47,7 +54,7 @@ export const inParts = Effect.fn('inParts')(function* (
   const size = yield* sizeOf(file);
   const parts = [...partsOf(size), ...marked];
   const pictures = yield* Effect.forEach(parts, (part) =>
-    rendered(file, { frame: frameOf(part, size) }),
+    rendered(file, { frame: frameOf(part, size), longSide: mostPartSide }),
   );
   const pieces: ReadonlyArray<Piece> = [
     'The photo:',

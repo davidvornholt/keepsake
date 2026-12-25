@@ -1,22 +1,21 @@
 import { Effect, Schema } from 'effect';
 import { wholePicture } from '../../../shared/boxes.ts';
 import type { Box } from '../../../shared/domain.ts';
-import { renderExactly, type Size, sizeOf } from '../../../shared/pictures.ts';
+import { type Size, sizeOf } from '../../../shared/pictures.ts';
 import { isOnFace } from '../../../shared/removed.ts';
-import { atomically, exists, type ShootFiles } from '../../../shared/store.ts';
+import type { ShootFiles } from '../../../shared/store.ts';
 import type { Job } from '../best-edit.ts';
 import { descriptionOf } from '../describe.ts';
 import { editableSize } from '../geometry.ts';
+import { ImageModel } from '../image-model.ts';
 import { keptOnFace } from '../keep-originals.ts';
 import { pictureVersions } from '../padded.ts';
-import { peopleAndSigns, remembered } from '../prepare.ts';
+import { peopleAndSigns, remembered, writeInput } from '../prepare.ts';
 import { mostAttempts, withOriginals } from '../versions.ts';
 import { candidatesOf, type Taken, writeWith } from './candidates.ts';
 import { Choice, choose } from './choose.ts';
 import { correctionPrompt, type ToChange } from './correction-prompt.ts';
 import type { Place } from './places.ts';
-
-const inputQuality = 95;
 
 export type CorrectionFiles = ReturnType<ShootFiles['edit']>['correction'];
 
@@ -37,13 +36,9 @@ type Start = {
 
 const inputFor = Effect.fn('inputFor')(function* (base: string, input: string) {
   const whole = yield* sizeOf(base);
-  const size = editableSize(whole);
-  if (!(yield* exists(input))) {
-    const frame = { left: 0, top: 0, ...whole };
-    yield* atomically(input, (draft) =>
-      renderExactly(base, draft, { frame, size, quality: inputQuality }),
-    );
-  }
+  const size = editableSize(whole, (yield* ImageModel).sizes);
+  const frame = { left: 0, top: 0, ...whole };
+  yield* writeInput(base, input, { frame, size });
   return size;
 });
 

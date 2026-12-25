@@ -19,6 +19,12 @@ describe('an animal too small for the image model', () => {
     expect(isTooSmall(box(60, 128), picture)).toBe(false);
   });
 
+  it('is as small in a finer picture that shows it with more pixels', () => {
+    const finer = { width: 5440, height: 3060 };
+    expect(isTooSmall(box(60, 120), finer)).toBe(true);
+    expect(isTooSmall(box(60, 130), finer)).toBe(false);
+  });
+
   it('is not a speck', () => {
     expect(isTooSmall(box(4, 6), picture)).toBe(false);
   });

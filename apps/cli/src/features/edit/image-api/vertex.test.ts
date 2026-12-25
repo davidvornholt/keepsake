@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { geminiFrame } from './vertex.ts';
+import { aspectNames, ratioOf } from '../../../shared/domain.ts';
+import { geminiFrame, geminiSizes } from './vertex.ts';
 
 describe('geminiFrame', () => {
   it.each([
@@ -30,5 +31,48 @@ describe('geminiFrame', () => {
     ],
   ])('adds as much grey to %o as its nearest shape needs', (size, frame) => {
     expect(geminiFrame(size)).toEqual(frame);
+  });
+});
+
+describe('geminiSizes', () => {
+  it.each(aspectNames)('has 4K pictures of %s, without grey', (aspect) => {
+    const size = geminiSizes.largest(ratioOf(aspect));
+    expect(size.width * size.height).toBeGreaterThan(16_000_000);
+    expect(geminiFrame(size)).toEqual({ left: 0, top: 0, ...size });
+    expect(geminiSizes.makes(size)).toBe(true);
+  });
+
+  it('is what Gemini draws for the photo of a camera', () => {
+    expect(geminiSizes.largest(7008 / 4672)).toEqual({
+      width: 4992,
+      height: 3328,
+    });
+  });
+
+  it.each([
+    [
+      { width: 12_000, height: 2000 },
+      { width: 5440, height: 907 },
+    ],
+    [
+      { width: 2000, height: 12_000 },
+      { width: 907, height: 5440 },
+    ],
+    [
+      { width: 6000, height: 3750 },
+      { width: 4992, height: 3120 },
+    ],
+    [
+      { width: 10_000, height: 1 },
+      { width: 5440, height: 1 },
+    ],
+  ])('keeps the shape of a picture of %o', (picture, size) => {
+    expect(geminiSizes.largest(picture.width / picture.height)).toEqual(size);
+    expect(geminiSizes.makes(size)).toBe(true);
+  });
+
+  it('leaves a picture that fits into 4K as it is, and no larger one', () => {
+    expect(geminiSizes.makes({ width: 3520, height: 2352 })).toBe(true);
+    expect(geminiSizes.makes({ width: 7008, height: 4672 })).toBe(false);
   });
 });

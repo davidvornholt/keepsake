@@ -11,6 +11,12 @@ describe('partsOf', () => {
     expect(parts[5]).toMatchObject({ right: 1, bottom: 1 });
   });
 
+  it('has as many parts for a finer picture of the same', () => {
+    expect(partsOf({ width: 4992, height: 3328 })).toEqual(
+      partsOf({ width: 3520, height: 2352 }),
+    );
+  });
+
   it('leaves a small photo whole', () => {
     expect(partsOf({ width: 1000, height: 800 })).toEqual([
       { left: 0, top: 0, right: 1, bottom: 1 },

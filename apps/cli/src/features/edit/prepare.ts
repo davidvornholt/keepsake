@@ -11,7 +11,12 @@ import {
   Sign,
 } from '../../shared/domain.ts';
 import type { EditFiles } from '../../shared/edit-files.ts';
-import { renderExactly, type Size, sizeOf } from '../../shared/pictures.ts';
+import {
+  type Frame,
+  renderExactly,
+  type Size,
+  sizeOf,
+} from '../../shared/pictures.ts';
 import { askReviewer } from '../../shared/review-vision.ts';
 import {
   atomically,
@@ -26,6 +31,7 @@ import { chooseCrop } from './crop.ts';
 import { descriptionOf } from './describe.ts';
 import { type CameraData, copyCameraData } from './finish.ts';
 import { exactFrame, outputSize, within } from './geometry.ts';
+import { ImageModel } from './image-model.ts';
 import type { Originals } from './keep-originals.ts';
 import { findBystanders } from './people/find-bystanders.ts';
 import { findPeople } from './people/find-people.ts';
@@ -86,22 +92,35 @@ const cameraPicture = Effect.fn('cameraPicture')(function* (job: ToPrepare) {
   }
 });
 
+/**
+ * Writes the picture that is edited, unless it is there. One that was made for
+ * an image model with other sizes is written anew.
+ */
+export const writeInput = Effect.fn('writeInput')(function* (
+  source: string,
+  input: string,
+  { frame, size }: { readonly frame: Frame; readonly size: Size },
+) {
+  if (yield* exists(input)) {
+    const { width, height } = yield* sizeOf(input);
+    if (width === size.width && height === size.height) {
+      return;
+    }
+  }
+  yield* atomically(input, (draft) =>
+    renderExactly(source, draft, { frame, size, quality: inputQuality }),
+  );
+});
+
 const imageInput = Effect.fn('imageInput')(function* (
   files: EditFiles,
   crop: Crop,
 ) {
   const camera = yield* sizeOf(files.camera);
-  const size = outputSize(crop.box, camera);
-  if (!(yield* exists(files.input))) {
-    const frame = exactFrame(crop.box, camera, size);
-    yield* atomically(files.input, (draft) =>
-      renderExactly(files.camera, draft, {
-        frame,
-        size,
-        quality: inputQuality,
-      }),
-    );
-  }
+  const { sizes } = yield* ImageModel;
+  const size = outputSize(crop.box, camera, sizes);
+  const frame = exactFrame(crop.box, camera, size);
+  yield* writeInput(files.camera, files.input, { frame, size });
   return size;
 });
 
