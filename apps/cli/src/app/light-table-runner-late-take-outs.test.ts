@@ -230,7 +230,6 @@ describe('a marked photo whose take-out Immich refuses while the runner works on
       expect(mark.answer).toMatchObject({ outcome: 'done' });
       expect(choices).toMatchObject([{ photo: 'B', wants: 'out' }]);
       expect(choices[0]?.failed).toContain('did not take B out');
-      // The upload it replaced is in the trash, and the new one in the album.
       expect(fakeTools.trashed).toEqual([race.original()]);
       expect(inImmich()).toContain('B');
     });
