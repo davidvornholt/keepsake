@@ -49,6 +49,45 @@ const drawn = (page: Page) =>
 const isWholeScreen = (page: Page) =>
   page.evaluate(() => document.fullscreenElement?.role === 'dialog');
 
+type Holding = {
+  saves: number;
+  letGo: () => void;
+};
+
+/**
+ * Counts the page's saves and holds them until `letGo` is called, inside the
+ * page. Playwright's `route` and `request` event both missed a save now and
+ * then, which let it through unheld and uncounted (issue #158).
+ */
+const holdSaves = (page: Page) =>
+  page.evaluate(() => {
+    const send = globalThis.fetch;
+    let letGo: () => void = () => undefined;
+    const held = new Promise<void>((done) => {
+      letGo = done;
+    });
+    const holding: Holding = { saves: 0, letGo };
+    Object.assign(globalThis, { holding });
+    const holdingSend = async (...args: Parameters<typeof send>) => {
+      if (args[1]?.method === 'POST') {
+        holding.saves += 1;
+        await held;
+      }
+      return send(...args);
+    };
+    globalThis.fetch = Object.assign(holdingSend, send);
+  });
+
+const savesOf = (page: Page) =>
+  page.evaluate(
+    () => (globalThis as unknown as { holding: Holding }).holding.saves,
+  );
+
+const letSavesGo = (page: Page) =>
+  page.evaluate(() =>
+    (globalThis as unknown as { holding: Holding }).holding.letGo(),
+  );
+
 /**
  * Marks edit A of the first photo best, full screen, past two ways a mark
  * could go astray: while the camera's crop is held in its place, which is
@@ -56,41 +95,28 @@ const isWholeScreen = (page: Page) =>
  * marks back as they were.
  */
 const marksBestFullScreen = async (page: Page) => {
-  const saves: Array<string> = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST') {
-      saves.push(request.url());
-    }
-  });
+  await holdSaves(page);
   await page.keyboard.down('Space');
   await expect(label(page)).toHaveText(cameraName);
   await page.keyboard.press('Enter');
   await page.keyboard.press('k');
   await page.keyboard.up('Space');
   await expect(label(page)).toHaveText('Edit A, kept');
+  expect(await savesOf(page)).toBe(0);
 
-  let letSaveGo: () => void = () => undefined;
-  const saveWaits = new Promise<void>((done) => {
-    letSaveGo = done;
-  });
-  const answers = `**/api/comparisons/${comparison}/answers`;
-  await page.route(answers, async (route) => {
-    await saveWaits;
-    await route.continue();
-  });
   await page.keyboard.press('Enter');
+  await expect.poll(() => savesOf(page)).toBe(1);
   await page.keyboard.press('b');
   await page.keyboard.press('k');
   await drawn(page);
   await expect(lit(page, 'Keep edit B')).toHaveCount(0);
-  letSaveGo();
+  await letSavesGo(page);
   await page.keyboard.press('a');
   await expect(lit(page, 'Best: edit A')).toBeVisible();
-  await page.unroute(answers);
   await page.keyboard.press('b');
   await expect(lit(page, 'Keep edit B')).toHaveCount(0);
   await page.keyboard.press('a');
-  expect(saves).toHaveLength(1);
+  expect(await savesOf(page)).toBe(1);
 };
 
 test('judges the edits of two photos blind, then shows which model did best', async ({
