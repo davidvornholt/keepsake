@@ -17,7 +17,7 @@ export const claudeAnswer = (result: object) =>
         output_tokens: 80,
       },
       modelUsage: {
-        'claude-opus-5-5': {
+        'claude-opus-5-6': {
           inputTokens: 2,
           outputTokens: 80,
           cacheReadInputTokens: 500,

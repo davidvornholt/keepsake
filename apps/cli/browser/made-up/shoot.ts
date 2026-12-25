@@ -47,7 +47,7 @@ export type Wanted = {
   readonly added?: 'front' | 'behind';
 };
 
-const model = 'claude/claude-opus-5-5';
+const model = 'claude/claude-opus-5-6';
 const minimumScore = 7;
 const previewSize = { width: 480, height: 320 };
 const readAt = '2026-05-09T12:00:00.000Z';

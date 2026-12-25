@@ -104,7 +104,7 @@ export const editedCopy = async (
       Object.fromEntries([
         [model, spent(dollars)],
         ...others.map(([other, paid]) => [other, spent(paid)]),
-        ['claude/claude-opus-5-5', spent(reviewDollars)],
+        ['claude/claude-opus-5-6', spent(reviewDollars)],
       ]),
     ),
     ...edits.map((edit) =>

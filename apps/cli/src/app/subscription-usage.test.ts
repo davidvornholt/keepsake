@@ -50,7 +50,7 @@ const block = (usage: object) => ({
   type: 'assistant',
   message: {
     id: 'msg_1',
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6',
     content: [{ type: 'text', text: 'A heron' }],
     usage: {
       input_tokens: 2,
@@ -100,7 +100,7 @@ const fromBlocks = {
   cache_creation: { ephemeral_1h_input_tokens: 0 },
 };
 
-const opus = 'claude/claude-opus-5-5';
+const opus = 'claude/claude-opus-5-6';
 
 const isoTime = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/u;
 
@@ -126,7 +126,7 @@ describe('the usage of Claude Code', () => {
         sessionId: session,
         costUSD: 0.03,
         message: {
-          model: 'claude-opus-5-5',
+          model: 'claude-opus-5-6',
           usage: {
             input_tokens: 2,
             cache_creation_input_tokens: 1000,
@@ -196,7 +196,7 @@ describe('the usage of Claude Code cut short', () => {
         type: 'assistant',
         message: {
           id: 'msg_1',
-          model: 'claude-opus-5-5',
+          model: 'claude-opus-5-6',
           usage: {
             input_tokens: 12,
             cache_creation_input_tokens: null,

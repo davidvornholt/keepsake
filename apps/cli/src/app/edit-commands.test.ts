@@ -353,7 +353,7 @@ describe('keepsake edit, when something goes wrong', () => {
       'edit',
       'lisbon',
       '--image-model',
-      'anthropic/claude-opus-5-5',
+      'anthropic/claude-opus-5-6',
     );
     expect(failure.message).toContain("can't edit photos");
   });

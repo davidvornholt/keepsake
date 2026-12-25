@@ -35,7 +35,7 @@ Publishing needs the [photos](https://github.com/davidvornholt/photos) command, 
 
 ## Sign in
 
-GPT-6.3 Astra chooses and crops the photos at medium effort through [Codex](https://developers.openai.com/codex). Claude Opus 5.5 describes the chosen ones, marks the people and signs in them and reviews the edits through [Claude Code](https://code.claude.com). Both run on the subscription their program is signed in to, with no tools and without saving the session. That counts towards the limits of the subscription instead of costing money per photo. In place of the sessions, keepsake records only the model, tokens, time and Claude's estimated cost of each call, in `~/.claude/projects/keepsake` and `~/.codex/sessions/keepsake`, so that usage views that read the sessions, such as T3 Code's, count those calls.
+GPT-6.3 Astra chooses and crops the photos at medium effort through [Codex](https://developers.openai.com/codex). Claude Opus 5.6 describes the chosen ones, marks the people and signs in them and reviews the edits through [Claude Code](https://code.claude.com). Both run on the subscription their program is signed in to, with no tools and without saving the session. That counts towards the limits of the subscription instead of costing money per photo. In place of the sessions, keepsake records only the model, tokens, time and Claude's estimated cost of each call, in `~/.claude/projects/keepsake` and `~/.codex/sessions/keepsake`, so that usage views that read the sessions, such as T3 Code's, count those calls.
 
 Google's Nano Banana 3 edits the photos through Vertex AI, with an API key of a Google Cloud project that is bound to a service account allowed to use Vertex AI. Give your project's ID in place of `my-project-123456`:
 
@@ -49,7 +49,7 @@ OpenAI's GPT-Image-2.6 Sunburst edits them with `--image-model openai/gpt-image-
 
 An image model's name may end with how carefully it works: `@minimal`, `@medium` or `@high` for how long Nano Banana thinks before it draws, which is `medium` unless you give another, and `@low`, `@medium`, `@high` or `@xhigh` for how carefully OpenAI's models draw, which is `xhigh` unless you give another.
 
-Other models can choose and crop with `--model`, and do the rest with `--review-model`. `azure`, `openai`, `anthropic` and `google` use an API key, such as `azure/gpt-6-astra`. A subscription's model thinks with medium effort unless its name ends with another one, such as `claude/claude-opus-5-5@high`. The model that culled a shoot also picks and crops its photos.
+Other models can choose and crop with `--model`, and do the rest with `--review-model`. `azure`, `openai`, `anthropic` and `google` use an API key, such as `azure/gpt-6.3-astra`. A subscription's model thinks with medium effort unless its name ends with another one, such as `claude/claude-opus-5-6@high`. The model that culled a shoot also picks and crops its photos.
 
 ## Use
 
@@ -57,7 +57,7 @@ Other models can choose and crop with `--model`, and do the rest with `--review-
 keepsake run ~/photos/lisbon --title "Lisbon" --about "Lisbon, Portugal, May 2026" --maximum 40 --budget 30 --publish
 ```
 
-`--title`, which a new shoot needs, names the album in Immich, and `--about` tells the models where and when the photos were taken. It can take hours. When it stops, run it again and it goes on where it stopped. With `--unedited` it stops before the edits. With Nano Banana 3, editing a photo or changing a finished one costs about $0.30. Culling costs nothing extra on a subscription, and about $2.50 per 100 photos with `azure/gpt-6-astra`. `--budget` limits what the edits cost, to $25 unless you give another.
+`--title`, which a new shoot needs, names the album in Immich, and `--about` tells the models where and when the photos were taken. It can take hours. When it stops, run it again and it goes on where it stopped. With `--unedited` it stops before the edits. With Nano Banana 3, editing a photo or changing a finished one costs about $0.30. Culling costs nothing extra on a subscription, and about $2 per 100 photos with `azure/gpt-6.3-astra`. `--budget` limits what the edits cost, to $25 unless you give another.
 
 `keepsake serve` serves the page on this machine, and only to it. To reach it from others, let a reverse proxy with TLS in a private network pass it on, and tell keepsake with `--address` where it is reached then; it has no login of its own. Run it as a service with a fixed `--port`, so it is always there. Only one runs on a machine: a second one refuses to start while the first runs.
 

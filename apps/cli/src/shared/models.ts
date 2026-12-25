@@ -25,7 +25,7 @@ import {
 /** Judges photos unless another model is named or has judged them before. */
 export const defaultVisionModel = 'codex/gpt-6.3-astra';
 /** Looks after the edits unless another model is named. */
-export const defaultReviewModel = 'claude/claude-opus-5-5';
+export const defaultReviewModel = 'claude/claude-opus-5-6';
 /** Edits photos unless another model is named. */
 export const defaultImageModel = 'vertex/gemini-nano-banana-3';
 /** How many versions of a photo the image model makes unless told otherwise. */
@@ -76,7 +76,7 @@ const subscriptionModel = Effect.fn('subscriptionModel')(function* (
   return { provider, model, effort } satisfies ModelName;
 });
 
-/** Reads a model's name, such as `azure/gpt-6-astra`. */
+/** Reads a model's name, such as `azure/gpt-6.3-astra`. */
 export const modelName = Effect.fn('modelName')(function* (name: string) {
   const [provider = '', ...rest] = name.split('/');
   const model = rest.join('/');

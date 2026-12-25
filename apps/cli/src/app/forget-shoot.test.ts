@@ -134,9 +134,9 @@ describe('forgetting a shoot', () => {
 
   it('forgets one that only a subscription culled', async () => {
     await scanLisbon();
-    const model = 'claude/claude-opus-5-5';
+    const model = 'claude/claude-opus-5-6';
     await Bun.write(
-      shootFile('verdicts', 'claude--claude-opus-5-5', 'A1.json'),
+      shootFile('verdicts', 'claude--claude-opus-5-6', 'A1.json'),
       '{}',
     );
     await Bun.write(
