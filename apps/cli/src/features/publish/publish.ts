@@ -192,7 +192,7 @@ const send = Effect.fn('send')(function* (
   const isReplaced = earlier !== undefined && earlier.asset !== asset;
   // A photo that isn't published whole doesn't stay in the album.
   const cameraAsset = yield* Effect.gen(function* () {
-    const camera = yield* uploadPhoto(files.camera, null);
+    const camera = yield* uploadPhoto(files.camera);
     yield* stackPhotos(asset, camera);
     yield* tagPhoto(tag, asset);
     if (isReplaced) {

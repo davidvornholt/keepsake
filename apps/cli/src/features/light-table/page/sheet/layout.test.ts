@@ -77,7 +77,7 @@ describe('layOut', () => {
     );
     expect(first?.paper.w).toBe(second?.paper.w ?? 0);
     expect(layout.rects.get('b0')?.y).toBe(
-      (second?.head.y ?? 0) + (second?.head.h ?? 0),
+      (second?.paper.y ?? 0) + layout.measure.head,
     );
   });
 

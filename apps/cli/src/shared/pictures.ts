@@ -82,7 +82,7 @@ const viewingQuality = 88;
  * A picture as a JPEG without any metadata, so what reaches a model is only
  * what it looks like. `source` is a file that is already the right way up.
  */
-export const rendered = (source: string, rendering: Rendering = {}) =>
+export const rendered = (source: string, rendering: Rendering) =>
   toolBytes('magick', [
     source,
     ...(rendering.frame === undefined ? [] : cut(rendering.frame)),

@@ -43,8 +43,6 @@ export type Row = {
 export type Sheet = {
   readonly key: string;
   readonly paper: Rect;
-  /** The strip along the top that carries the heading. */
-  readonly head: Rect;
 };
 
 /** The distances on the table, all following from the height of a frame. */
@@ -297,7 +295,6 @@ const laySheet = (
   flow.sheets.push({
     key: strip.group.key,
     paper: { x: left, y: top, w: across, h: bottom - top },
-    head: { x: left, y: top, w: across, h: head },
   });
   return bottom;
 };
@@ -354,7 +351,6 @@ const layLine = (
     flow.sheets.push({
       key: strip.group.key,
       paper: { x, y: top, w, h: bottom - top },
-      head: { x, y: top, w, h: head },
     });
     x += w + margin;
   }

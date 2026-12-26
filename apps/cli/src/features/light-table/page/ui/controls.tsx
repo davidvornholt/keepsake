@@ -10,15 +10,6 @@ export const Key = ({ children }: { readonly children: ReactNode }) => (
   </kbd>
 );
 
-/** A line of what the machine printed: small, narrow capitals. */
-export const Print = ({
-  children,
-  className = '',
-}: {
-  readonly children: ReactNode;
-  readonly className?: string;
-}) => <span className={`type-edge text-quiet ${className}`}>{children}</span>;
-
 const whole = 100;
 
 /** A thin line that fills as something gets done. */

@@ -130,13 +130,3 @@ export const isBusy = (shoot: ShootSummary): boolean =>
   shoot.carrying.since !== null ||
   shoot.activity !== null ||
   (shoot.preparation !== null && shoot.preparation.stopped === null);
-
-/** The whole of it in one sentence, for whoever can't see the page. */
-export const sentenceOf = (shoot: ShootSummary): string =>
-  [
-    shoot.title,
-    ...printOf(shoot),
-    ...waitsOf(shoot).map(({ text, more }) =>
-      more === null ? text : `${text}: ${more}`,
-    ),
-  ].join(', ');

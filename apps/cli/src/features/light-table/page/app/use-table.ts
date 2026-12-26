@@ -174,7 +174,6 @@ export const useTable = ({ index, store, show, onOpen }: Wanted) => {
     keys,
     opened: piles.opened,
     togglePile: piles.toggle,
-    closePile: piles.close,
     /** Shows where the keyboard is when the table gets the focus. */
     showCursor: () => {
       const engine = engineRef.current;

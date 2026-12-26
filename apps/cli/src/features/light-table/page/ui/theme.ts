@@ -32,6 +32,3 @@ export const readGrey = (name: string): number => {
 
 export const prefersReducedMotion = (): boolean =>
   globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-export const hasFinePointer = (): boolean =>
-  globalThis.matchMedia('(pointer: fine)').matches;

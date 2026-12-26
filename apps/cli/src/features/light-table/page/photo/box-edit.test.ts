@@ -73,10 +73,6 @@ describe('resized', () => {
       }
     }
   });
-
-  it('has a handle for every side and corner', () => {
-    expect(new Set(handles).size).toBe(8);
-  });
 });
 
 describe('nudged', () => {

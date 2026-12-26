@@ -212,8 +212,6 @@ export const lookAtFolder = Effect.fn('lookAtFolder')(function* (
     { concurrency: 'unbounded' },
   );
   return {
-    path: folder,
-    photos: countOf(files),
     from: photos[0]?.takenAt ?? '',
     to: photos.at(-1)?.takenAt ?? '',
     samples: samples.flatMap(Option.toArray),

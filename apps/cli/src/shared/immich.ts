@@ -168,9 +168,9 @@ export const uploadInto = Effect.fn('uploadInto')(function* (
   };
 });
 
-/** Uploads a file and returns its asset's id, also when Immich had it. */
-export const uploadPhoto = (file: string, album: string | null) =>
-  Effect.map(uploadInto(file, album), ({ asset }) => asset);
+/** Uploads a file into no album and returns its asset's id, also when Immich had it. */
+export const uploadPhoto = (file: string) =>
+  Effect.map(uploadInto(file, null), ({ asset }) => asset);
 
 /** Puts photos on top of each other, so the timeline shows the first. */
 export const stackPhotos = (top: string, below: string) =>

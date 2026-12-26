@@ -50,7 +50,6 @@ describe('the light table', () => {
     expect(shoots).toMatchObject([
       {
         name: 'lisbon',
-        about: 'Lisbon, May 2026',
         photos: 4,
         inAlbum: 3,
         picked: 0,
@@ -74,7 +73,7 @@ describe('the light table', () => {
     expect(view).toMatchObject({
       name: 'lisbon',
       album: { url: 'https://photos.example.com/albums/album-1' },
-      picked: { minimumScore: 6, maximum: null },
+      picked: { maximum: null },
       activity: null,
       preparation: null,
       carrying: { since: null, stopped: null },

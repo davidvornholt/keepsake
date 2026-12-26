@@ -43,14 +43,6 @@ export type Ink = {
   readonly draft: Rect | null;
 };
 
-export const noInk: Ink = {
-  stamps: [],
-  boxes: [],
-  nextBox: 1,
-  printed: null,
-  draft: null,
-};
-
 type Pencil = CanvasRenderingContext2D;
 
 /** The frame of the table a photo came out of or goes back to. */

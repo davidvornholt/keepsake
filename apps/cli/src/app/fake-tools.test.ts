@@ -7,9 +7,7 @@ import { uploadPhoto } from '../shared/immich.ts';
 import { fakeToolsLayer, resetTools } from './fake-tools.ts';
 
 const upload = (file: string) =>
-  Effect.runPromise(
-    uploadPhoto(file, null).pipe(Effect.provide(fakeToolsLayer)),
-  );
+  Effect.runPromise(uploadPhoto(file).pipe(Effect.provide(fakeToolsLayer)));
 
 describe('the fake photos command', () => {
   beforeEach(resetTools);

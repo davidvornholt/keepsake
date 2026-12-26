@@ -72,7 +72,6 @@ describe('the folders of photos on the page', () => {
       ).json(),
     ]);
     expect(folders).toMatchObject([{ name: 'trip', photos: 1 }]);
-    expect(look).toMatchObject({ photos: 1 });
     expect(look.samples).toHaveLength(1);
     expect(readOf('B.jpg')).toEqual([]);
   });
