@@ -261,15 +261,13 @@ export const sectionsOf = (
   });
 };
 
-/** How many piles each view of the table holds. They add up. */
+/** How many piles each view of the table holds. */
 export type Counts = {
   readonly all: number;
   readonly album: number;
   readonly left: number;
   readonly weak: number;
   readonly takenOut: number;
-  /** Nothing is decided about them yet. */
-  readonly open: number;
 };
 
 /** How many piles each view holds, on one day or on all. */
@@ -281,41 +279,14 @@ export const countsOf = (index: Index, day: string | null): Counts => {
   const takenOut = fronts.filter(
     (front) => whyOf(front) === 'taken-out',
   ).length;
-  const album = fronts.filter(isChosen).length;
   return {
     all: fronts.length,
-    album,
+    album: fronts.filter(isChosen).length,
     left: weak + takenOut,
     weak,
     takenOut,
-    open: fronts.length - album - weak - takenOut,
   };
 };
-
-/** What waits for the owner or for keepsake. */
-export type Attention = {
-  /** Answered, and not looked at yet. */
-  readonly news: ReadonlyArray<Mark>;
-  /** Not handed over yet. */
-  readonly wishes: ReadonlyArray<Mark>;
-  /** Handed over, and not answered yet. */
-  readonly waiting: ReadonlyArray<Mark>;
-};
-
-export const attentionOf = (marks: ReadonlyArray<Mark>): Attention => ({
-  news: marks.filter((mark) => mark.answer !== null && mark.seenAt === null),
-  wishes: marks.filter((mark) => mark.handedOverAt === null),
-  waiting: marks.filter(
-    (mark) => mark.handedOverAt !== null && mark.answer === null,
-  ),
-});
-
-/**
- * Whether acting on a change means editing a photo, which costs money. A wish
- * for a photo that isn't edited yet is part of its first edit.
- */
-export const needsEdit = (index: Index, { photo }: Mark): boolean =>
-  index.byId.get(photo)?.standing.kind !== 'picked';
 
 /** Whether a photo carries the favorite heart in Immich. */
 export const isFavorite = ({ standing }: PhotoView): boolean =>

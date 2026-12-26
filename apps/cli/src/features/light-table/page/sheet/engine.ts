@@ -150,7 +150,7 @@ export const makeEngine = (
      */
     setContent: (
       content: Content,
-      keeping: { readonly anchor: Anchor | null; readonly hold?: Hold | null },
+      keeping: { readonly anchor: Anchor | null; readonly hold: Hold | null },
       opening: ((table: Table) => Zoom) | null,
     ) => {
       table.content = content;
@@ -159,9 +159,9 @@ export const makeEngine = (
         table.zoom = opening(table);
       }
       // The frames of the view before travel to where they lie in this one.
-      const isCalm = opening !== null || (keeping.hold ?? null) !== null;
+      const isCalm = opening !== null || keeping.hold !== null;
       table.stiffness = isCalm ? calm : soft;
-      arrange(table, keeping.anchor, keeping.hold ?? null);
+      arrange(table, keeping.anchor, keeping.hold);
       if (isFirst) {
         settleAll(table);
       }

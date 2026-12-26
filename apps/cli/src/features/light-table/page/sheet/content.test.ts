@@ -12,7 +12,7 @@ import {
 import { contentOf, headingsOf, orderOf, pilesWords } from './content.ts';
 
 const crop = { left: 0.1, top: 0.2, right: 0.9, bottom: 0.8 };
-const verdict = { score: 5, subject: '', description: '', reason: null };
+const verdict = { score: 5, description: '', reason: null };
 const nextDay = '2026-05-02T09:30:00+01:00';
 
 const first = samplePhoto('a', { edit: sampleEdit('a', { crop }) });

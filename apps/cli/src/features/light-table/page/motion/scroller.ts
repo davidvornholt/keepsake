@@ -1,4 +1,4 @@
-import { clamp, quick, type Stiffness, springAt, step } from './spring.ts';
+import { clamp, quick, springAt, step } from './spring.ts';
 
 // How far the table is scrolled. It follows the wheel and the finger at
 // once, glides on when it is let go, and springs back from beyond its ends.
@@ -26,7 +26,6 @@ export const advance = (
   scroller: Scroller,
   { least, most }: { readonly least: number; readonly most: number },
   seconds: number,
-  stiffness: Stiffness = quick,
 ): boolean => {
   const isBeyond = scroller.value < least || scroller.value > most;
   if (scroller.target === null && isBeyond) {
@@ -36,7 +35,7 @@ export const advance = (
     const spring = springAt(scroller.value);
     spring.velocity = scroller.velocity;
     spring.target = clamp(scroller.target, least, most);
-    const isMoving = step(spring, stiffness, seconds);
+    const isMoving = step(spring, quick, seconds);
     scroller.value = spring.value;
     scroller.velocity = spring.velocity;
     if (!isMoving) {

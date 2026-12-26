@@ -368,14 +368,6 @@ export const heldAt = (table: Table, x: number, y: number): Held | null => {
   };
 };
 
-/** The same point, for where only its height on the screen matters. */
-export const anchorAt = (table: Table, x: number, y: number): Anchor | null => {
-  const held = heldAt(table, x, y);
-  return held === null
-    ? null
-    : { id: held.id, within: held.within, screenY: held.y };
-};
-
 /** A frame as it is seen on the screen at this moment. */
 export type Seen = Rect & { readonly placed: Placed };
 

@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { everything } from '../app/route.ts';
 import {
-  attentionOf,
   countsOf,
   frontOf,
   indexOf,
   isFavorite,
   markedIn,
   marksOfPile,
-  needsEdit,
   newPhotos,
   pileAround,
   sectionsOf,
@@ -24,7 +22,6 @@ import {
   sampleShoot,
 } from './sample.ts';
 
-const first = '2026-05-01T10:00:00+01:00';
 const second = '2026-05-02T23:30:00+01:00';
 
 const photos = [
@@ -83,7 +80,6 @@ describe('indexOf', () => {
     expect(index.chosen).toBe(3);
     expect(index.hasAlbum).toBe(true);
     expect(index.numberOf.get('c')).toBe(3);
-    expect(first.slice(0, 10)).toBe(index.days[0]?.date ?? '');
   });
 
   it('lists the labels in use, the most used first', () => {
@@ -161,18 +157,14 @@ describe('sectionsOf', () => {
 describe('countsOf', () => {
   const index = indexOf(sampleShoot(photos));
 
-  it('counts piles so that the views add up', () => {
-    const counts = countsOf(index, null);
-    expect(counts).toEqual({
+  it('counts the piles of every view', () => {
+    expect(countsOf(index, null)).toEqual({
       all: 5,
       album: 3,
       left: 2,
       weak: 1,
       takenOut: 1,
-      open: 0,
     });
-    expect(counts.album + counts.left + counts.open).toBe(counts.all);
-    expect(counts.weak + counts.takenOut).toBe(counts.left);
   });
 
   it('counts one day alone', () => {
@@ -183,14 +175,14 @@ describe('countsOf', () => {
     });
   });
 
-  it('counts what nothing is decided about', () => {
+  it('counts what nothing is decided about in no view of its own', () => {
     const open = indexOf(
       sampleShoot([
         samplePhoto('a', { standing: { kind: 'open' } }),
         samplePhoto('b', { standing: { kind: 'open' } }),
       ]),
     );
-    expect(countsOf(open, null)).toMatchObject({ all: 2, album: 0, open: 2 });
+    expect(countsOf(open, null)).toMatchObject({ all: 2, album: 0, left: 0 });
   });
 });
 
@@ -199,7 +191,6 @@ describe('marks', () => {
     sampleMark('1', { photo: 'a', note: 'Less sky', ...answered }),
     sampleMark('2', { photo: 'a', note: 'Brighter' }),
     sampleMark('6', { photo: 'e', note: 'Warmer', ...handedOver }),
-    sampleMark('7', { photo: 'f', note: 'Warmer' }),
   ];
   // b is to come in instead of a, which waits for other work.
   const choices = [
@@ -234,20 +225,6 @@ describe('marks', () => {
     const failed = sampleChoice('a', { failed: 'Immich refused.' });
     const shoot = sampleShoot(photos, [], [failed]);
     expect(indexOf(shoot).waiting.size).toBe(0);
-  });
-
-  it('says what waits for whom', () => {
-    const attention = attentionOf(marks);
-    expect(attention.news.map(({ id }) => id)).toEqual(['1']);
-    expect(attention.wishes.map(({ id }) => id)).toEqual(['2', '7']);
-    expect(attention.waiting.map(({ id }) => id)).toEqual(['6']);
-  });
-
-  it('counts the changes that cost money', () => {
-    // The wish for f is part of its first edit, which the order pays for.
-    expect(
-      marks.filter((mark) => needsEdit(index, mark)).map(({ id }) => id),
-    ).toEqual(['1', '2', '6']);
   });
 
   it('lists the photos with an answer to look at', () => {

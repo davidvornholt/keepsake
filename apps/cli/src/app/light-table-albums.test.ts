@@ -107,8 +107,6 @@ describe('the folders of photos', () => {
       height: 4672,
     };
     expect(look).toEqual({
-      path: folder,
-      photos: 2,
       from: '2026-03-30T10:00:00.000',
       to: '2026-03-30T10:00:01.000',
       samples: [
@@ -189,7 +187,6 @@ describe('a new album', () => {
     expect(view).toMatchObject({
       name: shoot,
       title: 'Lisbon',
-      about: 'Lisbon, May 2026',
       photos: [],
       stacks: [],
       preparation: null,

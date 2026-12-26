@@ -12,8 +12,6 @@ const earlierName = /^(?<stamp>\d+)\.jpg$/u;
 const storeFailed = (error: { readonly message: string }) =>
   new StoreFailed({ message: `Could not use an edit: ${error.message}` });
 
-const iso = (milliseconds: number) => new Date(milliseconds).toISOString();
-
 /** The finished photos that the one made then replaced, newest first. */
 const earlierOf = Effect.fn('earlierOf')(function* (
   gallery: Gallery,
@@ -37,7 +35,6 @@ const earlierOf = Effect.fn('earlierOf')(function* (
     .toSorted((left, right) => right - left);
   return yield* Effect.forEach(stamps, (stamp) =>
     Effect.map(pictureOf(gallery, photo, `earlier-${stamp}`), (picture) => ({
-      at: iso(stamp),
       picture,
     })),
   );
@@ -64,13 +61,11 @@ export const editOf = Effect.fn('editOf')(function* (
   const made = Option.match(mtime, { onNone: () => 0, onSome: Number });
   const description = yield* readJson(Description, files.description);
   return {
-    at: iso(made),
     isAi: version === 'ai',
     picture: yield* pictureOf(gallery, photo, 'final'),
     earlier: yield* earlierOf(gallery, photo, made),
     crop: crop.box,
     cropReason: crop.reason,
-    subject: crop.subject,
     caption: Option.match(description, {
       onNone: () => null,
       onSome: ({ description: text }) => text,

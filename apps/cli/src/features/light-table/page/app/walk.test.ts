@@ -11,7 +11,6 @@ const shoot = (
 ): Summary => ({
   name,
   title: name,
-  about: null,
   from: null,
   to: null,
   photos: 10,

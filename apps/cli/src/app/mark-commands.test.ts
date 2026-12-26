@@ -53,8 +53,6 @@ describe('keepsake marks', () => {
       final: shootFile('edits', 'A1', 'A1-keepsake.jpg'),
       asset: 'asset-1',
     });
-    expect(marks[0]).not.toHaveProperty('kind');
-    expect(marks[0]).not.toHaveProperty('other');
   });
 
   it('links to the photos while the page is served', async () => {

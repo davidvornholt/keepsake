@@ -18,13 +18,11 @@ export const samplePicture = (
 ): Picture => ({ src: `/pictures/${name}`, ...size, placeholder: '' });
 
 export const sampleEdit = (name: string, change: Partial<Edit> = {}): Edit => ({
-  at: '2026-05-20T10:00:00.000Z',
   isAi: true,
   picture: samplePicture(`${name}/final`),
   earlier: [],
   crop: { left: 0, top: 0, right: 1, bottom: 1 },
   cropReason: '',
-  subject: { left: 0, top: 0, right: 1, bottom: 1 },
   caption: null,
   wish: null,
   review: '',
@@ -103,10 +101,9 @@ export const sampleShoot = (
 ): ShootView => ({
   name: 'lisbon',
   title: 'Lisbon',
-  about: 'Lisbon, May 2026',
   revision: 'one',
   album: null,
-  picked: { minimumScore: 7, maximum: 170 },
+  picked: { maximum: 170 },
   dollars: { spent: 0 },
   editors: [
     {

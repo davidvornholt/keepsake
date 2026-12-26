@@ -42,16 +42,15 @@ const verdictOn = (
   if (verdict === undefined) {
     return null;
   }
-  const { score, subject, description, reason, best, further } = verdict;
+  const { score, description, reason, best, further } = verdict;
   if (best[0] === photo) {
-    return { score, subject, description, reason };
+    return { score, description, reason };
   }
   const own = further.find((one) => one.photo === photo);
   return own === undefined
     ? null
     : {
         score: own.score,
-        subject,
         description: own.description,
         reason: null,
       };
@@ -170,7 +169,6 @@ export const shootView = Effect.fn('shootView')(function* (
   return {
     name: shoot.name,
     title: shoot.title,
-    about: shoot.about,
     ...now,
     album:
       album === null
@@ -178,12 +176,8 @@ export const shootView = Effect.fn('shootView')(function* (
         : {
             name: album.name,
             url: `${album.server}/albums/${album.id}`,
-            readAt: album.readAt,
           },
-    picked:
-      picks === null
-        ? null
-        : { minimumScore: picks.minimumScore, maximum: picks.maximum },
+    picked: picks === null ? null : { maximum: picks.maximum },
     dollars: { spent: inCents(spent) },
     photos,
     stacks: stacksOf(photos),
@@ -269,7 +263,6 @@ export const shootInShort = Effect.fn('shootInShort')(function* (
   return {
     name: shoot.name,
     title: shoot.title,
-    about: shoot.about,
     from: times[0] ?? null,
     to: times.at(-1) ?? null,
     photos: open.photos.size,

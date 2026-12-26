@@ -44,23 +44,17 @@ const largest = 2048;
 export const pictureWidths = [small, middle, large, largest] as const;
 
 export type Edit = {
-  readonly at: string;
   /** False when no AI version passed the review, so it is the camera's own. */
   readonly isAi: boolean;
   readonly picture: Picture;
   /** The finished photos it replaced, newest first. */
-  readonly earlier: ReadonlyArray<{
-    readonly at: string;
-    readonly picture: Picture;
-  }>;
+  readonly earlier: ReadonlyArray<{ readonly picture: Picture }>;
   /**
    * What it shows, in fractions of the camera's picture. It may reach beyond
    * that, where the image model continued the scene.
    */
   readonly crop: Box;
   readonly cropReason: string;
-  /** Where its subject is, in fractions of the finished photo. */
-  readonly subject: Box;
   readonly caption: string | null;
   /** What the owner wanted of it so far. */
   readonly wish: string | null;
@@ -92,7 +86,6 @@ export type PhotoView = {
   /** What the judging model says, for the best photos of a moment. */
   readonly verdict: {
     readonly score: number;
-    readonly subject: string;
     readonly description: string;
     readonly reason: string | null;
   } | null;
@@ -174,21 +167,15 @@ export type ShootView = {
   readonly name: string;
   /** The album's name: "Lisbon". */
   readonly title: string;
-  /** Where and when, for the models: "Lisbon, May 2026" */
-  readonly about: string | null;
   /** Changes whenever anything below does. */
   readonly revision: string;
   readonly album: {
     readonly name: string;
     /** Its page in Immich. */
     readonly url: string;
-    readonly readAt: string;
   } | null;
-  /** The score from which photos were picked, and how many at most. */
-  readonly picked: {
-    readonly minimumScore: number;
-    readonly maximum: number | null;
-  } | null;
+  /** How many photos were picked at most. */
+  readonly picked: { readonly maximum: number | null } | null;
   readonly dollars: {
     readonly spent: number;
   };
@@ -233,7 +220,6 @@ export type ShootList = {
   readonly shoots: ReadonlyArray<{
     readonly name: string;
     readonly title: string;
-    readonly about: string | null;
     /** When the first and the last photo were taken; null until there are any. */
     readonly from: string | null;
     readonly to: string | null;
@@ -324,8 +310,6 @@ export type AlbumList = {
 
 /** GET /api/folders/look?path=<path> */
 export type FolderLook = {
-  readonly path: string;
-  readonly photos: number;
   /** The camera's clock at the first and the last photo, without a time zone. */
   readonly from: string;
   readonly to: string;

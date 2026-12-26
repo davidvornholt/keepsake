@@ -5,7 +5,6 @@ import {
   nextOpen,
   questionOf,
   type Step,
-  starNames,
   stepAt,
   turned,
   withKept,
@@ -49,10 +48,6 @@ describe('questionOf', () => {
     expect(questionOf(questions.slice(0, 1), step({ at: 1 }))).toBe(
       'The moment is rated.',
     );
-  });
-
-  it('has a name for every number of stars', () => {
-    expect(starNames).toHaveLength(6);
   });
 });
 

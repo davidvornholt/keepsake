@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import type { ShootSummary } from './use-shoots.ts';
-import { isBusy, printOf, sentenceOf, waitsOf } from './words.ts';
+import { isBusy, printOf, waitsOf } from './words.ts';
 
 const shoot = (change: Partial<ShootSummary> = {}): ShootSummary => ({
   name: 'harbor',
   title: 'The harbor',
-  about: 'The harbor, May 2026',
   from: '2026-05-01T07:12:04+01:00',
   to: '2026-05-04T19:40:36+01:00',
   photos: 43,
@@ -37,12 +36,6 @@ describe('what is printed under an album', () => {
     expect(
       printOf(shoot({ photos: 0, from: null, to: null, inAlbum: 0 })),
     ).toEqual([]);
-  });
-
-  it('puts it all in one sentence', () => {
-    expect(sentenceOf(shoot({ news: 1 }))).toBe(
-      'The harbor, 1 May to 4 May 2026, 43 photos, 8 in the album, 1 new thing to look at',
-    );
   });
 });
 

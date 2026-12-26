@@ -16,10 +16,9 @@ const landing = 0.82;
 const patience = 9000;
 const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-const fadeOut = (element: Element, delay = 0): Animation =>
+const fadeOut = (element: Element): Animation =>
   element.animate([{ opacity: 1 }, { opacity: 0 }], {
     duration: fading,
-    delay,
     easing: 'ease-out',
     fill: 'forwards',
   });

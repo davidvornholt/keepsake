@@ -50,11 +50,10 @@ const mostDollars = 10_000;
 
 const again = flag('again', 'Start over instead of keeping what is done');
 
-const photosArgument = (description: string) =>
-  Argument.String('photo').pipe(
-    Argument.withDescription(description),
-    Argument.variadic(),
-  );
+const photosArgument = Argument.String('photo').pipe(
+  Argument.withDescription('Photos to edit instead of the picked ones'),
+  Argument.variadic(),
+);
 
 export const pickFlags = {
   minimum: optionalInt(
@@ -210,7 +209,7 @@ export const edit = Command.make(
   'edit',
   {
     shoot: shootArgument,
-    photos: photosArgument('Photos to edit instead of the picked ones'),
+    photos: photosArgument,
     model: visionModel,
     ...editFlags,
     wish: optionalString(

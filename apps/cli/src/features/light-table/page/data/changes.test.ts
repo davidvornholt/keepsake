@@ -141,7 +141,7 @@ describe('withChoice', () => {
     const unpublished = sampleShoot([weak]);
     const published = {
       ...unpublished,
-      album: { name: 'Lisbon', url: 'https://immich/albums/1', readAt: now },
+      album: { name: 'Lisbon', url: 'https://immich/albums/1' },
     };
     expect(
       withChoice(unpublished, putIn('d'), idle).photos[0]?.standing,
