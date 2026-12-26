@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test:browser": {
+      // The unit tests and the browser suite each use every core. Side by side
+      // on CI's four, tests of both run into their time limits.
+      "dependsOn": ["$TURBO_EXTENDS$", "test"]
+    }
+  }
+}
