@@ -1,8 +1,14 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { BunServices } from '@effect/platform-bun';
+import { ConfigProvider, Duration, Effect } from 'effect';
 import type { CarryingOut } from '../features/light-table/contract.ts';
+import { withChoice } from '../shared/lock.ts';
+import { shootFiles } from '../shared/store.ts';
 import {
+  fake,
   judge,
   printed,
   run,
@@ -212,3 +218,24 @@ export const publishedBefore = async (photo: string) => {
     (await readFile(noted, 'utf8')).replaceAll(digest, 'published before'),
   );
 };
+
+/** Runs `meanwhile` while this process holds the choice, as a command would. */
+export const holdingTheChoice = (meanwhile: () => Promise<unknown>) =>
+  Effect.runPromise(
+    Effect.flatMap(shootFiles('lisbon'), (files) =>
+      withChoice(files)(Effect.promise(meanwhile)),
+    ).pipe(
+      Effect.provide(BunServices.layer),
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromDotEnvContents(
+            `HOME=${fake.home}\nXDG_DATA_HOME=${join(fake.home, 'data')}`,
+          ),
+        ),
+      ),
+    ),
+  );
+
+const settlingSeconds = 3;
+/** The page tries again what waits only after the runner's publish began. */
+export const settlingPause = Duration.seconds(settlingSeconds);
