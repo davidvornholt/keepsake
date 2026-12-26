@@ -12,16 +12,15 @@ const atOnce = 4;
 /** The copies that lie on the tables; larger ones are made one at a time. */
 const [width] = pictureWidths;
 
-export const warm = async (server: string): Promise<void> => {
-  const address = (path: string) => new URL(path, server).href;
-  const { shoots }: ShootList = await (
-    await fetch(address('/api/shoots'))
-  ).json();
+export const warm = async (
+  server: string,
+  signal: AbortSignal,
+): Promise<void> => {
+  const get = (path: string) => fetch(new URL(path, server), { signal });
+  const { shoots }: ShootList = await (await get('/api/shoots')).json();
   const pictures = new Set<string>();
   for (const { name } of shoots) {
-    const shoot: ShootView = await (
-      await fetch(address(`/api/shoots/${name}`))
-    ).json();
+    const shoot: ShootView = await (await get(`/api/shoots/${name}`)).json();
     for (const { picture, edit } of shoot.photos) {
       pictures.add(urlOf(edit?.picture ?? picture, width));
     }
@@ -30,7 +29,7 @@ export const warm = async (server: string): Promise<void> => {
   await Promise.all(
     Array.from({ length: atOnce }, async () => {
       for (let next = waiting.pop(); next !== undefined; next = waiting.pop()) {
-        await (await fetch(address(next))).arrayBuffer();
+        await (await get(next)).arrayBuffer();
       }
     }),
   );

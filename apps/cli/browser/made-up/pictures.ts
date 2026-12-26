@@ -22,37 +22,59 @@ const lights: ReadonlyArray<Light> = [
 const whole: Box = { left: 0, top: 0, right: 1, bottom: 1 };
 const channels = 3;
 
-const mixed = (from: Color, to: Color, amount: number): Color => {
-  const share = Math.min(1, Math.max(0, amount));
-  return [
-    from[0] + (to[0] - from[0]) * share,
-    from[1] + (to[1] - from[1]) * share,
-    from[2] + (to[2] - from[2]) * share,
-  ];
-};
-
-/** The colour of a landscape at a point of it. */
-const colorAt = (seed: number, x: number, y: number): Color => {
-  const light = lights[seed % lights.length] ?? (lights[0] as Light);
-  const sun = {
+/** A landscape's light, and where its sun stands. */
+const landscapeOf = (seed: number) => ({
+  ...(lights[seed % lights.length] ?? (lights[0] as Light)),
+  sun: {
     x: 0.2 + ((seed * 0.37) % 0.6),
     y: 0.3 + ((seed * 0.13) % 0.2),
-  };
-  const near = Math.hypot(x - sun.x, (y - sun.y) * 0.66);
-  const bright: Color = [255, 246, 224];
-  const sky = mixed(light.zenith, light.horizon, y / 0.62);
-  let color = mixed(sky, bright, near < 0.035 ? 0.95 : 0.35 - near);
-  for (const layer of [0, 1, 2]) {
-    const ridge =
+  },
+});
+
+const layers = [0, 1, 2] as const;
+
+/** A column of a landscape, and how far down each layer of its land begins. */
+const columnAt = (seed: number, x: number) => ({
+  x,
+  ridges: layers.map(
+    (layer) =>
       0.5 +
       layer * 0.13 +
       Math.sin(x * (5 + layer * 2) + seed * (1 + layer)) * 0.05 +
-      Math.sin(x * (17 - layer * 3) + seed * 2.3) * 0.018;
-    if (y > ridge) {
-      color = mixed(light.horizon, light.land, 0.45 + layer * 0.27);
+      Math.sin(x * (17 - layer * 3) + seed * 2.3) * 0.018,
+  ),
+});
+
+const within = (share: number) => Math.min(1, Math.max(0, share));
+
+const bright: Color = [255, 246, 224];
+
+/**
+ * Writes the colour of a landscape at a point of it into `color`. The suite
+ * draws hundreds of pictures before it can start, so this creates no objects.
+ */
+const colorAt = (
+  color: Float64Array,
+  { zenith, horizon, land, sun }: ReturnType<typeof landscapeOf>,
+  { x, ridges }: ReturnType<typeof columnAt>,
+  y: number,
+) => {
+  const near = Math.hypot(x - sun.x, (y - sun.y) * 0.66);
+  const day = within(y / 0.62);
+  const glow = within(near < 0.035 ? 0.95 : 0.35 - near);
+  // The nearest layer of the land that is here covers those behind it.
+  const layer = ridges.findLastIndex((ridge) => y > ridge);
+  const haze = 0.45 + layer * 0.27;
+  for (let index = 0; index < channels; index += 1) {
+    const far = horizon[index] ?? 0;
+    if (layer === -1) {
+      const high = zenith[index] ?? 0;
+      const sky = high + (far - high) * day;
+      color[index] = sky + ((bright[index] ?? 0) - sky) * glow;
+    } else {
+      color[index] = far + ((land[index] ?? 0) - far) * haze;
     }
   }
-  return color;
 };
 
 const depth = 8;
@@ -99,16 +121,26 @@ export const drawn = ({
   const strength = look === 'edited' ? edited : 0.72;
   const line = width * channels + 1;
   const pixels = Buffer.alloc(line * height);
+  const landscape = landscapeOf(seed);
+  const columns = Array.from({ length: width }, (_, column) =>
+    columnAt(
+      seed,
+      part.left + ((column + 0.5) / width) * (part.right - part.left),
+    ),
+  );
+  const color = new Float64Array(channels);
   for (let row = 0; row < height; row += 1) {
     const y = part.top + ((row + 0.5) / height) * (part.bottom - part.top);
-    for (let column = 0; column < width; column += 1) {
-      const x = part.left + ((column + 0.5) / width) * (part.right - part.left);
-      const [red, green, blue] = colorAt(seed, x, y);
-      const grey = (red + green + blue) / channels;
-      const at = row * line + 1 + column * channels;
-      for (const [index, value] of [red, green, blue].entries()) {
-        const toned = grey + (value - grey) * strength;
-        pixels[at + index] = Math.min(255, Math.max(0, Math.round(toned)));
+    let at = row * line + 1;
+    for (const column of columns) {
+      colorAt(color, landscape, column, y);
+      // By index, because going through a typed array is slow.
+      const grey =
+        ((color[0] ?? 0) + (color[1] ?? 0) + (color[2] ?? 0)) / channels;
+      for (let index = 0; index < channels; index += 1) {
+        const toned = grey + ((color[index] ?? 0) - grey) * strength;
+        pixels[at] = Math.min(255, Math.max(0, Math.round(toned)));
+        at += 1;
       }
     }
   }

@@ -201,27 +201,46 @@ const whyNotWarm = async (lost: Bun.Subprocess, error: unknown) => {
   return `${error instanceof Error ? error.message : String(error)}; ${ending}`;
 };
 
+/**
+ * When warming ends at the latest, counted from the start of this program.
+ * Playwright gives up on the test server 120 s after it, and a busy CI runner
+ * can need longer than that to make every picture.
+ */
+const warmUntilMillis = 75_000;
+
 // One server makes what is kept from then on. The tests get the one after it,
 // which has all of it from the start. Warming only spares the first tests
-// the wait, so when it fails, they make what they show themselves.
+// the wait, so when it fails or takes too long, they make the rest themselves.
 const warming = serveOn(Number(port) + 1);
 let server = warming;
-const stop = () => server.kill();
+let isStopped = false;
+const stop = () => {
+  isStopped = true;
+  server.kill();
+};
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 // It says where it is once it can be reached.
 for await (const said of warming.stdout.pipeThrough(new TextDecoderStream())) {
   try {
-    await warm(String(JSON.parse(said).url));
-  } catch (error) {
-    process.stderr.write(
-      `The pictures aren't made ahead, because warming failed: ${await whyNotWarm(warming, error)}\n`,
+    await warm(
+      String(JSON.parse(said).url),
+      AbortSignal.timeout(Math.max(0, warmUntilMillis - performance.now())),
     );
+  } catch (error) {
+    // Stopping this program ends the warming server too, which is no failure.
+    if (!isStopped) {
+      process.stderr.write(
+        `Not all pictures are made ahead, because warming failed: ${await whyNotWarm(warming, error)}\n`,
+      );
+    }
   }
   break;
 }
 warming.kill();
 await warming.exited;
-server = serveOn(Number(port));
-await server.exited;
+if (!isStopped) {
+  server = serveOn(Number(port));
+  await server.exited;
+}
 await rm(home, { recursive: true, force: true });
