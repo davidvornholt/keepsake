@@ -124,6 +124,8 @@ describe('the lock of a shoot', () => {
         `import { ConfigProvider, Effect } from 'effect';`,
         `import { exclusively } from '${join(import.meta.dir, 'lock.ts')}';`,
         `import { shootFiles } from '${join(import.meta.dir, 'store.ts')}';`,
+        // `Effect.never` alone doesn't keep Bun running.
+        'setInterval(() => undefined, 1000);',
         'await Effect.runPromise(',
         `  Effect.flatMap(shootFiles('lisbon'), (files) =>`,
         `    exclusively(files)(Effect.andThen(Effect.sync(() => console.log('held')), Effect.never)),`,
