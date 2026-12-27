@@ -1,0 +1,15 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+// Rejects a path built below a shoot's folder outside src/shared/store.ts.
+// `shootFiles` there names them all, and its test checks that nothing of one
+// photo lies inside what belongs to another, such as the photos `A` and `A/B`.
+or {
+  `$path.join($root, $...)`,
+  `$path.join($root)`,
+  JsTemplateElement(expression=$root)
+} as $made where {
+  $root <: r"(?:.*\.)?files\.root",
+  $filename <: not r".*/src/shared/store\.ts",
+  register_diagnostic(span=$made, message="Name this path in shootFiles in src/shared/store.ts instead, so that its test checks that photos named like each other's folders don't share it.", severity="error")
+}
