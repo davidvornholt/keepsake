@@ -2,7 +2,7 @@ import { Effect, Schema } from 'effect';
 import type { Photo, Reason } from '../../shared/domain.ts';
 import type { Standings } from '../../shared/standing.ts';
 import type { OpenShoot } from '../../shared/store.ts';
-import { Vision } from '../../shared/vision.ts';
+import { asking, Vision } from '../../shared/vision.ts';
 import { role, showing } from './showing.ts';
 
 /** How many photos one question asks about. */
@@ -63,18 +63,21 @@ export const whyBehind = Effect.fn('whyBehind')(function* (
   open: OpenShoot,
   { front, asked }: Behind,
 ) {
-  const vision = yield* Vision;
+  const { model } = yield* Vision;
   const shown = [front, ...asked];
-  const { reasons } = yield* vision.ask({
-    role,
-    name: 'reasons',
-    schema: Answer,
-    pieces: [...(yield* showing(open, shown)), question(shown.length)],
-  });
-  return reasons.flatMap(({ photo, because }): Array<Reason> => {
-    const about = asked[photo - 2];
-    return about === undefined
-      ? []
-      : [{ photo: about, repeats: front, because, model: vision.model }];
-  });
+  return asking(
+    {
+      role,
+      name: 'reasons',
+      schema: Answer,
+      pieces: [...(yield* showing(open, shown)), question(shown.length)],
+    },
+    ({ reasons }) =>
+      reasons.flatMap(({ photo, because }): Array<Reason> => {
+        const about = asked[photo - 2];
+        return about === undefined
+          ? []
+          : [{ photo: about, repeats: front, because, model }];
+      }),
+  );
 });

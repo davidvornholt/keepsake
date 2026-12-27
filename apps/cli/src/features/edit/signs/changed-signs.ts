@@ -1,7 +1,7 @@
 import { Effect, Schema } from 'effect';
-import type { Sign } from '../../../shared/domain.ts';
+import { Sign } from '../../../shared/domain.ts';
 import { rendered, sizeOf } from '../../../shared/pictures.ts';
-import { type Piece, Vision } from '../../../shared/vision.ts';
+import { answered, asking, type Piece } from '../../../shared/vision.ts';
 import { frameAround, type Room, roomOf, withRoom } from '../pixels/frames.ts';
 
 const room: Room = { pixels: 32, height: 1 };
@@ -39,34 +39,43 @@ const grouped = <A>(all: ReadonlyArray<A>): ReadonlyArray<ReadonlyArray<A>> =>
 export const changedSigns = Effect.fn('changedSigns')(function* (
   files: { readonly original: string; readonly version: string },
   signs: ReadonlyArray<Sign>,
+  /** Where what is found among each group of the signs is kept. */
+  keptIn: (group: number) => string,
 ) {
-  const vision = yield* Vision;
   const size = yield* sizeOf(files.original);
-  const found = yield* Effect.forEach(grouped(signs), (group) =>
-    Effect.gen(function* () {
-      const pieces = yield* Effect.forEach(group, ({ text, box }, index) =>
-        Effect.gen(function* () {
-          const exact = frameAround(box, size);
-          const frame = withRoom(exact, roomOf(room, exact), size);
-          const name = `Sign ${index + 1}, “${text}”`;
-          return [
-            `${name}, in the original:`,
-            yield* rendered(files.original, { frame, longSide }),
-            `${name}, in the edit:`,
-            yield* rendered(files.version, { frame, longSide }),
-          ] satisfies Array<Piece>;
-        }),
-      );
-      const { changed, gone } = yield* vision.ask({
-        role,
-        name: 'changed-signs',
-        schema: Changed,
-        pieces: [...pieces.flat(), question],
-      });
-      return group.filter(
-        (_, index) => changed.includes(index + 1) && !gone.includes(index + 1),
-      );
-    }),
+  const found = yield* Effect.forEach(grouped(signs), (group, number) =>
+    answered(
+      Schema.Array(Sign),
+      keptIn(number + 1),
+      Effect.gen(function* () {
+        const pieces = yield* Effect.forEach(group, ({ text, box }, index) =>
+          Effect.gen(function* () {
+            const exact = frameAround(box, size);
+            const frame = withRoom(exact, roomOf(room, exact), size);
+            const name = `Sign ${index + 1}, “${text}”`;
+            return [
+              `${name}, in the original:`,
+              yield* rendered(files.original, { frame, longSide }),
+              `${name}, in the edit:`,
+              yield* rendered(files.version, { frame, longSide }),
+            ] satisfies Array<Piece>;
+          }),
+        );
+        return asking(
+          {
+            role,
+            name: 'changed-signs',
+            schema: Changed,
+            pieces: [...pieces.flat(), question],
+          },
+          ({ changed, gone }) =>
+            group.filter(
+              (_, index) =>
+                changed.includes(index + 1) && !gone.includes(index + 1),
+            ),
+        );
+      }),
+    ),
   );
   return found.flat();
 });

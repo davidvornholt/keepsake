@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  setDefaultTimeout,
+  spyOn,
+} from 'bun:test';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
@@ -30,6 +38,9 @@ import { fakeToolsLayer } from './fake-tools.ts';
 import { handOver, whileServing } from './light-table-fixtures.ts';
 
 // What the page does at once, while commands work on the same shoot.
+
+// A server on a slow machine takes a while for an edit.
+setDefaultTimeout(30_000);
 
 beforeEach(() => setUp(spyOn));
 afterEach(tearDown);

@@ -2,7 +2,7 @@ import { Effect, Schema } from 'effect';
 import { clamp, coverage, tidyBox } from '../../../shared/boxes.ts';
 import { Box, type Person, Point } from '../../../shared/domain.ts';
 import { rendered } from '../../../shared/pictures.ts';
-import { Vision } from '../../../shared/vision.ts';
+import { asking } from '../../../shared/vision.ts';
 import { withoutRemoved } from '../removals.ts';
 
 const pictureSide = 1536;
@@ -37,31 +37,33 @@ export const findPeople = Effect.fn('findPeople')(function* (
   photo: Box,
   removed: ReadonlyArray<string>,
 ) {
-  const vision = yield* Vision;
-  const { people } = yield* vision.ask({
-    role,
-    name: 'people',
-    schema: People,
-    pieces: [
-      yield* rendered(file, { longSide: pictureSide }),
-      ...withoutRemoved(removed),
-      question,
-    ],
-  });
-  return people
-    .map(
-      ({ face, outline }): Person => ({
-        face: tidyBox(face),
-        outline: outline.map(
-          ({ x, y }): Point => ({
-            x: clamp(x, photo.left, photo.right),
-            y: clamp(y, photo.top, photo.bottom),
+  return asking(
+    {
+      role,
+      name: 'people',
+      schema: People,
+      pieces: [
+        yield* rendered(file, { longSide: pictureSide }),
+        ...withoutRemoved(removed),
+        question,
+      ],
+    },
+    ({ people }) =>
+      people
+        .map(
+          ({ face, outline }): Person => ({
+            face: tidyBox(face),
+            outline: outline.map(
+              ({ x, y }): Point => ({
+                x: clamp(x, photo.left, photo.right),
+                y: clamp(y, photo.top, photo.bottom),
+              }),
+            ),
           }),
+        )
+        .filter(
+          ({ face, outline }) =>
+            coverage(face) > 0 && outline.length >= fewestPoints,
         ),
-      }),
-    )
-    .filter(
-      ({ face, outline }) =>
-        coverage(face) > 0 && outline.length >= fewestPoints,
-    );
+  );
 });

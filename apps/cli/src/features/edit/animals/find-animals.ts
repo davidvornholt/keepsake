@@ -2,7 +2,7 @@ import { Effect, Schema } from 'effect';
 import { coverage, tidyBox, wholePicture } from '../../../shared/boxes.ts';
 import { Box } from '../../../shared/domain.ts';
 import type { Size } from '../../../shared/pictures.ts';
-import { Vision } from '../../../shared/vision.ts';
+import { asking } from '../../../shared/vision.ts';
 import { fineness } from '../geometry.ts';
 import { inParts, inPhoto } from '../parts.ts';
 import { withoutUnwanted } from '../removals.ts';
@@ -55,18 +55,20 @@ export const findSmallAnimals = Effect.fn('findSmallAnimals')(function* (
   removed: ReadonlyArray<string>,
   wish: string | null,
 ) {
-  const vision = yield* Vision;
   const { size, parts, pieces } = yield* inParts(file);
-  const { animals } = yield* vision.ask({
-    role,
-    name: 'animals',
-    schema: Animals,
-    pieces: [...pieces, ...withoutUnwanted(removed, wish), question],
-  });
-  return animals
-    .flatMap(({ part, box }): Array<Box> => {
-      const place = part === 0 ? wholePicture : parts[part - 1];
-      return place === undefined ? [] : [inPhoto(place, tidyBox(box))];
-    })
-    .filter((box) => coverage(box) > 0 && isTooSmall(box, size));
+  return asking(
+    {
+      role,
+      name: 'animals',
+      schema: Animals,
+      pieces: [...pieces, ...withoutUnwanted(removed, wish), question],
+    },
+    ({ animals }) =>
+      animals
+        .flatMap(({ part, box }): Array<Box> => {
+          const place = part === 0 ? wholePicture : parts[part - 1];
+          return place === undefined ? [] : [inPhoto(place, tidyBox(box))];
+        })
+        .filter((box) => coverage(box) > 0 && isTooSmall(box, size)),
+  );
 });

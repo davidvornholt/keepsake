@@ -95,13 +95,16 @@ export const existingAlbums = Effect.gen(function* () {
   } satisfies AlbumList;
 });
 
+/** What the owner typed, without the NUL characters no program can be given. */
+const typed = (text: string) => text.replaceAll('\0', '').trim();
+
 /** Notes a new shoot, which is empty until its photos are found. */
 export const makeShoot = Effect.fn('makeShoot')(function* (wanted: NewShoot) {
-  const title = wanted.title.trim();
+  const title = typed(wanted.title);
   if (title === '') {
     return yield* new InvalidInput({ message: 'Give the album a name.' });
   }
-  const about = wanted.about.trim();
+  const about = typed(wanted.about);
   if (about === '') {
     return yield* new InvalidInput({
       message: 'Say where and when the photos are from.',
@@ -131,14 +134,12 @@ export const makeShoot = Effect.fn('makeShoot')(function* (wanted: NewShoot) {
 /** Whether a model was paid for, by what was spent or what it answered. */
 const isPaidFor = Effect.fn('isPaidFor')(function* (files: ShootFiles) {
   const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
   const spent = Option.getOrElse(
     yield* readJson(SpendingRecord, files.spending),
     (): SpendingRecord => ({}),
   );
-  const verdicts = path.join(files.root, 'verdicts');
-  const judges = (yield* exists(verdicts))
-    ? yield* fs.readDirectory(verdicts).pipe(Effect.mapError(storeFailed))
+  const judges = (yield* exists(files.judges))
+    ? yield* fs.readDirectory(files.judges).pipe(Effect.mapError(storeFailed))
     : [];
   const providers = [
     ...Object.entries(spent).flatMap(([model, { calls }]) =>

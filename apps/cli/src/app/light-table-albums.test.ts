@@ -9,8 +9,10 @@ import {
   editLisbon,
   failureOf,
   fake,
+  judge,
   photosFolder,
   pickLisbon,
+  runOk,
   scanLisbon,
   setUp,
   shootFile,
@@ -198,10 +200,8 @@ describe('a new album', () => {
         '--unedited',
         '--name',
         shoot,
-        '--title',
-        'Lisbon',
-        '--about',
-        'Lisbon, May 2026',
+        '--title=Lisbon',
+        '--about=Lisbon, May 2026',
         '--time-zone',
         'Europe/Lisbon',
         '--maximum',
@@ -216,7 +216,7 @@ describe('a new album', () => {
       return ready(address);
     });
     const [run] = runsOfKeepsake();
-    expect(run?.args.at(-1)).toBe('Lisbon, May 2026');
+    expect(run?.args.at(-1)).toBe('--about=Lisbon, May 2026');
   });
 
   it('gets a name of its own', async () => {
@@ -294,6 +294,34 @@ describe('a new album', () => {
     });
     expect([status, after]).toEqual([204, 404]);
     expect(existsSync(join(wanted().folder, 'A.ARW'))).toBe(true);
+  });
+});
+
+describe('a new album with a text the owner typed', () => {
+  beforeEach(() => putPhoto('lisbon/A.ARW', 1));
+
+  it.each([
+    ['a hyphen first', '- Lisbon\n- Porto'],
+    ['the name of a flag', '--help'],
+    ['a NUL character', 'Lis\0bon'],
+  ])('is got ready with a text that has %s', async (_what, text) => {
+    await serving(async (address) => {
+      const answer = await make(address, { title: 'Lisbon', about: text });
+      expect(answer.status).toBe(200);
+      await ready(address);
+    });
+    const [made] = runsOfKeepsake();
+    // The command that got it ready takes the text as it is.
+    await runOk(
+      ...(made?.args ?? []),
+      '--model',
+      judge,
+      '--review-model',
+      judge,
+    );
+    expect((await shootJson('shoot.json')).about).toBe(
+      text.replaceAll('\0', ''),
+    );
   });
 });
 

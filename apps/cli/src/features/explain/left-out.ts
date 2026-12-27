@@ -2,7 +2,7 @@ import { Effect, Schema } from 'effect';
 import type { Photo, Reason } from '../../shared/domain.ts';
 import type { Standings } from '../../shared/standing.ts';
 import type { OpenShoot } from '../../shared/store.ts';
-import { Vision } from '../../shared/vision.ts';
+import { asking, Vision } from '../../shared/vision.ts';
 import { role, showing } from './showing.ts';
 
 /** How many photos one question asks about. */
@@ -102,29 +102,32 @@ export const whyLeftOut = Effect.fn('whyLeftOut')(function* (
   open: OpenShoot,
   { asked, album }: LeftOut,
 ) {
-  const vision = yield* Vision;
+  const { model } = yield* Vision;
   const shown = [...album, ...asked].map(({ id }) => id);
-  const { reasons } = yield* vision.ask({
-    role,
-    name: 'reasons',
-    schema: Answer,
-    pieces: [
-      ...(yield* showing(open, shown)),
-      question(album.length, shown.length),
-    ],
-  });
-  return reasons.flatMap(({ photo, repeats, because }): Array<Reason> => {
-    const about = asked[photo - 1 - album.length];
-    const same = repeats === null ? undefined : album[repeats - 1];
-    return about === undefined
-      ? []
-      : [
-          {
-            photo: about.id,
-            repeats: same?.id ?? null,
-            because,
-            model: vision.model,
-          },
-        ];
-  });
+  return asking(
+    {
+      role,
+      name: 'reasons',
+      schema: Answer,
+      pieces: [
+        ...(yield* showing(open, shown)),
+        question(album.length, shown.length),
+      ],
+    },
+    ({ reasons }) =>
+      reasons.flatMap(({ photo, repeats, because }): Array<Reason> => {
+        const about = asked[photo - 1 - album.length];
+        const same = repeats === null ? undefined : album[repeats - 1];
+        return about === undefined
+          ? []
+          : [
+              {
+                photo: about.id,
+                repeats: same?.id ?? null,
+                because,
+                model,
+              },
+            ];
+      }),
+  );
 });

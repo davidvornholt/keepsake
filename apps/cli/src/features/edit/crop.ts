@@ -7,14 +7,10 @@ import {
   wholePicture,
   widened,
 } from '../../shared/boxes.ts';
-import {
-  aspectNames,
-  Box,
-  type Crop,
-  type Shoot,
-} from '../../shared/domain.ts';
+import { aspectNames, Box, Crop, type Shoot } from '../../shared/domain.ts';
+import type { EditFiles } from '../../shared/edit-files.ts';
 import { frameOf, rendered, sizeOf } from '../../shared/pictures.ts';
-import { type Piece, Vision } from '../../shared/vision.ts';
+import { answered, asking, type Piece } from '../../shared/vision.ts';
 import { edgesBeyond, frameBox, isMostlyPhoto } from './beyond.ts';
 import { fitAspect, within } from './geometry.ts';
 import { withOwnRoomFirst } from './own-room.ts';
@@ -92,11 +88,14 @@ export const inPhoto = (boxes: ReadonlyArray<Box>): ReadonlyArray<Box> =>
 /** Finds the framing that makes the strongest photo. */
 export const chooseCrop = Effect.fn('chooseCrop')(function* (
   shoot: Shoot,
-  /** The whole photo, the right way up. */
-  camera: string,
+  /** `camera` is the whole photo, the right way up. */
+  {
+    camera,
+    crops: proposed,
+    crop,
+  }: Pick<EditFiles, 'camera' | 'crops' | 'crop'>,
   { description, wish }: About,
 ) {
-  const vision = yield* Vision;
   const size = yield* sizeOf(camera);
   const about = shoot.about === null ? '' : `The shoot: ${shoot.about}. `;
   const wanted =
@@ -104,16 +103,21 @@ export const chooseCrop = Effect.fn('chooseCrop')(function* (
       ? ''
       : ` Whoever took the photo wants this, which comes first where it is about the framing: “${wish}”`;
   const introduction = `${about}The photo: ${description}${wanted}`;
-  const proposals = yield* vision.ask({
-    role,
-    name: 'crops',
-    schema: Proposals,
-    pieces: [
-      introduction,
-      yield* rendered(camera, { longSide: pictureSide }),
-      proposalQuestion,
-    ],
-  });
+  const proposals = yield* answered(
+    Proposals,
+    proposed,
+    Effect.map(rendered(camera, { longSide: pictureSide }), (picture) =>
+      asking(
+        {
+          role,
+          name: 'crops',
+          schema: Proposals,
+          pieces: [introduction, picture, proposalQuestion],
+        },
+        (answer) => answer,
+      ),
+    ),
+  );
   const { facing } = proposals;
   const subject = tidyBox(proposals.subject);
   const belongings = inPhoto(proposals.belongings.map(({ box }) => box));
@@ -153,21 +157,32 @@ export const chooseCrop = Effect.fn('chooseCrop')(function* (
   if (crops.length === 0) {
     return asCrop(whole);
   }
-  const pictures = yield* Effect.forEach(candidates, ({ box }) =>
+  const pictures = Effect.forEach(candidates, ({ box }) =>
     rendered(camera, { frame: frameOf(box, size), longSide: pictureSide }),
   );
-  const choice = yield* vision.ask({
-    role,
-    name: 'choice',
-    schema: Choice,
-    pieces: [
-      introduction,
-      ...pictures.flatMap(
-        (picture, index): Array<Piece> => [`Photo ${index + 1}:`, picture],
+  return yield* answered(
+    Crop,
+    crop,
+    Effect.map(pictures, (all) =>
+      asking(
+        {
+          role,
+          name: 'choice',
+          schema: Choice,
+          pieces: [
+            introduction,
+            ...all.flatMap(
+              (picture, index): Array<Piece> => [
+                `Photo ${index + 1}:`,
+                picture,
+              ],
+            ),
+            choiceQuestion(candidates.length),
+          ],
+        },
+        ({ best, reason }) =>
+          asCrop({ ...(candidates[best - 1] ?? whole), reason }),
       ),
-      choiceQuestion(candidates.length),
-    ],
-  });
-  const best = candidates[choice.best - 1] ?? whole;
-  return asCrop({ ...best, reason: choice.reason });
+    ),
+  );
 });

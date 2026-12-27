@@ -1,7 +1,7 @@
 import { Effect, Schema } from 'effect';
 import { coverage, tidyBox, wholePicture } from '../../../shared/boxes.ts';
 import { Box, type Person } from '../../../shared/domain.ts';
-import { Vision } from '../../../shared/vision.ts';
+import { asking } from '../../../shared/vision.ts';
 import { fineness } from '../geometry.ts';
 import { inParts, inPhoto } from '../parts.ts';
 import { withoutUnwanted } from '../removals.ts';
@@ -39,24 +39,27 @@ export const findBystanders = Effect.fn('findBystanders')(function* (
   removed: ReadonlyArray<string>,
   wish: string | null,
 ) {
-  const vision = yield* Vision;
   const { size, parts, pieces } = yield* inParts(file);
-  const { everyone } = yield* vision.ask({
-    role,
-    name: 'everyone',
-    schema: Everyone,
-    pieces: [...pieces, ...withoutUnwanted(removed, wish), question],
-  });
-  return everyone
-    .flatMap(({ part, box }): Array<Box> => {
-      const place = part === 0 ? wholePicture : parts[part - 1];
-      return place === undefined ? [] : [inPhoto(place, tidyBox(box))];
-    })
-    .filter(
-      (box) =>
-        coverage(box) > 0 &&
-        coverage(box) <= most &&
-        (box.bottom - box.top) * size.height >= leastHeight * fineness(size) &&
-        kept.every((person) => shareOn(person, box) < samePerson),
-    );
+  return asking(
+    {
+      role,
+      name: 'everyone',
+      schema: Everyone,
+      pieces: [...pieces, ...withoutUnwanted(removed, wish), question],
+    },
+    ({ everyone }) =>
+      everyone
+        .flatMap(({ part, box }): Array<Box> => {
+          const place = part === 0 ? wholePicture : parts[part - 1];
+          return place === undefined ? [] : [inPhoto(place, tidyBox(box))];
+        })
+        .filter(
+          (box) =>
+            coverage(box) > 0 &&
+            coverage(box) <= most &&
+            (box.bottom - box.top) * size.height >=
+              leastHeight * fineness(size) &&
+            kept.every((person) => shareOn(person, box) < samePerson),
+        ),
+  );
 });
