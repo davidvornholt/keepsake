@@ -145,6 +145,31 @@ const letGoOf = Effect.fn('letGoOf')(function* (
   });
 });
 
+/**
+ * Notes that uploads failed publishes left in the album are out of it, as
+ * when a publish takes its own back out, so a later version doesn't replace
+ * them: their favorite marks couldn't go over to it.
+ */
+const noteOut = Effect.fn('noteOut')(function* (
+  open: OpenShoot,
+  assets: ReadonlySet<string>,
+) {
+  const published = yield* readPublication(open);
+  if (published?.sending?.some(({ asset }) => assets.has(asset)) !== true) {
+    return;
+  }
+  yield* writeJson(
+    Publication,
+    open.files.publication,
+    withUploads(published, published.albumId, (uploads) => ({
+      ...uploads,
+      sending: uploads.sending?.map((one) =>
+        assets.has(one.asset) ? { ...one, added: false } : one,
+      ),
+    })),
+  );
+});
+
 const takeOutNow = Effect.fn('takeOut')(function* (
   open: OpenShoot,
   names: ReadonlyArray<string>,
@@ -190,8 +215,10 @@ const takeOutNow = Effect.fn('takeOut')(function* (
     album !== null && assets.length > 0
       ? yield* removeFromAlbum(album.id, assets)
       : [];
+  const stayed = new Set(refused.map(({ id }) => id));
+  yield* noteOut(open, new Set(assets.filter((asset) => !stayed.has(asset))));
   const isRefused = (one: (typeof found)[number]) =>
-    refused.some(({ id }) => one.assets.includes(id));
+    one.assets.some((asset) => stayed.has(asset));
   const out = found.filter((one) => !isRefused(one));
   const now = DateTime.formatIso(yield* DateTime.now);
   const ids = new Set(out.map(({ id }) => id));

@@ -211,29 +211,46 @@ describe('a version that stayed in the album', () => {
     expect(shown()).toEqual(['asset-1', 'asset-5', 'asset-3']);
   });
 
-  it('stays when the page undoes a swap for the next one', async () => {
-    await publishLisbon();
-    await editLisbon('A2');
-    failCameraUploadOf('A2', () => fakeTools.refused.add('asset-7'));
-    await failureOf('publish', 'lisbon', 'A2');
-    fakeTools.pause = undefined;
-    fakeTools.refused.clear();
-    await Bun.write(finalOf('A2'), 'second A2');
-    fakeTools.refused.add('asset-1');
-    const choices = await whileServing(async (address) => {
-      await choose(address, {
-        photo: 'A2',
-        wants: 'in',
-        instead: 'A1',
-        because: 'A2 is sharper.',
+  it.each([
+    ['the same', undefined, 'asset-7'],
+    ['the next', 'second A2', 'asset-8'],
+  ])(
+    'leaves %s version when the page undoes a swap',
+    async (_, edited, asset) => {
+      await publishLisbon();
+      await editLisbon('A2');
+      failCameraUploadOf('A2', () => fakeTools.refused.add('asset-7'));
+      await failureOf('publish', 'lisbon', 'A2');
+      fakeTools.pause = undefined;
+      fakeTools.refused.clear();
+      if (edited !== undefined) {
+        await Bun.write(finalOf('A2'), edited);
+      }
+      fakeTools.refused.add('asset-1');
+      const choices = await whileServing(async (address) => {
+        await choose(address, {
+          photo: 'A2',
+          wants: 'in',
+          instead: 'A1',
+          because: 'A2 is sharper.',
+        });
+        return settled(address);
       });
-      return settled(address);
-    });
-    expect(choices).toHaveLength(2);
-    fakeTools.refused.clear();
-    await runOk('publish', 'lisbon', 'C');
-    expect(shown()).toContain('asset-7');
-    expect(fakeTools.trashed).not.toContain('asset-7');
+      expect(choices).toHaveLength(2);
+      fakeTools.refused.clear();
+      await runOk('publish', 'lisbon', 'C');
+      expect(shown()).toEqual(['asset-1', 'asset-3', 'asset-5', asset]);
+    },
+  );
+
+  it('stays in the library with its mark once it was taken out', async () => {
+    await publishLisbon();
+    await leaveB('second B', 'asset-7');
+    markInImmich('asset-7');
+    await runOk('take-out', 'lisbon', 'B', ...because);
+    await Bun.write(finalOf('B'), 'third B');
+    await runOk('publish', 'lisbon', 'B');
+    expect(fakeTools.trashed).toEqual(['asset-3']);
   });
 
   it('is taken out with the photo', async () => {
