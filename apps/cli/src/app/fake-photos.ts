@@ -198,7 +198,7 @@ export const answerPhotos = (
     case 'albums list':
       return listAlbums(immich, args);
     case 'albums create':
-      return createAlbum(immich, albumId);
+      return createAlbum(immich, args.at(-1) ?? '');
     case 'albums show':
       return {
         album: named(albumOf(immich, albumId)),
