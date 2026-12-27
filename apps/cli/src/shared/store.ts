@@ -160,6 +160,9 @@ const editFilesIn = (path: Path.Path, root: string) => (photo: string) => {
       /** Which of them is best at each place. */
       choices: (attempt: number) =>
         path.join(changes, `choices-${attempt}.json`),
+      /** The same for the places that were looked at at once. */
+      choicesOf: (attempt: number, group: number) =>
+        path.join(changes, `choices-${attempt}-${group}.json`),
       /** The finished photo with the best of them. */
       result: (attempt: number) => path.join(changes, `result-${attempt}.png`),
       /** What came of it. */

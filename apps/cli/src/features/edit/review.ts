@@ -2,7 +2,7 @@ import { Effect, Schema } from 'effect';
 import { coverage } from '../../shared/boxes.ts';
 import type { Box, Person, Sign } from '../../shared/domain.ts';
 import { frameOf, rendered, sizeOf } from '../../shared/pictures.ts';
-import { type Piece, Vision } from '../../shared/vision.ts';
+import { asking, type Piece } from '../../shared/vision.ts';
 import { aboutBeyond } from './beyond.ts';
 import { aboutRemoved, aboutWish } from './removals.ts';
 
@@ -133,33 +133,36 @@ export const review = Effect.fn('review')(function* (
     readonly versions: ReadonlyArray<string>;
   },
 ) {
-  const vision = yield* Vision;
   const original = yield* looks('The original', files.original, shown);
   const edited = yield* Effect.forEach(files.versions, (file, index) =>
     looks(`Version ${index + 1}`, file, shown),
   );
-  const { assessments } = yield* vision.ask({
-    role,
-    name: 'assessment',
-    schema: Assessment,
-    pieces: [
-      `The photo: ${description}`,
-      ...original,
-      ...edited.flat(),
-      ...aboutSigns(shown.signs),
-      ...aboutRemoved(shown.removed),
-      ...aboutWish(shown.wish),
-      ...aboutBeyond(shown.crop),
-      question(files.versions.length),
-    ],
-  });
-  const known = assessments
-    .filter(({ version }) => files.versions[version - 1] !== undefined)
-    .toSorted((left, right) => right.beauty - left.beauty);
-  const good = known.filter(passes);
-  const result: Review = {
-    good: good.map(({ version }) => version - 1),
-    notes: good[0]?.notes ?? known.map(({ notes }) => notes).join(' '),
-  };
-  return result;
+  return asking(
+    {
+      role,
+      name: 'assessment',
+      schema: Assessment,
+      pieces: [
+        `The photo: ${description}`,
+        ...original,
+        ...edited.flat(),
+        ...aboutSigns(shown.signs),
+        ...aboutRemoved(shown.removed),
+        ...aboutWish(shown.wish),
+        ...aboutBeyond(shown.crop),
+        question(files.versions.length),
+      ],
+    },
+    ({ assessments }) => {
+      const known = assessments
+        .filter(({ version }) => files.versions[version - 1] !== undefined)
+        .toSorted((left, right) => right.beauty - left.beauty);
+      const good = known.filter(passes);
+      const result: Review = {
+        good: good.map(({ version }) => version - 1),
+        notes: good[0]?.notes ?? known.map(({ notes }) => notes).join(' '),
+      };
+      return result;
+    },
+  );
 });

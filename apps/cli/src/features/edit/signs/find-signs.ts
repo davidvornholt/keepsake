@@ -1,7 +1,7 @@
 import { Effect, Schema } from 'effect';
 import { coverage, tidyBox } from '../../../shared/boxes.ts';
 import { Box, type Sign } from '../../../shared/domain.ts';
-import { Vision } from '../../../shared/vision.ts';
+import { asking } from '../../../shared/vision.ts';
 import { inParts, inPhoto } from '../parts.ts';
 import { withoutRemoved } from '../removals.ts';
 
@@ -29,19 +29,21 @@ export const findSigns = Effect.fn('findSigns')(function* (
   file: string,
   removed: ReadonlyArray<string>,
 ) {
-  const vision = yield* Vision;
   const { parts, pieces } = yield* inParts(file);
-  const { signs } = yield* vision.ask({
-    role,
-    name: 'signs',
-    schema: Signs,
-    pieces: [...pieces, ...withoutRemoved(removed), question],
-  });
-  return signs.flatMap(({ part, text, box }): Array<Sign> => {
-    const place = parts[part - 1];
-    const tidy = tidyBox(box);
-    return place === undefined || coverage(tidy) <= 0
-      ? []
-      : [{ text, box: inPhoto(place, tidy) }];
-  });
+  return asking(
+    {
+      role,
+      name: 'signs',
+      schema: Signs,
+      pieces: [...pieces, ...withoutRemoved(removed), question],
+    },
+    ({ signs }) =>
+      signs.flatMap(({ part, text, box }): Array<Sign> => {
+        const place = parts[part - 1];
+        const tidy = tidyBox(box);
+        return place === undefined || coverage(tidy) <= 0
+          ? []
+          : [{ text, box: inPhoto(place, tidy) }];
+      }),
+  );
 });

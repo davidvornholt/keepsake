@@ -109,6 +109,7 @@ const attempt = Effect.fn('attempt')(function* (
     choose(
       { base, candidates: candidates.map(({ file }) => file) },
       changes.map(({ place }) => place),
+      (group) => files.choicesOf(number, group),
     ),
   );
   const taken: Array<Taken> = [];

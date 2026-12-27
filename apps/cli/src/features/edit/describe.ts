@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { Effect, Option } from 'effect';
+import { Effect } from 'effect';
 import { Description, whatToDescribe } from '../../shared/describing.ts';
 import type { Box, Shoot } from '../../shared/domain.ts';
 import type { EditFiles } from '../../shared/edit-files.ts';
 import { rendered } from '../../shared/pictures.ts';
-import { readBytes, readJson, writeJson } from '../../shared/store.ts';
-import { Vision } from '../../shared/vision.ts';
+import { readBytes } from '../../shared/store.ts';
+import { answered, asking } from '../../shared/vision.ts';
 import { edgesBeyond } from './beyond.ts';
 import { withoutRemoved } from './removals.ts';
 
@@ -25,30 +25,36 @@ export const descriptionOf = Effect.fn('descriptionOf')(function* (
   frame: Box,
   removed: ReadonlyArray<string>,
 ) {
-  const vision = yield* Vision;
-  const before = yield* readJson(Description, files.description);
-  if (Option.isSome(before)) {
-    return before.value.description;
-  }
   const about = shoot.about === null ? '' : `The shoot: ${shoot.about}. `;
   const edges = edgesBeyond(frame);
   const beyond =
     edges === null
       ? ''
       : ` The plain grey area at the ${edges} is not part of it. The finished photo will show there what is cut off now, so mention neither the grey area nor that anything is cut off at it.`;
-  const answer = yield* vision.ask({
-    role,
-    name: 'description',
-    schema: Description,
-    pieces: [
-      `${about}Here is one photo.${beyond}`,
-      yield* rendered(files.input, { longSide: pictureSide }),
-      ...withoutRemoved(removed),
-      `Describe ${whatToDescribe}`,
-    ],
-  });
-  yield* writeJson(Description, files.description, answer);
-  return answer.description;
+  const question = Effect.map(
+    rendered(files.input, { longSide: pictureSide }),
+    (picture) =>
+      asking(
+        {
+          role,
+          name: 'description',
+          schema: Description,
+          pieces: [
+            `${about}Here is one photo.${beyond}`,
+            picture,
+            ...withoutRemoved(removed),
+            `Describe ${whatToDescribe}`,
+          ],
+        },
+        (answer) => answer,
+      ),
+  );
+  const { description } = yield* answered(
+    Description,
+    files.description,
+    question,
+  );
+  return description;
 });
 
 /**

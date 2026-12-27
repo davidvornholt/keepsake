@@ -2,7 +2,7 @@ import { Effect, Schema } from 'effect';
 import { coverage, tidyBox } from '../../shared/boxes.ts';
 import { Box } from '../../shared/domain.ts';
 import { rendered, sizeOf } from '../../shared/pictures.ts';
-import { type Piece, Vision } from '../../shared/vision.ts';
+import { asking, type Piece } from '../../shared/vision.ts';
 import { aboutBeyond } from './beyond.ts';
 import { closeUp, inPhoto, partsOf } from './parts.ts';
 import { aboutRemoved, aboutWish } from './removals.ts';
@@ -69,7 +69,6 @@ export const inspect = Effect.fn('inspect')(function* (
     readonly wish: string | null;
   },
 ) {
-  const vision = yield* Vision;
   const size = yield* sizeOf(files.version);
   const originalSize = yield* sizeOf(files.original);
   const parts = partsOf(size);
@@ -83,27 +82,30 @@ export const inspect = Effect.fn('inspect')(function* (
       ] satisfies Array<Piece>;
     }),
   );
-  const { faults } = yield* vision.ask({
-    role,
-    name: 'faults',
-    schema: Faults,
-    pieces: [
-      'The original:',
-      yield* rendered(files.original, { longSide: wholeSide }),
-      'The edit:',
-      yield* rendered(files.version, { longSide: wholeSide }),
-      ...closeUps.flat(),
-      ...aboutRemoved(removed),
-      ...aboutWish(wish),
-      ...aboutBeyond(crop),
-      question,
-    ],
-  });
-  return faults.flatMap(({ part, box, ...fault }): Array<Fault> => {
-    const place = parts[part - 1];
-    const tidy = tidyBox(box);
-    return place === undefined || coverage(tidy) <= 0
-      ? []
-      : [{ ...fault, box: inPhoto(place, tidy) }];
-  });
+  return asking(
+    {
+      role,
+      name: 'faults',
+      schema: Faults,
+      pieces: [
+        'The original:',
+        yield* rendered(files.original, { longSide: wholeSide }),
+        'The edit:',
+        yield* rendered(files.version, { longSide: wholeSide }),
+        ...closeUps.flat(),
+        ...aboutRemoved(removed),
+        ...aboutWish(wish),
+        ...aboutBeyond(crop),
+        question,
+      ],
+    },
+    ({ faults }) =>
+      faults.flatMap(({ part, box, ...fault }): Array<Fault> => {
+        const place = parts[part - 1];
+        const tidy = tidyBox(box);
+        return place === undefined || coverage(tidy) <= 0
+          ? []
+          : [{ ...fault, box: inPhoto(place, tidy) }];
+      }),
+  );
 });

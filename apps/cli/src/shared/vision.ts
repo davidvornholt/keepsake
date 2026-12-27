@@ -1,4 +1,12 @@
-import { Context, Effect, Exit, Layer, Schedule, type Schema } from 'effect';
+import {
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  Schedule,
+  type Schema,
+} from 'effect';
 import {
   AiError,
   LanguageModel,
@@ -14,6 +22,7 @@ import {
 import { AnswerBegins, AnswerLost, modelName, visionLayer } from './models.ts';
 import { bytesOf, type RequestSize, type Usage } from './prices.ts';
 import { type Paid, Spending } from './spending.ts';
+import { readJson, writeJson } from './store.ts';
 
 /** One piece of a question: text, or a photo as JPEG bytes. */
 export type Piece = string | Uint8Array;
@@ -28,6 +37,24 @@ export type Question<S extends AnswerSchema> = {
   /** A short name for the answer, such as `verdict`. */
   readonly name: string;
   readonly schema: S;
+};
+
+/** A question with what keepsake makes of its answer. */
+export type Asking<S extends AnswerSchema, A> = Question<S> & {
+  readonly read: (answer: S['Type']) => A;
+};
+
+/** Asks for something, and says what to make of the answer. */
+export const asking = <S extends AnswerSchema, A>(
+  question: Question<S>,
+  read: (answer: S['Type']) => A,
+): Asking<S, A> => ({ ...question, read });
+
+/** Where what a model answered is kept, since it cost money. */
+type Keeping<A, E, R> = {
+  /** What was kept before, in which case nothing is asked. */
+  readonly before: Effect.Effect<Option.Option<A>, E, R>;
+  readonly save: (value: A) => Effect.Effect<unknown, E, R>;
 };
 
 const part = (piece: Piece) =>
@@ -140,10 +167,20 @@ const askOnce =
 export type VisionModel = {
   /** The model's name with its provider. */
   readonly model: string;
-  /** Asks about photos and answers in the question's shape. */
-  readonly ask: <S extends AnswerSchema>(
-    question: Question<S>,
-  ) => Effect.Effect<S['Type'], ModelFailed | OverBudget | StoreFailed>;
+  /**
+   * Asks one question about photos, unless its answer was kept before, and
+   * keeps the answer as soon as it comes. A question can't be asked without
+   * saying where its answer is kept, so that no later one that fails or is
+   * stopped makes keepsake pay for it again.
+   */
+  readonly ask: <S extends AnswerSchema, A, KeepE, KeepR, E, R>(
+    keeping: Keeping<A, KeepE, KeepR>,
+    question: Effect.Effect<Asking<S, A>, E, R>,
+  ) => Effect.Effect<
+    A,
+    ModelFailed | OverBudget | StoreFailed | KeepE | E,
+    KeepR | R
+  >;
 };
 
 /** The model that looks at photos in this command. */
@@ -156,9 +193,9 @@ export class Vision extends Context.Service<Vision, VisionModel>()(
       Effect.gen(function* () {
         const language = yield* LanguageModel.LanguageModel;
         const spending = yield* Spending;
-        const ask = Effect.fn('Vision.ask')(function* <S extends AnswerSchema>(
-          question: Question<S>,
-        ) {
+        const answerTo = Effect.fn('Vision.ask')(function* <
+          S extends AnswerSchema,
+        >(question: Question<S>) {
           const response = yield* spending
             .paying(model, sizeOf(question), askOnce(language, model, question))
             .pipe(
@@ -179,6 +216,17 @@ export class Vision extends Context.Service<Vision, VisionModel>()(
             );
           return response.value;
         });
+        const ask: VisionModel['ask'] = (keeping, question) =>
+          Effect.gen(function* () {
+            const before = yield* keeping.before;
+            if (Option.isSome(before)) {
+              return before.value;
+            }
+            const { read, ...asked } = yield* question;
+            const value = read(yield* answerTo(asked));
+            yield* keeping.save(value);
+            return value;
+          });
         return Vision.of({ model, ask });
       }),
     ).pipe(
@@ -187,3 +235,25 @@ export class Vision extends Context.Service<Vision, VisionModel>()(
       ),
     );
 }
+
+/** What a model answers, kept in a JSON file of its own. */
+export const answered = <
+  K extends Schema.Constraint,
+  S extends AnswerSchema,
+  E,
+  R,
+>(
+  schema: K,
+  file: string,
+  question: Effect.Effect<Asking<S, K['Type']>, E, R>,
+) =>
+  Effect.gen(function* () {
+    const vision = yield* Vision;
+    return yield* vision.ask(
+      {
+        before: readJson(schema, file),
+        save: (value) => writeJson(schema, file, value),
+      },
+      question,
+    );
+  });

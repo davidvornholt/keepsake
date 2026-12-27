@@ -2,6 +2,7 @@ import { Effect, Schema } from 'effect';
 import type { Box, Outline } from '../../shared/domain.ts';
 import type { EditFiles } from '../../shared/edit-files.ts';
 import { atomically } from '../../shared/store.ts';
+import { answered } from '../../shared/vision.ts';
 import { Fault, inspect } from './inspect.ts';
 import { keepOriginals, type Originals } from './keep-originals.ts';
 import { type Prepared, remembered } from './prepare.ts';
@@ -71,7 +72,7 @@ const inspection = (
     const about = { crop: prepared.crop.box, removed: prepared.removed, wish };
     const mended = files.versionMended(checked.number);
     const inspected = (version: string, round: number) =>
-      remembered(
+      answered(
         Schema.Array(Fault),
         files.inspection(checked.number, round),
         inspect({ original: files.input, version }, about),

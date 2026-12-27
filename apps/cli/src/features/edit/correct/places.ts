@@ -7,7 +7,7 @@ import {
   wholePicture,
 } from '../../../shared/boxes.ts';
 import { Box, type Removal } from '../../../shared/domain.ts';
-import { Vision } from '../../../shared/vision.ts';
+import { asking } from '../../../shared/vision.ts';
 import { inParts, inPhoto } from '../parts.ts';
 import { listed } from '../removals.ts';
 
@@ -207,32 +207,35 @@ export const findPlaces = Effect.fn('findPlaces')(function* (
   /** What the edit took out. */
   removed: ReadonlyArray<string>,
 ) {
-  const vision = yield* Vision;
   const { parts, pieces } = yield* inParts(file, markedAreas(areas));
-  const answer = yield* vision.ask({
-    role,
-    name: 'places',
-    schema: Found,
-    pieces: [...pieces, question(wish, areas.length, removed)],
-  });
-  const places = apart(
-    answer.places.flatMap(({ part, what, isRemoval, box }) => {
-      const whole = part === 0 ? wholePicture : parts[part - 1];
-      const tidy = tidyBox(box);
-      return whole === undefined || coverage(tidy) <= 0
-        ? []
-        : [{ what: [what], isRemoval, box: inPhoto(whole, tidy) }];
-    }),
+  return asking(
+    {
+      role,
+      name: 'places',
+      schema: Found,
+      pieces: [...pieces, question(wish, areas.length, removed)],
+    },
+    (answer) => {
+      const places = apart(
+        answer.places.flatMap(({ part, what, isRemoval, box }) => {
+          const whole = part === 0 ? wholePicture : parts[part - 1];
+          const tidy = tidyBox(box);
+          return whole === undefined || coverage(tidy) <= 0
+            ? []
+            : [{ what: [what], isRemoval, box: inPhoto(whole, tidy) }];
+        }),
+      );
+      if (answer.bringsBack) {
+        return { everywhere: true, places: [], bringsBack: true };
+      }
+      // With marks, only what lies in them changes (`inMarked`), however much it is.
+      if (areas.length > 0) {
+        return { everywhere: false, places, bringsBack: false };
+      }
+      const changed = places.reduce((sum, { box }) => sum + coverage(box), 0);
+      return answer.everywhere || changed > mostCoverage
+        ? { everywhere: true, places: [], bringsBack: false }
+        : { everywhere: false, places, bringsBack: false };
+    },
   );
-  if (answer.bringsBack) {
-    return { everywhere: true, places: [], bringsBack: true };
-  }
-  // With marks, only what lies in them changes (`inMarked`), however much it is.
-  if (areas.length > 0) {
-    return { everywhere: false, places, bringsBack: false };
-  }
-  const changed = places.reduce((sum, { box }) => sum + coverage(box), 0);
-  return answer.everywhere || changed > mostCoverage
-    ? { everywhere: true, places: [], bringsBack: false }
-    : { everywhere: false, places, bringsBack: false };
 });

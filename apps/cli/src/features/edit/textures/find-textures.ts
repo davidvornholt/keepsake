@@ -1,7 +1,7 @@
 import { Effect, Schema } from 'effect';
 import { Outline } from '../../../shared/domain.ts';
 import { rendered } from '../../../shared/pictures.ts';
-import { Vision } from '../../../shared/vision.ts';
+import { asking } from '../../../shared/vision.ts';
 import { withoutRemoved } from '../removals.ts';
 
 const pictureSide = 2000;
@@ -42,18 +42,20 @@ export const findTextures = Effect.fn('findTextures')(function* (
   file: string,
   removed: ReadonlyArray<string>,
 ) {
-  const vision = yield* Vision;
-  const { outlines } = yield* vision.ask({
-    role,
-    name: 'textures',
-    schema: Textures,
-    pieces: [
-      yield* rendered(file, { longSide: pictureSide }),
-      ...withoutRemoved(removed),
-      question,
-    ],
-  });
-  return outlines.filter(
-    (outline) => outline.length >= fewestPoints && areaOf(outline) >= least,
+  return asking(
+    {
+      role,
+      name: 'textures',
+      schema: Textures,
+      pieces: [
+        yield* rendered(file, { longSide: pictureSide }),
+        ...withoutRemoved(removed),
+        question,
+      ],
+    },
+    ({ outlines }) =>
+      outlines.filter(
+        (outline) => outline.length >= fewestPoints && areaOf(outline) >= least,
+      ),
   );
 });
