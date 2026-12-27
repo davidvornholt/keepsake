@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Clock, Effect, Option, Schedule, Semaphore } from 'effect';
 import { readAlbum } from '../../shared/album.ts';
 import { withAlbumIfFree } from '../../shared/lock.ts';
+import { tellingProblems } from '../../shared/problems.ts';
 import { type OpenShoot, openShoot, shootNames } from '../../shared/store.ts';
 import type { Changed, ShootView } from './contract.ts';
 import { availableEditors } from './editors.ts';
@@ -201,6 +202,9 @@ export const makeShoots = Effect.fn('makeShoots')(function* (
           yield* saveLooks(gallery);
           return [inShort];
         }).pipe(
+          // One whose scan hasn't finished has nothing to show yet.
+          Effect.catchTag('StepMissing', () => Effect.succeed([])),
+          tellingProblems(`shoot ${name}`),
           // One shoot that can't be read doesn't hide the others.
           Effect.catch(() => Effect.succeed([])),
         ),

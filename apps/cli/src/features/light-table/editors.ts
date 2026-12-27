@@ -1,6 +1,7 @@
 import { Effect } from 'effect';
 import { readCredentials } from '../../shared/credentials.ts';
 import { defaultImageModel, holdForOneEdit } from '../../shared/models.ts';
+import { tellingProblems } from '../../shared/problems.ts';
 import { dollarsForOneEdit } from '../../shared/spending.ts';
 import { limitFor } from './headroom.ts';
 
@@ -39,7 +40,10 @@ export const availableEditors = Effect.map(
     ...(openai?.apiKey ? [gpt] : []),
   ],
   // A damaged credentials file must not prevent browsing or publishing.
-).pipe(Effect.orElseSucceed(() => []));
+).pipe(
+  tellingProblems('image models'),
+  Effect.orElseSucceed(() => []),
+);
 
 /** A stopped edit keeps its price even if its key has since been removed. */
 export const moreFor = (model: Editor['model'], photos: number) => {
