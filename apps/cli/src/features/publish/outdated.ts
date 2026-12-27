@@ -30,18 +30,19 @@ type InOtherAlbums = {
   readonly albums: ReadonlyArray<string>;
 };
 
+/** How many uploads are looked up in Immich at once. */
+const lookups = 4;
+
 /**
- * Of these replaced uploads, those that Immich shows in an album where they
- * don't wait for the trash. The owner put them there, so they would disappear
- * from it.
+ * Tells apart which of these replaced uploads may go to the trash, and which
+ * Immich shows in an album where they don't wait for it: the owner put them
+ * there, so they would disappear from it. Each is looked up by itself, so one
+ * that is gone from Immich doesn't keep the others from the trash.
  */
-export const inOtherAlbums = Effect.fn('inOtherAlbums')(function* (
+export const sortOutdated = Effect.fn('sortOutdated')(function* (
   publication: Publication,
   assets: ReadonlyArray<string>,
 ) {
-  if (assets.length === 0) {
-    return [];
-  }
   const records = albumsOf(publication);
   const isWaitingIn = (albumId: string, asset: string) =>
     records.some(
@@ -49,27 +50,51 @@ export const inOtherAlbums = Effect.fn('inOtherAlbums')(function* (
         record.albumId === albumId &&
         record.photos.some(({ replaced }) => replaced?.includes(asset)),
     );
-  const showing = yield* albumsShowing(assets);
-  return assets.flatMap((asset): ReadonlyArray<InOtherAlbums> => {
-    const albums = (showing.get(asset) ?? []).filter(
-      ({ id }) => !isWaitingIn(id, asset),
-    );
-    return albums.length === 0
-      ? []
-      : [{ asset, albums: albums.map(({ name }) => name) }];
-  });
+  const looked = yield* Effect.forEach(
+    assets,
+    (asset) =>
+      albumsShowing(asset).pipe(
+        Effect.map((showing) => ({
+          asset,
+          albums: showing.flatMap(({ id, name }) =>
+            isWaitingIn(id, asset) ? [] : [name],
+          ),
+          because: null,
+        })),
+        Effect.catch(({ message }) =>
+          Effect.succeed({ asset, albums: [], because: message }),
+        ),
+      ),
+    { concurrency: lookups },
+  );
+  return {
+    forTrash: looked.flatMap(({ asset, albums, because }) =>
+      because === null && albums.length === 0 ? [asset] : [],
+    ),
+    inOtherAlbums: looked.flatMap(
+      ({ asset, albums }): ReadonlyArray<InOtherAlbums> =>
+        albums.length === 0 ? [] : [{ asset, albums }],
+    ),
+    /** Those Immich didn't tell the albums of, which stay for now. */
+    unknown: looked.flatMap(({ asset, because }) =>
+      because === null ? [] : [{ asset, because }],
+    ),
+  };
 });
 
 /**
  * Forgets the replaced uploads that the output of a command named, which
- * happens only once it was printed. They are in the trash, so no album waits
- * for them to leave, and one the owner restores stays.
+ * happens only once it was printed. No album waits for those in the trash to
+ * leave, and one the owner restores stays. Those kept for another album are
+ * the owner's from then on, and leave only the albums they were replaced in.
  */
 const forgetOutdated = Effect.fn('forgetOutdated')(function* (
   open: OpenShoot,
-  named: ReadonlyArray<string>,
+  inTrash: ReadonlyArray<string>,
+  kept: ReadonlyArray<string>,
 ) {
   const publication = yield* readPublication(open);
+  const named = [...inTrash, ...kept];
   if (publication !== null && named.length > 0) {
     const withoutNamed = (photos: ReadonlyArray<PublishedPhoto>) =>
       photos.map((photo) =>
@@ -78,7 +103,7 @@ const forgetOutdated = Effect.fn('forgetOutdated')(function* (
           : {
               ...photo,
               replaced: photo.replaced.filter(
-                (asset) => !named.includes(asset),
+                (asset) => !inTrash.includes(asset),
               ),
             },
       );
@@ -103,8 +128,6 @@ const forgetOutdated = Effect.fn('forgetOutdated')(function* (
 /**
  * Of these replaced uploads, those still noted and in no album keepsake knows
  * of, as a publish since may have brought one back, and no other shoot's.
- * Those that stay for another album are told apart. They stay noted, so they
- * go to the trash once no other album shows them.
  */
 const stillOutdated = Effect.fn('stillOutdated')(function* (
   open: OpenShoot,
@@ -117,22 +140,9 @@ const stillOutdated = Effect.fn('stillOutdated')(function* (
   const outdated = candidates.filter(
     (asset) => noted.has(asset) && !others.anywhere(asset),
   );
-  if (publication === null) {
-    return { outdated, kept: [], trashFailed: null };
-  }
-  return yield* inOtherAlbums(publication, outdated).pipe(
-    Effect.map((kept) => ({
-      outdated: outdated.filter(
-        (asset) => !kept.some((one) => one.asset === asset),
-      ),
-      kept,
-      trashFailed: null,
-    })),
-    // Without knowing the albums, none may go to the trash.
-    Effect.catch(({ message }) =>
-      Effect.succeed({ outdated, kept: [], trashFailed: message }),
-    ),
-  );
+  return publication === null
+    ? { forTrash: [], inOtherAlbums: [], unknown: [] }
+    : yield* sortOutdated(publication, outdated);
 });
 
 /** What became of the replaced uploads. */
@@ -167,19 +177,24 @@ export const tellOutdated = <E, R>(
   Effect.gen(function* () {
     // While no shoot uploads, so none gets one of these as its own between
     // the look and the trash.
-    const told = yield* Effect.gen(function* () {
-      const { outdated, kept, trashFailed } = yield* stillOutdated(
-        open,
-        candidates,
-      );
-      return {
-        outdated,
-        inOtherAlbums: kept,
-        trashFailed: trashFailed ?? (yield* trashed(outdated)),
-      };
-    }).pipe(withUploads(open.files));
-    yield* tell(told);
-    if (told.trashFailed === null) {
-      yield* forgetOutdated(open, told.outdated);
-    }
+    const { forTrash, inOtherAlbums, unknown, failed } = yield* Effect.gen(
+      function* () {
+        const still = yield* stillOutdated(open, candidates);
+        return { ...still, failed: yield* trashed(still.forTrash) };
+      },
+    ).pipe(withUploads(open.files));
+    const reasons = new Set([
+      ...(failed === null ? [] : [failed]),
+      ...unknown.map(({ because }) => because),
+    ]);
+    yield* tell({
+      outdated: [...forTrash, ...unknown.map(({ asset }) => asset)],
+      inOtherAlbums,
+      trashFailed: reasons.size === 0 ? null : [...reasons].join(' '),
+    });
+    yield* forgetOutdated(
+      open,
+      failed === null ? forTrash : [],
+      inOtherAlbums.map(({ asset }) => asset),
+    );
   }).pipe(withChoice(open.files));

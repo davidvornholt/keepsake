@@ -9,7 +9,7 @@ import {
   uploadsOfOthers,
 } from '../../shared/publication.ts';
 import { type OpenShoot, writeJson } from '../../shared/store.ts';
-import { inOtherAlbums, outdatedOf } from './outdated.ts';
+import { outdatedOf, sortOutdated } from './outdated.ts';
 
 /** An earlier version of a photo that the album still shows, and why. */
 type StillInAlbum = {
@@ -69,12 +69,11 @@ export const takeOutEarlier = Effect.fn('takeOutEarlier')(
     const outdated = outdatedOf(publication).filter(
       (asset) => !others.anywhere(asset),
     );
-    // When Immich doesn't say, `tellOutdated` asks again and trashes none.
-    const staying = yield* inOtherAlbums(publication, outdated).pipe(
-      Effect.orElseSucceed(() => []),
-    );
+    // One Immich doesn't tell the albums of stays noted, and is looked up
+    // again by the next publish.
+    const { inOtherAlbums } = yield* sortOutdated(publication, outdated);
     const forTrash = new Set(outdated);
-    for (const { asset } of staying) {
+    for (const { asset } of inOtherAlbums) {
       forTrash.delete(asset);
     }
     const made = madeFor(publication);

@@ -209,7 +209,6 @@ export const trashPhotos = (assets: ReadonlyArray<string>) =>
 
 const Shown = Schema.Array(
   Schema.Struct({
-    id: Schema.String,
     trashed: Schema.Boolean,
     albums: Schema.Array(
       Schema.Struct({ id: Schema.String, name: Schema.String }),
@@ -217,14 +216,12 @@ const Shown = Schema.Array(
   }),
 );
 
-/** The albums that show each of these assets, which are none in the trash. */
+/** The albums that show an asset, which are none while it is in the trash. */
 export const albumsShowing = Effect.fn('albumsShowing')(function* (
-  assets: ReadonlyArray<string>,
+  asset: string,
 ) {
-  const shown = yield* photos(Shown, ['show', ...assets]);
-  return new Map(
-    shown.map(({ id, trashed, albums }) => [id, trashed ? [] : albums]),
-  );
+  const shown = yield* photos(Shown, ['show', asset]);
+  return shown.flatMap(({ trashed, albums }) => (trashed ? [] : albums));
 });
 
 const Refusals = Schema.Struct({ unchanged: Unchanged });
