@@ -11,6 +11,7 @@ import {
   readJson,
   writeJson,
 } from '../../shared/store.ts';
+import { answered } from '../../shared/vision.ts';
 import { wishIn, writeWish } from '../../shared/wishes.ts';
 import { isGoingOn, noteProgress } from './anew.ts';
 import { bestEdit, captionOf, type Job, writeEdit } from './best-edit.ts';
@@ -27,7 +28,6 @@ import { keepEarlier } from './earlier.ts';
 import { finish } from './finish.ts';
 import { ImageModel } from './image-model.ts';
 import { keptOnFace, removalsOnFaces } from './keep-originals.ts';
-import { remembered } from './prepare.ts';
 import { sentence } from './prompt.ts';
 import { besideFinished, movedIn } from './start-over.ts';
 import { bothWishes, emptied } from './wishes.ts';
@@ -238,10 +238,10 @@ const change = Effect.fn('change')(function* (toChange: ToChange) {
   const { former, files, wish, areas } = toChange;
   yield* begin(toChange);
   const { removed } = former;
-  const found = yield* remembered(
-    Change,
-    files.places,
-    askReviewer(
+  const found = yield* askReviewer(
+    answered(
+      Change,
+      files.places,
       findPlaces(
         files.final,
         wish,

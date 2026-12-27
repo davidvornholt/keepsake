@@ -6,6 +6,7 @@ import { frameOf, rendered, sizeOf } from '../../shared/pictures.ts';
 import { askReviewer } from '../../shared/review-vision.ts';
 import { starsFor } from '../../shared/stars.ts';
 import { atomically, writeBytes, writeJson } from '../../shared/store.ts';
+import { answered } from '../../shared/vision.ts';
 import { edgesBeyond } from './beyond.ts';
 import { shownIn } from './describe.ts';
 import { finish } from './finish.ts';
@@ -18,7 +19,6 @@ import {
   cameraQuality,
   type Prepared,
   prepared as preparedOf,
-  remembered,
   type ToPrepare,
 } from './prepare.ts';
 import { editPrompt } from './prompt.ts';
@@ -82,7 +82,7 @@ const attempt = Effect.fn('attempt')(function* (
   const versions = yield* Effect.forEach(numbers, (number) =>
     withOriginals(files, { crop: crop.box, originals }, number),
   );
-  const { good, notes } = yield* remembered(
+  const { good, notes } = yield* answered(
     Review,
     files.review(which.number),
     review(

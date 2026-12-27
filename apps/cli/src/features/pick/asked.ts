@@ -1,8 +1,14 @@
 import { createHash } from 'node:crypto';
-import { Effect, FileSystem, Option } from 'effect';
+import { Effect, FileSystem } from 'effect';
 import { rendered } from '../../shared/pictures.ts';
-import { type OpenShoot, readJson, writeJson } from '../../shared/store.ts';
-import { type AnswerSchema, type Piece, Vision } from '../../shared/vision.ts';
+import type { OpenShoot } from '../../shared/store.ts';
+import {
+  type AnswerSchema,
+  answered,
+  asking,
+  type Piece,
+  Vision,
+} from '../../shared/vision.ts';
 
 const picturesAtOnce = 4;
 
@@ -34,14 +40,10 @@ export const askOnce = Effect.fn('askOnce')(function* <S extends AnswerSchema>(
   open: OpenShoot,
   question: Question<S>,
 ) {
-  const vision = yield* Vision;
+  const { model } = yield* Vision;
   const { role, name, schema, pieces, round } = question;
-  const file = whereKept(open, vision.model, { role, name, pieces, round });
-  const before = yield* readJson(schema, file);
-  if (Option.isSome(before)) {
-    return before.value;
-  }
-  const shown = yield* Effect.forEach(
+  const file = whereKept(open, model, { role, name, pieces, round });
+  const shown = Effect.forEach(
     pieces,
     (piece) =>
       typeof piece === 'string'
@@ -51,9 +53,13 @@ export const askOnce = Effect.fn('askOnce')(function* <S extends AnswerSchema>(
           }),
     { concurrency: picturesAtOnce },
   );
-  const answer = yield* vision.ask({ role, name, schema, pieces: shown });
-  yield* writeJson(schema, file, answer);
-  return answer;
+  return yield* answered(
+    schema,
+    file,
+    Effect.map(shown, (all) =>
+      asking({ role, name, schema, pieces: all }, (answer) => answer),
+    ),
+  );
 });
 
 /** Forgets the answers of a pick that is done or starts over. */

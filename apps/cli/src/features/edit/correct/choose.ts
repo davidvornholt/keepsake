@@ -1,7 +1,7 @@
 import { Effect, Schema } from 'effect';
 import { widened } from '../../../shared/boxes.ts';
 import { frameOf, rendered, sizeOf } from '../../../shared/pictures.ts';
-import { type Piece, Vision } from '../../../shared/vision.ts';
+import { answered, asking, type Piece } from '../../../shared/vision.ts';
 import type { Place } from './places.ts';
 
 const wholeSide = 1024;
@@ -77,38 +77,53 @@ const closeUps = Effect.fn('closeUps')(function* (
   ] satisfies Array<Piece>;
 });
 
-/** Finds the best candidate for each place, if one is good enough. */
-export const choose = Effect.fn('choose')(function* (
+/** Asks which candidate is the best for each of a few places. */
+const askAbout = Effect.fn('askAbout')(function* (
   files: Files,
-  places: ReadonlyArray<Place>,
+  whole: Uint8Array,
+  group: ReadonlyArray<Place>,
 ) {
-  const vision = yield* Vision;
-  const whole = yield* rendered(files.base, { longSide: wholeSide });
-  const chosen = yield* Effect.forEach(grouped(places), (group) =>
-    Effect.gen(function* () {
-      const pieces = yield* Effect.forEach(group, (place, index) =>
-        closeUps(`Place ${index + 1}`, place, files),
-      );
-      const answer = yield* vision.ask({
-        role,
-        name: 'choices',
-        schema: Answer,
-        pieces: [
-          'The whole photo, as it was:',
-          whole,
-          ...pieces.flat(),
-          question(group.length),
-        ],
-      });
-      return group.map((_, index): Choice => {
-        const found = answer.places.find(({ place }) => place === index + 1);
+  const pieces = yield* Effect.forEach(group, (place, index) =>
+    closeUps(`Place ${index + 1}`, place, files),
+  );
+  return asking(
+    {
+      role,
+      name: 'choices',
+      schema: Answer,
+      pieces: [
+        'The whole photo, as it was:',
+        whole,
+        ...pieces.flat(),
+        question(group.length),
+      ],
+    },
+    ({ places }) =>
+      group.map((_, index): Choice => {
+        const found = places.find(({ place }) => place === index + 1);
         const best = (found?.best ?? 0) - 1;
         return {
           best: files.candidates[best] === undefined ? null : best,
           notes: found?.notes ?? '',
         };
-      });
-    }),
+      }),
+  );
+});
+
+/** Finds the best candidate for each place, if one is good enough. */
+export const choose = Effect.fn('choose')(function* (
+  files: Files,
+  places: ReadonlyArray<Place>,
+  /** Where the choices for each group of the places are kept. */
+  keptIn: (group: number) => string,
+) {
+  const whole = yield* rendered(files.base, { longSide: wholeSide });
+  const chosen = yield* Effect.forEach(grouped(places), (group, index) =>
+    answered(
+      Schema.Array(Choice),
+      keptIn(index + 1),
+      askAbout(files, whole, group),
+    ),
   );
   return chosen.flat();
 });

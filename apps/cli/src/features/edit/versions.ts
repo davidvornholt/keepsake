@@ -109,6 +109,7 @@ const originalsFor = Effect.fn('originalsFor')(function* (
           changedSigns(
             { original: files.input, version: files.version(number) },
             originals.signs,
+            (group) => files.changedSignsOf(number, group),
           ),
         );
   return { ...originals, signs } satisfies Originals;

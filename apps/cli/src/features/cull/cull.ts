@@ -14,7 +14,12 @@ import { rendered } from '../../shared/pictures.ts';
 import { inSteps } from '../../shared/progress.ts';
 import { type OpenShoot, readJson, writeJson } from '../../shared/store.ts';
 import { verdictOn } from '../../shared/verdicts.ts';
-import { type AnswerSchema, type Piece, Vision } from '../../shared/vision.ts';
+import {
+  type AnswerSchema,
+  asking,
+  type Piece,
+  Vision,
+} from '../../shared/vision.ts';
 import { chunks } from './chunks.ts';
 import { closeUpOf } from './close-up.ts';
 import {
@@ -95,21 +100,17 @@ const askKept = <S extends AnswerSchema, E, R>(
       .update(JSON.stringify({ about: open.shoot.about, shown }))
       .digest('hex');
     const file = `${kept}/${name}-${key}.json`;
-    const before = yield* readJson(schema, file);
-    if (Option.isSome(before)) {
-      return before.value;
-    }
     const vision = yield* Vision;
-    const answer = yield* vision.ask({
-      role,
-      name,
-      schema,
-      pieces: yield* pieces,
-    });
-    if (isUsable(answer)) {
-      yield* writeJson(schema, file, answer);
-    }
-    return answer;
+    return yield* vision.ask(
+      {
+        before: readJson(schema, file),
+        save: (answer) =>
+          isUsable(answer) ? writeJson(schema, file, answer) : Effect.void,
+      },
+      Effect.map(pieces, (all) =>
+        asking({ role, name, schema, pieces: all }, (answer) => answer),
+      ),
+    );
   });
 
 /** Narrows a long burst down until what is left fits into one question. */

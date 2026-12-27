@@ -12,6 +12,8 @@ export const editFiles = (
   description: path.join(directory, 'description.json'),
   /** What a finished picture shows, where that isn't what was edited. */
   shown: (key: string) => path.join(directory, `shown-${key}.json`),
+  /** The framings a model proposed. */
+  crops: path.join(directory, 'crops.json'),
   crop: path.join(directory, 'crop.json'),
   /**
    * The cropped photo the image model gets. Unlike the camera's picture it
@@ -40,6 +42,9 @@ export const editFiles = (
   /** The signs it got wrong. */
   changedSigns: (number: number) =>
     path.join(directory, `version-${number}-signs.json`),
+  /** Those of them among the signs that were compared at once. */
+  changedSignsOf: (number: number, group: number) =>
+    path.join(directory, `version-${number}-signs-${group}.json`),
   /** The same with the original's people, textures and signs in it. */
   versionWithOriginals: (number: number) =>
     path.join(directory, `version-${number}-kept.png`),

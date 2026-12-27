@@ -26,6 +26,7 @@ import {
   writeBytes,
   writeJson,
 } from '../../shared/store.ts';
+import { answered } from '../../shared/vision.ts';
 import { findSmallAnimals } from './animals/find-animals.ts';
 import { chooseCrop } from './crop.ts';
 import { descriptionOf } from './describe.ts';
@@ -134,22 +135,22 @@ export const peopleAndSigns = Effect.fn('peopleAndSigns')(function* (
   crop: Box,
   { removed, wish }: Pick<Prepared, 'removed'> & Pick<ToPrepare, 'wish'>,
 ) {
-  const people = yield* remembered(
+  const people = yield* answered(
     Schema.Array(Person),
     files.people,
     findPeople(files.input, within(wholePicture, crop), removed),
   );
-  const bystanders = yield* remembered(
+  const bystanders = yield* answered(
     Schema.Array(Box),
     files.bystanders,
     findBystanders(files.input, people, removed, wish),
   );
-  const animals = yield* remembered(
+  const animals = yield* answered(
     Schema.Array(Box),
     files.animals,
     findSmallAnimals(files.input, removed, wish),
   );
-  const signs = yield* remembered(
+  const signs = yield* answered(
     Schema.Array(Sign),
     files.signs,
     findSigns(files.input, removed),
@@ -164,7 +165,7 @@ const originalsOf = Effect.fn('originalsOf')(function* (
 ) {
   const removed = removals.map(({ what }) => what);
   const kept = yield* peopleAndSigns(files, crop.box, { removed, wish });
-  const textures = yield* remembered(
+  const textures = yield* answered(
     Schema.Array(Outline),
     files.textures,
     findTextures(files.input, removed),
@@ -180,12 +181,12 @@ export const prepared = Effect.fn('prepared')(function* (job: ToPrepare) {
   const crop = yield* remembered(
     Crop,
     files.crop,
-    chooseCrop(open.shoot, files.camera, job),
+    chooseCrop(open.shoot, files, job),
   );
   const size = yield* imageInput(files, crop);
   return yield* askReviewer(
     Effect.gen(function* () {
-      const removals = yield* remembered(
+      const removals = yield* answered(
         Schema.Array(Removal),
         files.removals,
         findRemovals(files.input, crop.box, wish),

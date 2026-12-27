@@ -2,7 +2,7 @@ import { Effect, Schema } from 'effect';
 import { tidyBox } from '../../shared/boxes.ts';
 import { Box } from '../../shared/domain.ts';
 import { rendered } from '../../shared/pictures.ts';
-import { Vision } from '../../shared/vision.ts';
+import { asking } from '../../shared/vision.ts';
 import { edgesBeyond } from './beyond.ts';
 
 const pictureSide = 2000;
@@ -39,7 +39,6 @@ export const findRemovals = Effect.fn('findRemovals')(function* (
   crop: Box,
   wish: string | null,
 ) {
-  const vision = yield* Vision;
   const edges = edgesBeyond(crop);
   const beyond =
     edges === null
@@ -53,18 +52,21 @@ export const findRemovals = Effect.fn('findRemovals')(function* (
       : [
           `Whoever took the photo wants this: “${wish}” That comes first. Name everything they want to have removed, and nothing they want to keep.`,
         ];
-  const { remove } = yield* vision.ask({
-    role,
-    name: 'removals',
-    schema: Removals,
-    pieces: [
-      yield* rendered(file, { longSide: pictureSide }),
-      ...beyond,
-      question,
-      ...wanted,
-    ],
-  });
-  return remove.map(({ what, box }) => ({ what, box: tidyBox(box) }));
+  return asking(
+    {
+      role,
+      name: 'removals',
+      schema: Removals,
+      pieces: [
+        yield* rendered(file, { longSide: pictureSide }),
+        ...beyond,
+        question,
+        ...wanted,
+      ],
+    },
+    ({ remove }) =>
+      remove.map(({ what, box }) => ({ what, box: tidyBox(box) })),
+  );
 });
 
 export const listed = (things: ReadonlyArray<string>): string =>
