@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { Publication } from '../../shared/domain.ts';
+import { Publication, type PublishedPhoto } from '../../shared/domain.ts';
 import { trashPhotos } from '../../shared/immich.ts';
 import { withChoice, withUploads } from '../../shared/lock.ts';
 import {
@@ -25,7 +25,8 @@ export const outdatedOf = (publication: Publication) => {
 
 /**
  * Forgets the replaced uploads that the output of a command named, which
- * happens only once it was printed.
+ * happens only once it was printed. They are in the trash, so no album waits
+ * for them to leave, and one the owner restores stays.
  */
 const forgetOutdated = Effect.fn('forgetOutdated')(function* (
   open: OpenShoot,
@@ -33,8 +34,28 @@ const forgetOutdated = Effect.fn('forgetOutdated')(function* (
 ) {
   const publication = yield* readPublication(open);
   if (publication !== null && named.length > 0) {
+    const withoutNamed = (photos: ReadonlyArray<PublishedPhoto>) =>
+      photos.map((photo) =>
+        photo.replaced === undefined
+          ? photo
+          : {
+              ...photo,
+              replaced: photo.replaced.filter(
+                (asset) => !named.includes(asset),
+              ),
+            },
+      );
     yield* writeJson(Publication, open.files.publication, {
       ...publication,
+      photos: withoutNamed(publication.photos),
+      ...(publication.elsewhere === undefined
+        ? {}
+        : {
+            elsewhere: publication.elsewhere.map((record) => ({
+              ...record,
+              photos: withoutNamed(record.photos),
+            })),
+          }),
       outdated: (publication.outdated ?? []).filter(
         (asset) => !named.includes(asset),
       ),

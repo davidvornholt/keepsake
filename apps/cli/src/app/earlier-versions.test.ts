@@ -45,6 +45,30 @@ const publishToTwo = async () => {
   await editAgain('B');
 };
 
+/** The owner takes an upload out of an album in Immich, or puts it in. */
+const takeFrom = (id: string, asset: string) => {
+  const album = fakeTools.albums.find((one) => one.id === id);
+  if (album !== undefined) {
+    album.assets = album.assets.filter((one) => one.id !== asset);
+  }
+};
+
+const putInto = (id: string, asset: string) => {
+  takeFrom(id, asset);
+  const album = fakeTools.albums.find((one) => one.id === id);
+  if (album !== undefined) {
+    album.assets = [
+      ...album.assets,
+      {
+        id: asset,
+        fileName: 'B-keepsake.jpg',
+        favorite: false,
+        trashed: false,
+      },
+    ];
+  }
+};
+
 const publishFirst = () => runOk('publish', 'lisbon', '--album', 'Lisbon');
 
 /** Puts A1's finished file into the owner's library before keepsake does. */
@@ -107,19 +131,31 @@ describe('keepsake publish, of a photo whose earlier version another album shows
   it('leaves it there when the owner puts it back', async () => {
     await publishToTwo();
     await publishFirst();
-    const [album] = fakeTools.albums;
-    if (album !== undefined) {
-      album.assets = [
-        ...album.assets,
-        {
-          id: first,
-          fileName: 'B-keepsake.jpg',
-          favorite: false,
-          trashed: false,
-        },
-      ];
-    }
+    putInto('album-1', first);
     expect(await publishFirst()).toMatchObject({ stillInAlbum: [] });
+    expect(assetsOf('album-1')).toContain(first);
+  });
+});
+
+describe('keepsake publish, of another photo', () => {
+  it('leaves an earlier version that is all the album has of a photo', async () => {
+    await publishToTwo();
+    fakeTools.refused.add(first);
+    await publishFirst();
+    fakeTools.refused.clear();
+    takeFrom('album-1', (await publishedOf('B')).asset);
+    await runOk('publish', 'lisbon', 'A1');
+    expect(assetsOf('album-1')).toContain(first);
+  });
+
+  it('leaves an earlier version the owner restored from the trash', async () => {
+    await publishLisbon();
+    await editAgain('B');
+    expect(await runOk('publish', 'lisbon')).toMatchObject({
+      outdated: [first],
+    });
+    putInto('album-1', first);
+    await runOk('publish', 'lisbon', 'A1');
     expect(assetsOf('album-1')).toContain(first);
   });
 });
@@ -157,14 +193,29 @@ describe('keepsake publish, of a photo whose earlier version stays in the album'
     expect(await runOk('publish', 'lisbon')).toMatchObject({ stillInAlbum });
     await editAgain('A1', 'a third');
     expect(await runOk('publish', 'lisbon')).toMatchObject({ stillInAlbum });
-    const [album] = fakeTools.albums;
-    if (album !== undefined) {
-      album.assets = album.assets.filter(({ id }) => id !== 'asset-own');
-    }
+    takeFrom('album-own', 'asset-own');
     expect(await runOk('publish', 'lisbon')).toMatchObject({
       stillInAlbum: [],
     });
     expect((await publishedOf('A1')).found).toEqual([]);
+  });
+
+  it('doesn’t trash one the owner put into another album', async () => {
+    await publishLisbon();
+    fakeTools.albums.push({ id: 'album-2', name: 'Second', assets: [] });
+    putInto('album-2', first);
+    await runOk('publish', 'lisbon', '--album', 'Second');
+    await editAgain('B');
+    expect(await runOk('publish', 'lisbon')).toMatchObject({
+      stillInAlbum: [{ photo: 'B', asset: first }],
+    });
+    expect(await publishFirst()).toMatchObject({
+      outdated: [],
+      stillInAlbum: [],
+    });
+    expect(assetsOf('album-1')).not.toContain(first);
+    expect(assetsOf('album-2')).toContain(first);
+    expect(fakeTools.trashed).toEqual([]);
   });
 
   it('names one that is another shoot’s photo there', async () => {

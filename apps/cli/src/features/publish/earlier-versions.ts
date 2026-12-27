@@ -23,7 +23,7 @@ const earlierOf = ({ replaced, found }: PublishedPhoto) => [
   ...(found ?? []),
 ];
 
-/** Why Immich left each upload in the album that it did. */
+/** Takes uploads out of the album, and gives Immich's reason for each it kept. */
 const takenOut = (album: string, assets: ReadonlyArray<string>) =>
   assets.length === 0
     ? Effect.succeed(new Map<string, string>())
@@ -58,8 +58,14 @@ export const takeOutEarlier = Effect.fn('takeOutEarlier')(
     const { albumId } = publication;
     const there = new Set((yield* albumAssets(albumId)).map(({ id }) => id));
     const others = yield* uploadsOfOthers(open);
-    // Immich has a file once, so it may be another photo of the album too.
-    const current = new Set(uploadsOf(publication).map(({ asset }) => asset));
+    // Immich has a file once, so it may be another photo of the album too. The
+    // earlier versions of a photo whose last one is gone are all it has there.
+    const current = new Set([
+      ...uploadsOf(publication).map(({ asset }) => asset),
+      ...publication.photos.flatMap((one) =>
+        there.has(one.asset) ? [] : earlierOf(one),
+      ),
+    ]);
     const forTrash = new Set(
       outdatedOf(publication).filter((asset) => !others.anywhere(asset)),
     );

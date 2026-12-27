@@ -89,14 +89,16 @@ const camerasOf = (record: AlbumRecord) =>
   record.photos.map(({ cameraAsset }) => cameraAsset);
 
 /**
- * The uploads that are a photo of some album now, which are not outdated, and
- * the camera's originals of those, as Immich has a file once.
+ * The uploads that are a photo of some album now, which are not outdated, the
+ * camera's originals of those, as Immich has a file once, and the uploads an
+ * album had before the shoot sent them, which stay in it.
  */
 export const assetsInUse = (published: Publication) =>
   new Set(
     albumsOf(published).flatMap((record) => [
       ...uploadsOf(record).map(({ asset }) => asset),
       ...camerasOf(record),
+      ...record.photos.flatMap(({ found }) => found ?? []),
     ]),
   );
 
