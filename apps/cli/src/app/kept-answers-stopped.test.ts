@@ -12,6 +12,7 @@ import {
   Schema,
 } from 'effect';
 import { FetchHttpClient } from 'effect/http';
+import { StoreFailed } from '../shared/errors/errors.ts';
 import { Spending } from '../shared/spending.ts';
 import { asking, Vision } from '../shared/vision.ts';
 import { fake, judge, setUp, tearDown } from './command-fixtures.ts';
@@ -31,8 +32,8 @@ const slowly = (begun: Deferred.Deferred<void>) =>
     Effect.sleep(Duration.millis(20)),
   );
 
-/** Counts what an answer cost slowly. */
-const countingSlowly = (begun: Deferred.Deferred<void>) =>
+/** Counts what an answer cost only after `first`, if that goes well. */
+const countingAfter = (first: Effect.Effect<void, StoreFailed>) =>
   Layer.effect(
     Spending,
     Effect.map(Spending, (spending) =>
@@ -42,42 +43,51 @@ const countingSlowly = (begun: Deferred.Deferred<void>) =>
           spending.paying(model, size, (paid) =>
             request({
               ...paid,
-              settle: (used) =>
-                Effect.andThen(slowly(begun), paid.settle(used)),
+              settle: (used) => Effect.andThen(first, paid.settle(used)),
             }),
           ),
       }),
     ),
   ).pipe(Layer.provide(Spending.layer));
 
+const question = { role: 'A judge', name: 'choice', pieces: ['Which?'] };
+
+/** Asks, and keeps the answer in `kept` after `first`. */
+const askInto = (kept: Array<Answer>, first: Effect.Effect<void>) =>
+  Effect.flatMap(Vision, (vision) =>
+    vision.ask(
+      {
+        before: Effect.succeed(Option.none<Answer>()),
+        save: (value) =>
+          Effect.andThen(
+            first,
+            Effect.sync(() => kept.push(value)),
+          ),
+      },
+      Effect.succeed(asking({ ...question, schema: Answer }, (all) => all)),
+    ),
+  ).pipe(Effect.provide(Vision.layer(judge)));
+
 /** What was kept of an answer when keepsake is stopped during `slow`. */
 const keptWhenStopped = (slow: 'counting' | 'saving') =>
   Effect.gen(function* () {
     const kept: Array<Answer> = [];
     const begun = yield* Deferred.make<void>();
-    const question = { role: 'A judge', name: 'choice', pieces: ['Which?'] };
-    const asked = yield* Effect.flatMap(Vision, (vision) =>
-      vision.ask(
-        {
-          before: Effect.succeed(Option.none<Answer>()),
-          save: (value) =>
-            (slow === 'saving' ? slowly(begun) : Effect.void).pipe(
-              Effect.andThen(Effect.sync(() => kept.push(value))),
-            ),
-        },
-        Effect.succeed(asking({ ...question, schema: Answer }, (all) => all)),
-      ),
+    const isCounting = slow === 'counting';
+    const asked = yield* askInto(
+      kept,
+      isCounting ? Effect.void : slowly(begun),
     ).pipe(
-      Effect.provide(Vision.layer(judge)),
-      Effect.provide(
-        slow === 'counting' ? countingSlowly(begun) : Spending.layer,
-      ),
+      Effect.provide(countingAfter(isCounting ? slowly(begun) : Effect.void)),
       Effect.forkChild,
     );
     yield* Deferred.await(begun);
     yield* Fiber.interrupt(asked);
     return kept;
-  }).pipe(
+  });
+
+const running = <A, E>(work: Effect.Effect<A, E, BunServices.BunServices>) =>
+  work.pipe(
     Effect.provide(BunServices.layer),
     Effect.provide(
       ConfigProvider.layer(
@@ -93,12 +103,26 @@ const keptWhenStopped = (slow: 'counting' | 'saving') =>
     Effect.runPromise,
   );
 
-describe('an answer that came before keepsake was stopped', () => {
+describe('an answer that came', () => {
   it.each(['counting', 'saving'] as const)(
-    'is kept when the stop comes while %s',
+    'is kept when keepsake is stopped while %s',
     async (slow) => {
       fakeModels.answers.choice = answer;
-      expect(await keptWhenStopped(slow)).toEqual([answer]);
+      expect(await running(keptWhenStopped(slow))).toEqual([answer]);
     },
   );
+
+  it('is kept when its cost can’t be written', async () => {
+    fakeModels.answers.choice = answer;
+    const kept: Array<Answer> = [];
+    const failed = new StoreFailed({ message: 'The disk is full.' });
+    const asked = await running(
+      askInto(kept, Effect.void).pipe(
+        Effect.provide(countingAfter(Effect.fail(failed))),
+        Effect.flip,
+      ),
+    );
+    expect(asked).toEqual(failed);
+    expect(kept).toEqual([answer]);
+  });
 });

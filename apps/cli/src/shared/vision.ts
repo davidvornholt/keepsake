@@ -132,9 +132,9 @@ const watching =
     );
 
 /**
- * Asks once, counts what the answer cost however it ends, and keeps what it
- * says. Only the request can be stopped: once its answer is there, a stop
- * waits until it is kept, or it would be paid for again.
+ * Asks once, keeps what the answer says, and counts what it cost however it
+ * ends. Only the request can be stopped: once its answer is there, a stop
+ * waits until it is kept and counted, or it would be paid for again.
  */
 const askOnce =
   <S extends AnswerSchema, A, R>(
@@ -157,6 +157,12 @@ const askOnce =
             ]),
           })
           .pipe(watching(paid, seen), restore, Effect.exit);
+        // First, so that it is kept also when its cost can't be written.
+        const kept = yield* exit.pipe(
+          Effect.map((response) => question.read(response.value)),
+          Effect.tap(save),
+          Effect.exit,
+        );
         if (seen.answered) {
           yield* paid.settle(
             seen.usage === undefined ? undefined : usageOf(seen.usage),
@@ -166,9 +172,7 @@ const askOnce =
             message: `${model} answered, but its answer couldn't be read. It may have cost up to $${paid.most.toFixed(2)}, which is counted as spent, so keepsake didn't ask again.`,
           });
         }
-        const value = question.read((yield* exit).value);
-        yield* save(value);
-        return value;
+        return yield* kept;
       }),
     );
 
