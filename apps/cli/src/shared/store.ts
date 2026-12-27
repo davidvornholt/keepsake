@@ -339,3 +339,5 @@ export const readPicks = (files: ShootFiles, name: string) =>
       `No photos of ${name} are picked yet. Run \`keepsake pick ${name}\` first.`,
     );
   });
+
+// Trial.
