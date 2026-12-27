@@ -78,3 +78,5 @@ Run `keepsake --help` for the commands and `keepsake <command> --help` for their
 ## License
 
 [MIT](LICENSE) © David Vornholt
+
+<!-- Trial. -->
