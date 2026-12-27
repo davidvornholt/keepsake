@@ -19,6 +19,7 @@ import {
 } from '../../shared/publication.ts';
 import { isOutOf, readAllRemoved } from '../../shared/standing.ts';
 import { type OpenShoot, readJson, writeJson } from '../../shared/store.ts';
+import { withOut } from './record.ts';
 
 const notTakenOut = (
   photos: ReadonlyArray<string>,
@@ -38,8 +39,8 @@ const pickedOf = Effect.fn('pickedOf')(function* ({ files }: OpenShoot) {
 
 /**
  * Every upload of each photo that is in the album now, also those that were
- * replaced and wait there for the trash, and the uploads that are photos of
- * the album now.
+ * replaced and wait there for the trash or that a failed publish left there,
+ * and the uploads that are photos of the album now.
  */
 const versionsIn = Effect.fn('versionsIn')(function* (
   open: OpenShoot,
@@ -72,6 +73,9 @@ const versionsIn = Effect.fn('versionsIn')(function* (
       photo,
       assets: [asset, ...(replaced ?? [])],
     })),
+    ...(record?.sending ?? []).flatMap(({ photo, asset, added: isAdded }) =>
+      isAdded ? [{ photo, assets: [asset] }] : [],
+    ),
   ];
   for (const { photo, assets } of known) {
     const all = new Set([...(versions.get(photo) ?? []), ...assets]);
@@ -142,6 +146,21 @@ const letGoOf = Effect.fn('letGoOf')(function* (
   });
 });
 
+/** Notes that uploads failed publishes left in the album are out of it. */
+const noteOut = Effect.fn('noteOut')(function* (
+  open: OpenShoot,
+  assets: ReadonlySet<string>,
+) {
+  const published = yield* readPublication(open);
+  if (published?.sending?.some(({ asset }) => assets.has(asset)) === true) {
+    yield* writeJson(
+      Publication,
+      open.files.publication,
+      withOut(published, (asset) => assets.has(asset)),
+    );
+  }
+});
+
 const takeOutNow = Effect.fn('takeOut')(function* (
   open: OpenShoot,
   names: ReadonlyArray<string>,
@@ -187,8 +206,10 @@ const takeOutNow = Effect.fn('takeOut')(function* (
     album !== null && assets.length > 0
       ? yield* removeFromAlbum(album.id, assets)
       : [];
+  const stayed = new Set(refused.map(({ id }) => id));
+  yield* noteOut(open, new Set(assets.filter((asset) => !stayed.has(asset))));
   const isRefused = (one: (typeof found)[number]) =>
-    refused.some(({ id }) => one.assets.includes(id));
+    one.assets.some((asset) => stayed.has(asset));
   const out = found.filter((one) => !isRefused(one));
   const now = DateTime.formatIso(yield* DateTime.now);
   const ids = new Set(out.map(({ id }) => id));

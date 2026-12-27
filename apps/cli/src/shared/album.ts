@@ -55,7 +55,10 @@ const photosIn = (record: AlbumRecord, assets: ReadonlyArray<Asset>) => {
   };
   add(record.photos, true);
   add(record.adopted ?? [], false);
-  add(record.sending ?? [], false);
+  // Several of one photo may have stayed there, of which the last counts.
+  for (const one of (record.sending ?? []).toReversed()) {
+    add([one], false);
+  }
   return [...inAlbum.values()];
 };
 

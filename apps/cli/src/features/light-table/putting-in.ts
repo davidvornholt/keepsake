@@ -116,13 +116,18 @@ export const beforeOf = Effect.fn('beforeOf')(function* (
 ) {
   const list = Option.getOrNull(yield* readJson(PickList, open.files.picks));
   const publication = yield* readPublication(open);
+  // A version that a failed publish left there, which the page may not have
+  // read of the album yet.
+  const isLeft = (publication?.sending ?? []).some(
+    (one) => one.photo === photo && one.added,
+  );
   return {
     removed: (yield* removalsOf(open.files)).filter(
       (one) => one.photo === photo,
     ),
     picked: list?.picks.some((one) => one.photo === photo) ?? false,
     published: publication?.photos.find((one) => one.photo === photo) ?? null,
-    inAlbum,
+    inAlbum: inAlbum || isLeft,
   } satisfies Before;
 });
 

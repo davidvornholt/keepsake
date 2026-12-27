@@ -9,6 +9,7 @@ import {
   listed,
   madeFor,
   type Upload,
+  uploadsOf,
   withUploads,
 } from '../../shared/publication.ts';
 import { outdatedOf } from './outdated.ts';
@@ -20,7 +21,8 @@ import { outdatedOf } from './outdated.ts';
  * The publication with the upload of a photo's finished file that Immich
  * took, so that a publish that stops before the rest of the photo is sent
  * knows the upload, and whether it may take it back out of the album, and
- * the asset as keepsake's when Immich made it.
+ * the asset as keepsake's when Immich made it. An earlier upload that stayed
+ * in the album stays noted before it, until a version is published whole.
  */
 export const withSending = (
   publication: Publication,
@@ -36,7 +38,8 @@ export const withSending = (
       ...uploads,
       sending: [
         ...(uploads.sending ?? []).filter(
-          ({ photo }) => photo !== sending.photo,
+          ({ photo, asset, added }) =>
+            photo !== sending.photo || (asset !== sending.asset && added),
         ),
         sending,
       ],
@@ -46,16 +49,53 @@ export const withSending = (
 };
 
 /**
- * The publication with a photo's upload in it, and the one it replaced, which
- * is outdated if keepsake made it and put it there.
+ * The publication with uploads that failed publishes left in the album noted
+ * as out of it, as when a publish takes its own back out, so a later version
+ * doesn't replace them: their favorite marks couldn't go over to it.
+ */
+export const withOut = (
+  publication: Publication,
+  isOut: (asset: string) => boolean,
+): Publication =>
+  withUploads(publication, publication.albumId, (uploads) => ({
+    ...uploads,
+    sending: uploads.sending?.map((one) =>
+      isOut(one.asset) ? { ...one, added: false } : one,
+    ),
+  }));
+
+/**
+ * The other uploads of a photo that the album may have: the one published or
+ * taken on, and those of publishes that failed half-way.
+ */
+export const otherVersions = (
+  publication: Publication,
+  photo: string,
+  asset: string,
+): ReadonlyArray<Upload> =>
+  uploadsOf(publication).filter(
+    (one) => one.photo === photo && one.asset !== asset,
+  );
+
+/**
+ * The publication with a photo's upload in it, and those it replaced, which
+ * are outdated if keepsake made them and put them there.
  */
 export const withSent = (
   publication: Publication,
-  done: PublishedPhoto,
-  before: Upload | undefined,
+  sentPhoto: Omit<PublishedPhoto, 'replaced'>,
 ): Publication => {
-  const others = ({ photo }: { readonly photo: string }) =>
-    photo !== done.photo;
+  const { photo: name, asset } = sentPhoto;
+  const others = ({ photo }: { readonly photo: string }) => photo !== name;
+  const before = publication.photos.find(({ photo }) => photo === name);
+  // An upload the shoot put there stays noted, so taking the photo out takes
+  // it out too. Only one keepsake made waits there for the trash.
+  const earlier = otherVersions(publication, name, asset).flatMap((one) =>
+    one.added ? [one.asset] : [],
+  );
+  const replaced = new Set([...(before?.replaced ?? []), ...earlier]);
+  replaced.delete(asset);
+  const done: PublishedPhoto = { ...sentPhoto, replaced: [...replaced] };
   const sent = withUploads(
     {
       ...publication,
@@ -67,19 +107,11 @@ export const withSent = (
       adopted: adopted?.filter(others),
     }),
   );
-  const isReplaced =
-    before !== undefined &&
-    before.asset !== done.asset &&
-    before.added &&
-    madeFor(publication).has(before.asset);
   return {
     ...sent,
     outdated: outdatedOf({
       ...sent,
-      outdated: [
-        ...(sent.outdated ?? []),
-        ...(isReplaced ? [before.asset] : []),
-      ],
+      outdated: [...(sent.outdated ?? []), ...earlier],
     }),
   };
 };
