@@ -27,7 +27,7 @@ export type FakeImmich = {
   readonly library: Array<{ id: string; file: string; checksum: string }>;
   /** The albums in Immich, the first of which is created as `album-1`. */
   readonly albums: Array<FakeAlbum>;
-  /** Assets Immich refuses to put into an album or take out of one. */
+  /** Assets Immich refuses to put into an album, take out of one or tag. */
   readonly refused: ReadonlySet<string>;
   /** Assets moved to the trash, in the order they were. */
   readonly trashed: Array<string>;
@@ -164,7 +164,7 @@ const markFavorite = (
       asset.id === id ? { ...asset, favorite: flag === '--favorite' } : asset,
     );
   }
-  return {};
+  return [{ id, favorite: flag === '--favorite' }];
 };
 
 /** Moves assets to the trash, where albums no longer show them. */
@@ -193,6 +193,7 @@ export const answerPhotos = (
   immich: FakeImmich,
   args: ReadonlyArray<string>,
 ): unknown => {
+  // What the command is about, which is an album for most.
   const [, , albumId = '', ...assets] = args;
   switch (`${args[0]} ${args[1]}`) {
     case 'albums list':
@@ -209,6 +210,14 @@ export const answerPhotos = (
       return removeAssets(immich, albumOf(immich, albumId), assets);
     case 'tags list':
       return [];
+    case 'tags create':
+      return { id: 'tag-1', name: args[2] };
+    case 'tags add': {
+      const { changed, unchanged } = bulk(immich, assets, () => undefined);
+      return { added: changed, unchanged };
+    }
+    case 'stacks create':
+      return { primaryAssetId: args[2] };
     case 'status undefined':
       return { server: 'https://photos.example.com', user: immich.user };
     default:

@@ -273,6 +273,26 @@ describe('keepsake publish, to the album it published to', () => {
     ).toEqual(['A1', 'B', 'C']);
   });
 
+  it('calls nothing published that Immich didn’t tag', async () => {
+    await pickLisbon();
+    await editLisbon();
+    const isTagging = (args: ReadonlyArray<string>) =>
+      args[0] === 'tags' && args[1] === 'add';
+    fakeTools.pause = ({ args }) => {
+      if (isTagging(args)) {
+        fakeTools.refused.add('asset-1');
+      }
+    };
+    fakeTools.late = () => {
+      fakeTools.refused.clear();
+    };
+    const failure = await failureOf('publish', 'lisbon');
+    expect(failure.message).toContain('did not give asset-1 the tag');
+    expect(fakeTools.albums[0]?.assets).toEqual([]);
+    fakeTools.pause = undefined;
+    expect(await runOk('publish', 'lisbon')).toMatchObject({ published: 3 });
+  });
+
   it('keeps the favorite of the upload it replaces', async () => {
     await publishLisbon();
     for (const album of fakeTools.albums) {

@@ -69,7 +69,7 @@ export const fakeTools = {
   library: [] as Array<{ id: string; file: string; checksum: string }>,
   /** The albums in Immich, the first of which is created as `album-1`. */
   albums: [] as Array<FakeAlbum>,
-  /** Assets Immich refuses to put into an album or take out of one. */
+  /** Assets Immich refuses to put into an album, take out of one or tag. */
   refused: new Set<string>(),
   /** Assets moved to the trash, in the order they were. */
   trashed: [] as Array<string>,
