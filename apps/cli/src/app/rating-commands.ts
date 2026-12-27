@@ -115,13 +115,19 @@ export const rate = Command.make(
  * later scan changed is kept apart, so it doesn't replace the cull's verdict
  * on the moment as it is now.
  */
-const ratedVerdictFile =
+const ratedVerdictFiles =
   (open: OpenShoot) =>
   (model: string, { id, photos }: Moment) => {
     const now = open.moments.find((moment) => moment.id === id);
     return now !== undefined && sameAs(now.photos, photos)
-      ? open.files.verdict(model, id)
-      : open.files.ratedVerdict(model, id);
+      ? {
+          verdict: open.files.verdict(model, id),
+          answers: open.files.verdictAnswers(model, id),
+        }
+      : {
+          verdict: open.files.ratedVerdict(model, id),
+          answers: open.files.ratedVerdictAnswers(model, id),
+        };
   };
 
 export const bench = Command.make(
@@ -159,7 +165,7 @@ export const bench = Command.make(
                 open,
                 moments,
                 again,
-                ratedVerdictFile(open),
+                ratedVerdictFiles(open),
               ).pipe(Effect.provide(Vision.layer(model)));
               return { model, ...compareWithOwner(judged, ratings), failed };
             }),

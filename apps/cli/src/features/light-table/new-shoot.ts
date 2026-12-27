@@ -134,14 +134,12 @@ export const makeShoot = Effect.fn('makeShoot')(function* (wanted: NewShoot) {
 /** Whether a model was paid for, by what was spent or what it answered. */
 const isPaidFor = Effect.fn('isPaidFor')(function* (files: ShootFiles) {
   const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
   const spent = Option.getOrElse(
     yield* readJson(SpendingRecord, files.spending),
     (): SpendingRecord => ({}),
   );
-  const verdicts = path.join(files.root, 'verdicts');
-  const judges = (yield* exists(verdicts))
-    ? yield* fs.readDirectory(verdicts).pipe(Effect.mapError(storeFailed))
+  const judges = (yield* exists(files.judges))
+    ? yield* fs.readDirectory(files.judges).pipe(Effect.mapError(storeFailed))
     : [];
   const providers = [
     ...Object.entries(spent).flatMap(([model, { calls }]) =>
