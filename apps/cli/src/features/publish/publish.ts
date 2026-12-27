@@ -52,6 +52,7 @@ import {
   readPicks,
   writeJson,
 } from '../../shared/store.ts';
+import { takeOutEarlier } from './earlier-versions.ts';
 import { outdatedOf } from './outdated.ts';
 import {
   type Destination,
@@ -395,12 +396,19 @@ const publishNow = Effect.fn('publish')(function* (
   };
 });
 
-/** Uploads the picked photos, or those named, to an album in Immich. */
+/**
+ * Uploads the picked photos, or those named, to an album in Immich, and says
+ * which earlier versions of them the album still shows.
+ */
 export const publish = (
   open: OpenShoot,
   names: ReadonlyArray<string>,
   chosenAlbum: Option.Option<string>,
-) => publishNow(open, names, chosenAlbum, true).pipe(withChoice(open.files));
+) =>
+  Effect.gen(function* () {
+    const published = yield* publishNow(open, names, chosenAlbum, true);
+    return { ...published, stillInAlbum: yield* takeOutEarlier(open) };
+  }).pipe(withChoice(open.files));
 
 /**
  * Uploads a photo to the album keepsake published to, if that is still in

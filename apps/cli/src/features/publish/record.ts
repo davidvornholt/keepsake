@@ -83,19 +83,28 @@ export const otherVersions = (
  */
 export const withSent = (
   publication: Publication,
-  sentPhoto: Omit<PublishedPhoto, 'replaced'>,
+  sentPhoto: Omit<PublishedPhoto, 'replaced' | 'found'>,
 ): Publication => {
   const { photo: name, asset } = sentPhoto;
   const others = ({ photo }: { readonly photo: string }) => photo !== name;
   const before = publication.photos.find(({ photo }) => photo === name);
   // An upload the shoot put there stays noted, so taking the photo out takes
   // it out too. Only one keepsake made waits there for the trash.
-  const earlier = otherVersions(publication, name, asset).flatMap((one) =>
-    one.added ? [one.asset] : [],
-  );
+  const versions = otherVersions(publication, name, asset);
+  const versionsThat = (isAdded: boolean) =>
+    versions.flatMap((one) => (one.added === isAdded ? [one.asset] : []));
+  const earlier = versionsThat(true);
   const replaced = new Set([...(before?.replaced ?? []), ...earlier]);
   replaced.delete(asset);
-  const done: PublishedPhoto = { ...sentPhoto, replaced: [...replaced] };
+  const found = new Set([...(before?.found ?? []), ...versionsThat(false)]);
+  for (const own of [asset, ...replaced]) {
+    found.delete(own);
+  }
+  const done: PublishedPhoto = {
+    ...sentPhoto,
+    replaced: [...replaced],
+    ...(found.size === 0 ? {} : { found: [...found] }),
+  };
   const sent = withUploads(
     {
       ...publication,

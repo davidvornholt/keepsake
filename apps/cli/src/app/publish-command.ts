@@ -87,7 +87,13 @@ const publishAsked = Effect.fn('publishAsked')(function* (
   // meanwhile waits until it is published, and none comes back.
   const ordered = yield* stillOrdered(open, order.value);
   yield* ordered.length === 0
-    ? emit({ shoot: open.shoot.name, published: 0, outdated: [], photos: [] })
+    ? emit({
+        shoot: open.shoot.name,
+        published: 0,
+        stillInAlbum: [],
+        outdated: [],
+        photos: [],
+      })
     : publishNamed(open, { names: ordered, album });
 });
 
