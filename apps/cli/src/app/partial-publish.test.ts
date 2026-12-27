@@ -109,3 +109,103 @@ describe('a photo Immich took only part of', () => {
     expect(assetsOf('album-1')).toContain(asset);
   });
 });
+
+/**
+ * Publishes, and then another version of B that Immich takes into the album
+ * and neither tags nor takes back out, so that the album has both.
+ */
+const leaveB = async (version: string, asset: string) => {
+  await Bun.write(finalOf('B'), version);
+  fakeTools.pause = ({ args }) => {
+    if (args[0] === 'tags' && args.includes(asset)) {
+      fakeTools.refused.add(asset);
+    }
+  };
+  await failureOf('publish', 'lisbon');
+  fakeTools.pause = undefined;
+  fakeTools.refused.clear();
+};
+
+const markInImmich = (asset: string) => {
+  for (const album of fakeTools.albums) {
+    album.assets = album.assets.map((one) =>
+      one.id === asset ? { ...one, favorite: true } : one,
+    );
+  }
+};
+
+/** What the album shows, which leaves out what is in the trash. */
+const shown = () =>
+  (fakeTools.albums[0]?.assets ?? [])
+    .filter(({ trashed }) => !trashed)
+    .map(({ id, favorite }) => (favorite ? `${id} favorite` : id));
+
+const because = ['--because', 'It is blurred.'];
+
+// Publishing makes two assets a photo, so B is asset-3.
+describe('a version that stayed in the album', () => {
+  it('goes to the trash once the next one is published, with its mark', async () => {
+    await publishLisbon();
+    await leaveB('second B', 'asset-7');
+    markInImmich('asset-7');
+    await Bun.write(finalOf('B'), 'third B');
+    const result = await runOk('publish', 'lisbon');
+    expect(result).toMatchObject({
+      published: 1,
+      outdated: ['asset-3', 'asset-7'],
+    });
+    expect(fakeTools.trashed).toEqual(['asset-3', 'asset-7']);
+    expect(shown()).toEqual(['asset-1', 'asset-5', 'asset-8 favorite']);
+  });
+
+  it('stays while no version after it is published whole', async () => {
+    await pickLisbon();
+    await editLisbon();
+    await leaveB('first B', 'asset-3');
+    await leaveB('second B', 'asset-5');
+    await runOk('publish', 'lisbon', 'C');
+    expect(fakeTools.trashed).toEqual([]);
+    expect(shown()).toEqual(expect.arrayContaining(['asset-3', 'asset-5']));
+    await Bun.write(finalOf('B'), 'third B');
+    const result = await runOk('publish', 'lisbon');
+    expect(result).toMatchObject({ outdated: ['asset-3', 'asset-5'] });
+    expect(shown()).toHaveLength(3);
+  });
+
+  it('goes to the trash when the photo is the published one again', async () => {
+    await publishLisbon();
+    const published = await readFile(finalOf('B'));
+    await leaveB('second B', 'asset-7');
+    markInImmich('asset-7');
+    await Bun.write(finalOf('B'), published);
+    const result = await runOk('publish', 'lisbon');
+    expect(result).toMatchObject({
+      published: 0,
+      alreadyThere: 3,
+      outdated: ['asset-7'],
+    });
+    expect(shown()).toEqual(['asset-1', 'asset-3 favorite', 'asset-5']);
+  });
+
+  it('isn’t trashed for a published one that left the album', async () => {
+    await publishLisbon();
+    const published = await readFile(finalOf('B'));
+    await leaveB('second B', 'asset-7');
+    for (const album of fakeTools.albums) {
+      album.assets = album.assets.filter(({ id }) => id !== 'asset-3');
+    }
+    await Bun.write(finalOf('B'), published);
+    const result = await runOk('publish', 'lisbon');
+    expect(result).toMatchObject({ published: 1, outdated: ['asset-7'] });
+    expect(shown()).toEqual(['asset-1', 'asset-5', 'asset-3']);
+  });
+
+  it('is taken out with the photo', async () => {
+    await publishLisbon();
+    await leaveB('second B', 'asset-7');
+    await leaveB('third B', 'asset-8');
+    expect(shown()).toHaveLength(5);
+    await runOk('take-out', 'lisbon', 'B', ...because);
+    expect(shown()).toEqual(['asset-1', 'asset-5']);
+  });
+});

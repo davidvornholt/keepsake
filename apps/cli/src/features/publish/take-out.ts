@@ -38,8 +38,8 @@ const pickedOf = Effect.fn('pickedOf')(function* ({ files }: OpenShoot) {
 
 /**
  * Every upload of each photo that is in the album now, also those that were
- * replaced and wait there for the trash, and the uploads that are photos of
- * the album now.
+ * replaced and wait there for the trash or that a failed publish left there,
+ * and the uploads that are photos of the album now.
  */
 const versionsIn = Effect.fn('versionsIn')(function* (
   open: OpenShoot,
@@ -72,6 +72,9 @@ const versionsIn = Effect.fn('versionsIn')(function* (
       photo,
       assets: [asset, ...(replaced ?? [])],
     })),
+    ...(record?.sending ?? []).flatMap(({ photo, asset, added: isAdded }) =>
+      isAdded ? [{ photo, assets: [asset] }] : [],
+    ),
   ];
   for (const { photo, assets } of known) {
     const all = new Set([...(versions.get(photo) ?? []), ...assets]);

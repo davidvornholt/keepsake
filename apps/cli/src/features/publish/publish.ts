@@ -40,7 +40,6 @@ import {
   albumsOf,
   isPutInto,
   readPublication,
-  takenOn,
   type Upload,
 } from '../../shared/publication.ts';
 import { isOutOf, readAllRemoved } from '../../shared/standing.ts';
@@ -55,6 +54,7 @@ import {
 import { outdatedOf } from './outdated.ts';
 import {
   type Destination,
+  otherVersions,
   publicationFor,
   withSending,
   withSent,
@@ -70,15 +70,11 @@ import {
 /** Marks every photo keepsake put into the library. */
 const tag = 'keepsake';
 
-type Published = PublishedPhoto;
-
-/** A photo that is finished but not published in this version. */
+/** A photo that is finished, and what was published of it. */
 type Job = {
   readonly photo: string;
   readonly digest: string;
-  readonly before: Published | undefined;
-  /** The upload the photo is in the album now, also one taken on. */
-  readonly earlier: Upload | undefined;
+  readonly before: PublishedPhoto | undefined;
 };
 
 /** The photos named, or those that were picked and not taken out since. */
@@ -130,34 +126,32 @@ const jobs = Effect.fn('jobs')(function* (
     });
   }
   return yield* Effect.forEach(finished, (photo) =>
-    Effect.map(digestOf(open.files.edit(photo).final), (digest): Job => {
-      const before = record?.photos.find((one) => one.photo === photo);
-      const adopted = record?.adopted?.find((one) => one.photo === photo);
-      return {
+    Effect.map(
+      digestOf(open.files.edit(photo).final),
+      (digest): Job => ({
         photo,
         digest,
-        before,
-        earlier:
-          before ?? (adopted === undefined ? undefined : takenOn(adopted)),
-      };
-    }),
+        before: record?.photos.find((one) => one.photo === photo),
+      }),
+    ),
   );
 });
 
 /**
- * Gives a new upload the favorite mark of the one it replaces, as Immich has
+ * Gives a photo's upload the favorite mark of any it replaces, as Immich has
  * it now. Under the album's lock, so a favorite the page marks meanwhile
  * counts.
  */
 const carryFavorite = (
   open: OpenShoot,
   album: string,
-  earlier: string,
+  earlier: ReadonlyArray<Upload>,
   asset: string,
 ) =>
   Effect.gen(function* () {
+    const replaced = new Set(earlier.map((one) => one.asset));
     const assets = yield* albumAssets(album);
-    if (assets.some(({ id, favorite }) => id === earlier && favorite)) {
+    if (assets.some(({ id, favorite }) => replaced.has(id) && favorite)) {
       yield* markFavorite(asset, true);
     }
   }).pipe(withAlbum(open.files));
@@ -168,7 +162,7 @@ const send = Effect.fn('send')(function* (
   sending: Sending,
 ) {
   const { album, note } = sending;
-  const { photo, digest, before, earlier } = job;
+  const { photo, digest } = job;
   const files = open.files.edit(photo);
   const upload = yield* uploadInto(files.final, album);
   const { asset } = upload;
@@ -189,14 +183,14 @@ const send = Effect.fn('send')(function* (
       (one) => one.photo === photo && one.asset === asset && one.added,
     );
   yield* note((publication) => withSending(publication, sent, upload.created));
-  const isReplaced = earlier !== undefined && earlier.asset !== asset;
+  const earlier = noted === null ? [] : otherVersions(noted, photo, asset);
   // A photo that isn't published whole doesn't stay in the album.
   const cameraAsset = yield* Effect.gen(function* () {
     const camera = yield* uploadPhoto(files.camera);
     yield* stackPhotos(asset, camera);
     yield* tagPhoto(tag, asset);
-    if (isReplaced) {
-      yield* carryFavorite(open, album, earlier.asset, asset);
+    if (earlier.length > 0) {
+      yield* carryFavorite(open, album, earlier, asset);
     }
     return camera;
   }).pipe(
@@ -205,18 +199,32 @@ const send = Effect.fn('send')(function* (
       isTakenBack ? rollBack(open, sent, sending, error.message) : Effect.void,
     ),
   );
-  const replaced = (before?.replaced ?? []).filter((one) => one !== asset);
-  // An upload the shoot put there stays noted, so taking the photo out takes
-  // it out too. Only one keepsake made waits there for the trash.
-  const isNoted = isReplaced && earlier.added;
-  return {
-    photo,
-    asset,
-    cameraAsset,
-    digest,
-    replaced: isNoted ? [...replaced, earlier.asset] : replaced,
-    added: sent.added,
-  } satisfies Published;
+  return { photo, asset, cameraAsset, digest, added: sent.added };
+});
+
+/**
+ * Lets a photo that is in the album as published replace the versions that
+ * failed publishes left there, as nothing is sent when its finished file is
+ * the published one again.
+ */
+const replaceLeft = Effect.fn('replaceLeft')(function* (
+  open: OpenShoot,
+  publication: Publication,
+  published: PublishedPhoto,
+) {
+  const { photo, asset } = published;
+  const left = otherVersions(publication, photo, asset).filter(
+    ({ added }) => added,
+  );
+  if (left.length === 0) {
+    return publication;
+  }
+  return yield* Effect.gen(function* () {
+    yield* carryFavorite(open, publication.albumId, left, asset);
+    const replaced = withSent(publication, published);
+    yield* writeJson(Publication, open.files.publication, replaced);
+    return replaced;
+  }).pipe(withUploads(open.files));
 });
 
 /** An album that is in Immich, and whether it is the account's own. */
@@ -309,13 +317,13 @@ const publishNow = Effect.fn('publish')(function* (
   const before = yield* readPublication(open);
   const target = yield* targetOf(open, before, chosenAlbum, albums);
   const there = yield* albumNow(open, before, target);
-  const inAlbum = new Set(there?.photos.map(({ photo }) => photo));
+  const inAlbum = new Map(there?.photos.map((one) => [one.photo, one.asset]));
   const record = albumsOf(before).find(({ albumId }) => albumId === target.id);
   const ready = yield* jobs(open, names, target, record);
-  const todo = ready.filter(
-    ({ photo, digest, before: earlier }) =>
-      earlier?.digest !== digest || !inAlbum.has(photo),
-  );
+  // The album may have only a version that a failed publish left there.
+  const isThere = ({ photo, digest, before: earlier }: Job) =>
+    earlier?.digest === digest && inAlbum.get(photo) === earlier.asset;
+  const todo = ready.filter((job) => !isThere(job));
   const album = yield* destinationOf(open, target, makesAlbum);
   // Replaced uploads stay noted until a command has named them, also after
   // one that fails half-way, so none is left in the album untold.
@@ -333,11 +341,16 @@ const publishNow = Effect.fn('publish')(function* (
           return writeJson(Publication, open.files.publication, publication);
         },
       });
-      publication = withSent(publication, done, job.earlier);
+      publication = withSent(publication, done);
       yield* writeJson(Publication, open.files.publication, publication);
       return done;
     }).pipe(withUploads(open.files)),
   );
+  for (const { before: published } of ready.filter(isThere)) {
+    if (published !== undefined) {
+      publication = yield* replaceLeft(open, publication, published);
+    }
+  }
   publication = { ...publication, outdated: outdatedOf(publication) };
   yield* writeJson(Publication, open.files.publication, publication);
   if (names.length > 0) {

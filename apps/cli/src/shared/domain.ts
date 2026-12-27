@@ -274,7 +274,8 @@ export type PublishedPhoto = typeof PublishedPhoto.Type;
 /**
  * The upload of a photo whose finished file Immich took, noted as soon as it
  * answered, before the rest of the photo is sent. It is noted under `photos`
- * once all of the photo is sent.
+ * once all of the photo is sent. A photo has several, the newest last, when
+ * versions whose publish failed couldn't be taken back out of the album.
  */
 export const SendingPhoto = Schema.Struct({
   photo: Schema.String,
