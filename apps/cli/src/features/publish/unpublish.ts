@@ -10,8 +10,41 @@ import {
   readPublication,
   uploadsOf,
   uploadsOfOthers,
+  withUploads,
 } from '../../shared/publication.ts';
 import { type OpenShoot, writeJson } from '../../shared/store.ts';
+
+/**
+ * The publication with what was published of a photo before, and the versions
+ * that failed publishes left in the album as the photo's again, which `now`
+ * replaced.
+ */
+const withBefore = (
+  publication: Publication,
+  now: PublishedPhoto,
+  before: PublishedPhoto | undefined,
+) => {
+  const { photo } = now;
+  const known = new Set([before?.asset, ...(before?.replaced ?? [])]);
+  const left = (now.replaced ?? []).filter((asset) => !known.has(asset));
+  return withUploads(
+    {
+      ...publication,
+      photos: [
+        ...publication.photos.filter((one) => one.photo !== photo),
+        ...(before === undefined ? [] : [before]),
+      ],
+    },
+    publication.albumId,
+    (uploads) => ({
+      ...uploads,
+      sending: [
+        ...(uploads.sending ?? []),
+        ...left.map((asset) => ({ photo, asset, added: true })),
+      ],
+    }),
+  );
+};
 
 /**
  * Takes a photo that was just published back out of the album, and lets
@@ -49,13 +82,7 @@ export const unpublish = (
         message: `Immich did not take ${photo} back out of the album (${reasons}), so it is in it.`,
       });
     }
-    const restored = {
-      ...publication,
-      photos: [
-        ...publication.photos.filter((one) => one.photo !== photo),
-        ...(before === undefined ? [] : [before]),
-      ],
-    };
+    const restored = withBefore(publication, now, before);
     const inUse = assetsInUse(restored);
     const outdated = new Set([
       ...(publication.outdated ?? []),

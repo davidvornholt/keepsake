@@ -95,6 +95,16 @@ describe('a photo Immich took only part of', () => {
     expect(assetsOf('album-1')).toContain('asset-1');
   });
 
+  it('leaves the upload of a photo published before it, each time', async () => {
+    await pickLisbon();
+    await editLisbon();
+    await copyFile(finalOf('A1'), finalOf('B'));
+    failCameraUploadOf('B');
+    await failureOf('publish', 'lisbon');
+    await failureOf('publish', 'lisbon');
+    expect(assetsOf('album-1')).toContain('asset-1');
+  });
+
   it('says so when it can’t be taken back out', async () => {
     await publishLisbon();
     await editLisbon('A2');
@@ -111,8 +121,8 @@ describe('a photo Immich took only part of', () => {
 });
 
 /**
- * Publishes, and then another version of B that Immich takes into the album
- * and neither tags nor takes back out, so that the album has both.
+ * Publishes a version of B that Immich takes into the album and then neither
+ * tags nor takes back out.
  */
 const leaveB = async (version: string, asset: string) => {
   await Bun.write(finalOf('B'), version);
@@ -169,7 +179,8 @@ describe('a version that stayed in the album', () => {
     await Bun.write(finalOf('B'), 'third B');
     const result = await runOk('publish', 'lisbon');
     expect(result).toMatchObject({ outdated: ['asset-3', 'asset-5'] });
-    expect(shown()).toHaveLength(3);
+    expect(shown().filter((asset) => asset !== 'asset-1')).toHaveLength(2);
+    expect(shown()).toContain('asset-1');
   });
 
   it('goes to the trash when the photo is the published one again', async () => {
@@ -198,6 +209,31 @@ describe('a version that stayed in the album', () => {
     const result = await runOk('publish', 'lisbon');
     expect(result).toMatchObject({ published: 1, outdated: ['asset-7'] });
     expect(shown()).toEqual(['asset-1', 'asset-5', 'asset-3']);
+  });
+
+  it('stays when the page undoes a swap for the next one', async () => {
+    await publishLisbon();
+    await editLisbon('A2');
+    failCameraUploadOf('A2', () => fakeTools.refused.add('asset-7'));
+    await failureOf('publish', 'lisbon', 'A2');
+    fakeTools.pause = undefined;
+    fakeTools.refused.clear();
+    await Bun.write(finalOf('A2'), 'second A2');
+    fakeTools.refused.add('asset-1');
+    const choices = await whileServing(async (address) => {
+      await choose(address, {
+        photo: 'A2',
+        wants: 'in',
+        instead: 'A1',
+        because: 'A2 is sharper.',
+      });
+      return settled(address);
+    });
+    expect(choices).toHaveLength(2);
+    fakeTools.refused.clear();
+    await runOk('publish', 'lisbon', 'C');
+    expect(shown()).toContain('asset-7');
+    expect(fakeTools.trashed).not.toContain('asset-7');
   });
 
   it('is taken out with the photo', async () => {

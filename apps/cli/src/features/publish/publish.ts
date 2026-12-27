@@ -41,6 +41,7 @@ import {
   isPutInto,
   readPublication,
   type Upload,
+  uploadsOf,
 } from '../../shared/publication.ts';
 import { isOutOf, readAllRemoved } from '../../shared/standing.ts';
 import {
@@ -176,15 +177,19 @@ const send = Effect.fn('send')(function* (
     asset,
     added: upload.added || isPutInto(noted, album, asset),
   };
-  // What this photo put there, also in an attempt that stopped, goes back out.
+  // What this photo put there, also in an attempt that stopped, goes back out,
+  // unless another photo with the same file is there as that upload.
+  const putBy = (noted === null ? [] : uploadsOf(noted)).filter(
+    (one) => one.asset === asset && one.added,
+  );
   const isTakenBack =
     upload.added ||
-    (noted?.sending ?? []).some(
-      (one) => one.photo === photo && one.asset === asset && one.added,
-    );
+    (putBy.every((one) => one.photo === photo) &&
+      (noted?.sending ?? []).some(
+        (one) => one.photo === photo && one.asset === asset && one.added,
+      ));
   yield* note((publication) => withSending(publication, sent, upload.created));
   const earlier = noted === null ? [] : otherVersions(noted, photo, asset);
-  // A photo that isn't published whole doesn't stay in the album.
   const cameraAsset = yield* Effect.gen(function* () {
     const camera = yield* uploadPhoto(files.camera);
     yield* stackPhotos(asset, camera);
