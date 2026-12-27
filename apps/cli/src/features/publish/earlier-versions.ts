@@ -9,7 +9,7 @@ import {
   uploadsOfOthers,
 } from '../../shared/publication.ts';
 import { type OpenShoot, writeJson } from '../../shared/store.ts';
-import { outdatedOf } from './outdated.ts';
+import { outdatedOf, sortOutdated } from './outdated.ts';
 
 /** An earlier version of a photo that the album still shows, and why. */
 type StillInAlbum = {
@@ -40,7 +40,7 @@ const takenOut = (album: string, assets: ReadonlyArray<string>) =>
 
 /**
  * Takes the earlier versions of photos out of the album that can't go to the
- * trash, as another album still uses them, and returns those that stay in it.
+ * trash, as another album still shows them, and returns those that stay in it.
  * Only what keepsake made and put there is taken out: another may be the
  * owner's. Those that go to the trash are left to `tellOutdated`. An upload
  * that is out of the album is forgotten, so it stays when the owner puts it
@@ -66,9 +66,16 @@ export const takeOutEarlier = Effect.fn('takeOutEarlier')(
         there.has(one.asset) ? [] : earlierOf(one),
       ),
     ]);
-    const forTrash = new Set(
-      outdatedOf(publication).filter((asset) => !others.anywhere(asset)),
+    const outdated = outdatedOf(publication).filter(
+      (asset) => !others.anywhere(asset),
     );
+    // One Immich doesn't tell the albums of stays here until a publish to this
+    // album can look it up.
+    const { inOtherAlbums } = yield* sortOutdated(publication, outdated);
+    const forTrash = new Set(outdated);
+    for (const { asset } of inOtherAlbums) {
+      forTrash.delete(asset);
+    }
     const made = madeFor(publication);
     const isEarlier = (asset: string) =>
       there.has(asset) && !current.has(asset) && !forTrash.has(asset);

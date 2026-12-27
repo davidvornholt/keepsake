@@ -189,6 +189,19 @@ const trash = (immich: FakeImmich, ids: ReadonlyArray<string>) => {
   };
 };
 
+/** What Immich knows of assets, with the albums they are in. */
+const show = (immich: FakeImmich, ids: ReadonlyArray<string>) =>
+  ids.map((id) => {
+    const albums = immich.albums.filter(({ assets }) =>
+      assets.some((asset) => asset.id === id),
+    );
+    return {
+      id,
+      trashed: immich.trashed.includes(id),
+      albums: albums.map((album) => ({ id: album.id, name: album.name })),
+    };
+  });
+
 /** What the photos command answers, from the Immich that it reaches. */
 export const answerPhotos = (
   immich: FakeImmich,
@@ -224,6 +237,9 @@ export const answerPhotos = (
     default:
       if (args[0] === 'update') {
         return markFavorite(immich, args);
+      }
+      if (args[0] === 'show') {
+        return show(immich, args.slice(1));
       }
       if (args[0] === 'trash') {
         return trash(immich, args.slice(1));

@@ -6,7 +6,7 @@ import { ImageModel, imageModelAccess } from '../features/edit/image-model.ts';
 import { explain as explainShoot } from '../features/explain/explain.ts';
 import { isStillWanted } from '../features/light-table/wanted.ts';
 import { pick as pickShoot } from '../features/pick/pick.ts';
-import { tellOutdated } from '../features/publish/outdated.ts';
+import { type Told, tellOutdated } from '../features/publish/outdated.ts';
 import { publish as publishShoot } from '../features/publish/publish.ts';
 import { scan } from '../features/scan/scan.ts';
 import { ModelFailed } from '../shared/errors/errors.ts';
@@ -102,22 +102,19 @@ export const run = Command.make(
         const explained = yield* workOn(shoot, (open) =>
           askReviewer(explainShoot(open, false)),
         );
-        const tell = (
-          outdated: ReadonlyArray<string>,
-          trashFailed: string | null = null,
-        ) =>
+        const tell = (told: Told | null) =>
           emitWithCost({
             scanned,
             culled,
             picked,
             edited,
-            published: published && { ...published, outdated, trashFailed },
+            published: published && { ...published, ...told },
             explained,
           });
         // The lock was let go after publishing, so another publish may have
         // brought a replaced upload back; it is held again until it told.
         yield* published === null
-          ? tell([])
+          ? tell(null)
           : workOn(shoot, (open) =>
               tellOutdated(open, published.outdated, tell),
             );

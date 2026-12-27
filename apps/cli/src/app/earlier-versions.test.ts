@@ -262,3 +262,62 @@ describe('keepsake publish, of a photo whose earlier version stays in the album'
     expect(assetsOf('album-1')).toHaveLength(3);
   });
 });
+
+describe('keepsake publish, of a photo whose earlier version the owner put into another album', () => {
+  it('keeps one in an album keepsake never published to, and tells it once', async () => {
+    await publishLisbon();
+    fakeTools.albums.push({ id: 'album-own', name: 'Best of', assets: [] });
+    putInto('album-own', first);
+    await editAgain('B');
+    const kept = {
+      outdated: [],
+      stillInAlbum: [],
+      inOtherAlbums: [{ asset: first, albums: ['Best of'] }],
+      trashFailed: null,
+    };
+    expect(await runOk('publish', 'lisbon')).toMatchObject(kept);
+    expect(assetsOf('album-1')).toHaveLength(3);
+    expect(assetsOf('album-1')).not.toContain(first);
+    expect(await runOk('publish', 'lisbon')).toMatchObject({
+      outdated: [],
+      inOtherAlbums: [],
+    });
+    expect(assetsOf('album-own')).toContain(first);
+    expect(fakeTools.trashed).toEqual([]);
+  });
+
+  it('keeps one the owner put back into an album keepsake published to', async () => {
+    await publishToTwo();
+    await publishFirst();
+    putInto('album-1', first);
+    expect(await runOk('publish', 'lisbon', '--album', 'Second')).toMatchObject(
+      {
+        outdated: [],
+        inOtherAlbums: [{ asset: first, albums: ['Lisbon'] }],
+      },
+    );
+    expect(assetsOf('album-1')).toContain(first);
+    expect(assetsOf('album-2')).not.toContain(first);
+    expect(fakeTools.trashed).toEqual([]);
+  });
+
+  it('trashes the others while Immich doesn’t say which albums show one', async () => {
+    await publishLisbon();
+    await editAgain('A1');
+    await editAgain('B');
+    const { asset } = await publishedOf('A1');
+    fakeTools.killedBy = ({ args }) =>
+      args[0] === 'show' && args[1] === first ? 'SIGKILL' : undefined;
+    expect(await runOk('publish', 'lisbon')).toMatchObject({
+      outdated: [asset, first],
+      trashFailed: expect.stringMatching(new RegExp(`^${first} stays: `, 'u')),
+    });
+    expect(fakeTools.trashed).toEqual([asset]);
+    fakeTools.killedBy = undefined;
+    expect(await runOk('publish', 'lisbon')).toMatchObject({
+      outdated: [first],
+      trashFailed: null,
+    });
+    expect(fakeTools.trashed).toEqual([asset, first]);
+  });
+});
