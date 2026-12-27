@@ -144,6 +144,12 @@ const markInImmich = (asset: string) => {
   }
 };
 
+const removeInImmich = (asset: string) => {
+  for (const album of fakeTools.albums) {
+    album.assets = album.assets.filter(({ id }) => id !== asset);
+  }
+};
+
 /** What the album shows, which leaves out what is in the trash. */
 const shown = () =>
   (fakeTools.albums[0]?.assets ?? [])
@@ -202,9 +208,7 @@ describe('a version that stayed in the album', () => {
     await publishLisbon();
     const published = await readFile(finalOf('B'));
     await leaveB('second B', 'asset-7');
-    for (const album of fakeTools.albums) {
-      album.assets = album.assets.filter(({ id }) => id !== 'asset-3');
-    }
+    removeInImmich('asset-3');
     await Bun.write(finalOf('B'), published);
     const result = await runOk('publish', 'lisbon');
     expect(result).toMatchObject({ published: 1, outdated: ['asset-7'] });
@@ -243,15 +247,21 @@ describe('a version that stayed in the album', () => {
     },
   );
 
-  it('stays in the library with its mark once it was taken out', async () => {
-    await publishLisbon();
-    await leaveB('second B', 'asset-7');
-    markInImmich('asset-7');
-    await runOk('take-out', 'lisbon', 'B', ...because);
-    await Bun.write(finalOf('B'), 'third B');
-    await runOk('publish', 'lisbon', 'B');
-    expect(fakeTools.trashed).toEqual(['asset-3']);
-  });
+  it.each([
+    ['keepsake', () => runOk('take-out', 'lisbon', 'B', ...because)],
+    ['the owner in Immich', () => removeInImmich('asset-7')],
+  ])(
+    'stays in the library with its mark once %s took it out',
+    async (_, takeOut) => {
+      await publishLisbon();
+      await leaveB('second B', 'asset-7');
+      markInImmich('asset-7');
+      await takeOut();
+      await Bun.write(finalOf('B'), 'third B');
+      await runOk('publish', 'lisbon', 'B');
+      expect(fakeTools.trashed).toEqual(['asset-3']);
+    },
+  );
 
   it('is taken out with the photo', async () => {
     await publishLisbon();

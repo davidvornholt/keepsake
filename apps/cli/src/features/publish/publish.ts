@@ -57,6 +57,7 @@ import {
   type Destination,
   otherVersions,
   publicationFor,
+  withOut,
   withSending,
   withSent,
 } from './record.ts';
@@ -232,6 +233,21 @@ const replaceLeft = Effect.fn('replaceLeft')(function* (
   }).pipe(withUploads(open.files));
 });
 
+/**
+ * The publication without the versions failed publishes left in the album
+ * that the owner has taken out of it in Immich since.
+ */
+const withoutGone = Effect.fn('withoutGone')(function* (
+  publication: Publication,
+) {
+  if (publication.sending?.some(({ added }) => added) !== true) {
+    return publication;
+  }
+  const assets = yield* albumAssets(publication.albumId);
+  const there = new Set(assets.map(({ id }) => id));
+  return withOut(publication, (asset) => !there.has(asset));
+});
+
 /** An album that is in Immich, and whether it is the account's own. */
 const existing = (album: NamedAlbum) =>
   Effect.map(
@@ -332,7 +348,7 @@ const publishNow = Effect.fn('publish')(function* (
   const album = yield* destinationOf(open, target, makesAlbum);
   // Replaced uploads stay noted until a command has named them, also after
   // one that fails half-way, so none is left in the album untold.
-  let publication = publicationFor(before, album, albums);
+  let publication = yield* withoutGone(publicationFor(before, album, albums));
   yield* switchTo(open, publication);
   yield* ensureTag(tag);
   // One at a time, and noted right away, so nothing is uploaded twice, and

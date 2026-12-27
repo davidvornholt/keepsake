@@ -49,6 +49,22 @@ export const withSending = (
 };
 
 /**
+ * The publication with uploads that failed publishes left in the album noted
+ * as out of it, as when a publish takes its own back out, so a later version
+ * doesn't replace them: their favorite marks couldn't go over to it.
+ */
+export const withOut = (
+  publication: Publication,
+  isOut: (asset: string) => boolean,
+): Publication =>
+  withUploads(publication, publication.albumId, (uploads) => ({
+    ...uploads,
+    sending: uploads.sending?.map((one) =>
+      isOut(one.asset) ? { ...one, added: false } : one,
+    ),
+  }));
+
+/**
  * The other uploads of a photo that the album may have: the one published or
  * taken on, and those of publishes that failed half-way.
  */

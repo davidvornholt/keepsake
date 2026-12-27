@@ -19,6 +19,7 @@ import {
 } from '../../shared/publication.ts';
 import { isOutOf, readAllRemoved } from '../../shared/standing.ts';
 import { type OpenShoot, readJson, writeJson } from '../../shared/store.ts';
+import { withOut } from './record.ts';
 
 const notTakenOut = (
   photos: ReadonlyArray<string>,
@@ -145,29 +146,19 @@ const letGoOf = Effect.fn('letGoOf')(function* (
   });
 });
 
-/**
- * Notes that uploads failed publishes left in the album are out of it, as
- * when a publish takes its own back out, so a later version doesn't replace
- * them: their favorite marks couldn't go over to it.
- */
+/** Notes that uploads failed publishes left in the album are out of it. */
 const noteOut = Effect.fn('noteOut')(function* (
   open: OpenShoot,
   assets: ReadonlySet<string>,
 ) {
   const published = yield* readPublication(open);
-  if (published?.sending?.some(({ asset }) => assets.has(asset)) !== true) {
-    return;
+  if (published?.sending?.some(({ asset }) => assets.has(asset)) === true) {
+    yield* writeJson(
+      Publication,
+      open.files.publication,
+      withOut(published, (asset) => assets.has(asset)),
+    );
   }
-  yield* writeJson(
-    Publication,
-    open.files.publication,
-    withUploads(published, published.albumId, (uploads) => ({
-      ...uploads,
-      sending: uploads.sending?.map((one) =>
-        assets.has(one.asset) ? { ...one, added: false } : one,
-      ),
-    })),
-  );
 });
 
 const takeOutNow = Effect.fn('takeOut')(function* (
