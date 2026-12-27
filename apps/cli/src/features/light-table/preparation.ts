@@ -56,15 +56,18 @@ export const notePreparation = (files: ShootFiles, maximum: number | null) =>
     });
   });
 
+/**
+ * What the owner typed stands behind its flag's `=`, since a text of its own
+ * that starts with a hyphen would be read as another flag.
+ */
 const argumentsFor = (shoot: Shoot, maximum: number | null) => [
   'run',
   shoot.source,
   '--unedited',
   '--name',
   shoot.name,
-  '--title',
-  shoot.title,
-  ...(shoot.about === null ? [] : ['--about', shoot.about]),
+  `--title=${shoot.title}`,
+  ...(shoot.about === null ? [] : [`--about=${shoot.about}`]),
   ...(shoot.timeZone === undefined ? [] : ['--time-zone', shoot.timeZone]),
   ...(maximum === null ? [] : ['--maximum', String(maximum)]),
 ];
