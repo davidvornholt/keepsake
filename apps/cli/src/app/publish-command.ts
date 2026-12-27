@@ -25,8 +25,8 @@ const publishNamed = (
 ) =>
   Effect.gen(function* () {
     const published = yield* publishShoot(open, names, album);
-    yield* tellOutdated(open, published.outdated, (outdated, trashFailed) =>
-      emit({ ...published, outdated, trashFailed, photos: names }),
+    yield* tellOutdated(open, published.outdated, (told) =>
+      emit({ ...published, ...told, photos: names }),
     );
   });
 

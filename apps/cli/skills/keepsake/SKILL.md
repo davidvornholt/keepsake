@@ -44,7 +44,7 @@ Only one command at a time works on a shoot; another stops with `ShootBusy` and 
 - A change to a finished photo: `edit <shoot> <photo> --wish "<what the user wants>"`, then `publish <shoot> <photo>`. It changes only the places the wish is about, or all of the photo in its frame for a wish such as warmer light, and lists under `notDone` what didn't work. Look at the changed places close up, beside the photo before. Only the camera's picture still shows what keepsake removed, so a wish to have it back changes all of the photo; say so when keepsake removed somebody the user may want back.
 - Another frame, such as more room around the subject: `edit <shoot> <photo> --again --wish "<everything the user wants of the photo>"`, then `publish <shoot> <photo>`. `--again` alone makes another attempt with the earlier wishes.
 
-`publish` moves the upload it replaced to Immich's trash, which keeps it for a month, and lists it under `outdated`. It trashes no upload that keepsake didn't make or that another shoot or album it published to still uses. `stillInAlbum` lists earlier versions that the album still shows.
+`publish` moves the upload it replaced to Immich's trash, which keeps it for a month, and lists it under `outdated`. It trashes no upload that keepsake didn't make or that another shoot or any other album still uses, and lists those in albums the user filled in Immich under `inOtherAlbums`. `stillInAlbum` lists earlier versions that the album still shows.
 
 ## Comparing vision models
 
