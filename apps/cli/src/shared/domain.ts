@@ -267,6 +267,11 @@ export const PublishedPhoto = Schema.Struct({
    * wait there for the trash.
    */
   replaced: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * Earlier uploads of the photo that the album had before the shoot sent the
+   * same file, so they stay in it.
+   */
+  found: Schema.optionalKey(Schema.Array(Schema.String)),
   ...Ownership,
 });
 export type PublishedPhoto = typeof PublishedPhoto.Type;
