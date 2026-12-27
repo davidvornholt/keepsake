@@ -241,6 +241,18 @@ describe('keepsake publish, when photos can’t tell whose an album is', () => {
   });
 });
 
+/** Has Immich refuse an asset only while photos runs this command. */
+const refuseWhile = (command: string, asset: string) => {
+  fakeTools.pause = ({ args }) => {
+    if (args[0] === command) {
+      fakeTools.refused.add(asset);
+    }
+  };
+  fakeTools.late = () => {
+    fakeTools.refused.clear();
+  };
+};
+
 describe('keepsake publish, to the album it published to', () => {
   it('stays with an album that was renamed in Immich', async () => {
     await publishLisbon();
@@ -271,6 +283,29 @@ describe('keepsake publish, to the album it published to', () => {
     expect(
       photos.map(({ photo }: { readonly photo: string }) => photo),
     ).toEqual(['A1', 'B', 'C']);
+  });
+
+  it('calls nothing published that Immich didn’t tag', async () => {
+    await pickLisbon();
+    await editLisbon();
+    refuseWhile('tags', 'asset-1');
+    const failure = await failureOf('publish', 'lisbon');
+    expect(failure.message).toContain('did not give asset-1 the tag');
+    expect(fakeTools.albums[0]?.assets).toEqual([]);
+    fakeTools.pause = undefined;
+    expect(await runOk('publish', 'lisbon')).toMatchObject({ published: 3 });
+  });
+
+  it('replaces no favorite by a version that Immich didn’t mark', async () => {
+    await publishLisbon();
+    const [album] = fakeTools.albums;
+    const favorite = album?.assets.find(({ id }) => id === 'asset-3');
+    Object.assign(favorite ?? {}, { favorite: true });
+    await editAgain('B');
+    refuseWhile('update', 'asset-7');
+    const failure = await failureOf('publish', 'lisbon');
+    expect(failure.message).toContain('did not mark asset-7 as a favorite');
+    expect(fakeTools.trashed).toEqual([]);
   });
 
   it('keeps the favorite of the upload it replaces', async () => {

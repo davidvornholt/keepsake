@@ -5,8 +5,16 @@ import { toolText } from './tools.ts';
 // keepsake reaches Immich through the photos command, so it needs no key of
 // its own: https://github.com/davidvornholt/photos
 
+/**
+ * A schema that says something about an answer. Immich can answer that it
+ * refused a part of what it was asked, which a schema of anything would hide.
+ */
+type Telling<S extends Schema.Constraint> = unknown extends S['Type']
+  ? { readonly mustSay: 'what the answer has to hold, and what it refused' }
+  : S;
+
 const photos = Effect.fn('photos')(function* <S extends Schema.Constraint>(
-  schema: S,
+  schema: S & Telling<S>,
   args: ReadonlyArray<string>,
 ) {
   const text = yield* toolText('photos', args);
@@ -173,15 +181,17 @@ export const uploadInto = Effect.fn('uploadInto')(function* (
 export const uploadPhoto = (file: string) =>
   Effect.map(uploadInto(file, null), ({ asset }) => asset);
 
+const Stack = Schema.Struct({ primaryAssetId: Schema.String });
+
 /** Puts photos on top of each other, so the timeline shows the first. */
 export const stackPhotos = (top: string, below: string) =>
-  photos(Schema.Unknown, ['stacks', 'create', top, below]);
+  photos(Stack, ['stacks', 'create', top, below]);
 
 /** Creates a tag unless there is one with this name. */
 export const ensureTag = Effect.fn('ensureTag')(function* (tag: string) {
   const tags = yield* photos(NamedList, ['tags', 'list']);
   if (!tags.some(({ name }) => name === tag)) {
-    yield* photos(Schema.Unknown, ['tags', 'create', tag]);
+    yield* photos(Named, ['tags', 'create', tag]);
   }
 });
 
@@ -197,8 +207,22 @@ const Trashed = Schema.Struct({
 export const trashPhotos = (assets: ReadonlyArray<string>) =>
   photos(Trashed, ['trash', ...assets]);
 
-export const tagPhoto = (tag: string, asset: string) =>
-  photos(Schema.Unknown, ['tags', 'add', tag, asset]);
+const Refusals = Schema.Struct({ unchanged: Unchanged });
+
+/** Gives a photo a tag, unless it has it. */
+export const tagPhoto = Effect.fn('tagPhoto')(function* (
+  tag: string,
+  asset: string,
+) {
+  const { unchanged } = yield* photos(Refusals, ['tags', 'add', tag, asset]);
+  // Immich's reason for a photo that has the tag already.
+  const refused = unchanged.find(({ reason }) => reason !== 'duplicate');
+  if (refused !== undefined) {
+    return yield* new ToolFailed({
+      message: `Immich did not give ${asset} the tag ${tag}: ${refused.reason}`,
+    });
+  }
+});
 
 const Page = Schema.Struct({
   album: Schema.Struct({ id: Schema.String, name: Schema.String }),
@@ -234,8 +258,6 @@ export const albumAssets = Effect.fn('albumAssets')(function* (id: string) {
   return assets;
 });
 
-const Removal = Schema.Struct({ unchanged: Unchanged });
-
 /**
  * Takes photos out of an album and returns those Immich refused to take out,
  * with its reason. They stay in the library.
@@ -244,7 +266,7 @@ export const removeFromAlbum = Effect.fn('removeFromAlbum')(function* (
   album: string,
   assets: ReadonlyArray<string>,
 ) {
-  const { unchanged } = yield* photos(Removal, [
+  const { unchanged } = yield* photos(Refusals, [
     'albums',
     'remove',
     album,
@@ -254,13 +276,28 @@ export const removeFromAlbum = Effect.fn('removeFromAlbum')(function* (
   return unchanged.filter(({ reason }) => reason !== 'not_found');
 });
 
+const Updated = Schema.Array(
+  Schema.Struct({ id: Schema.String, favorite: Schema.Boolean }),
+);
+
 /** Gives a photo the favorite mark, or takes it away. */
-export const markFavorite = (asset: string, isFavorite: boolean) =>
-  photos(Schema.Unknown, [
+export const markFavorite = Effect.fn('markFavorite')(function* (
+  asset: string,
+  isFavorite: boolean,
+) {
+  const updated = yield* photos(Updated, [
     'update',
     asset,
     isFavorite ? '--favorite' : '--no-favorite',
   ]);
+  if (
+    !updated.some(({ id, favorite }) => id === asset && favorite === isFavorite)
+  ) {
+    return yield* new ToolFailed({
+      message: `Immich did not ${isFavorite ? 'mark' : 'unmark'} ${asset} as a favorite.`,
+    });
+  }
+});
 
 const Status = Schema.Struct({
   server: Schema.String,
