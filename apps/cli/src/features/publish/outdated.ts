@@ -183,14 +183,14 @@ export const tellOutdated = <E, R>(
         return { ...still, failed: yield* trashed(still.forTrash) };
       },
     ).pipe(withUploads(open.files));
-    const reasons = new Set([
+    const reasons = [
       ...(failed === null ? [] : [failed]),
-      ...unknown.map(({ because }) => because),
-    ]);
+      ...unknown.map(({ asset, because }) => `${asset} stays: ${because}`),
+    ];
     yield* tell({
       outdated: [...forTrash, ...unknown.map(({ asset }) => asset)],
       inOtherAlbums,
-      trashFailed: reasons.size === 0 ? null : [...reasons].join(' '),
+      trashFailed: reasons.length === 0 ? null : reasons.join('\n'),
     });
     yield* forgetOutdated(
       open,

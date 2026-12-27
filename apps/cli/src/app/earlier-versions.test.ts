@@ -310,7 +310,7 @@ describe('keepsake publish, of a photo whose earlier version the owner put into 
       args[0] === 'show' && args[1] === first ? 'SIGKILL' : undefined;
     expect(await runOk('publish', 'lisbon')).toMatchObject({
       outdated: [asset, first],
-      trashFailed: expect.any(String),
+      trashFailed: expect.stringMatching(new RegExp(`^${first} stays: `, 'u')),
     });
     expect(fakeTools.trashed).toEqual([asset]);
     fakeTools.killedBy = undefined;

@@ -69,8 +69,8 @@ export const takeOutEarlier = Effect.fn('takeOutEarlier')(
     const outdated = outdatedOf(publication).filter(
       (asset) => !others.anywhere(asset),
     );
-    // One Immich doesn't tell the albums of stays noted, and is looked up
-    // again by the next publish.
+    // One Immich doesn't tell the albums of stays here until a publish to this
+    // album can look it up.
     const { inOtherAlbums } = yield* sortOutdated(publication, outdated);
     const forTrash = new Set(outdated);
     for (const { asset } of inOtherAlbums) {
