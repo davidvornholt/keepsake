@@ -84,6 +84,10 @@ export const isPutInto = (
       uploadsOf(record).some((one) => one.asset === asset && one.added),
   );
 
+/** The uploads an album had before the shoot sent them, which stay in it. */
+const foundIn = (record: AlbumRecord) =>
+  record.photos.flatMap(({ found }) => found ?? []);
+
 /** The camera's originals that keepsake stacked the photos on. */
 const camerasOf = (record: AlbumRecord) =>
   record.photos.map(({ cameraAsset }) => cameraAsset);
@@ -98,7 +102,7 @@ export const assetsInUse = (published: Publication) =>
     albumsOf(published).flatMap((record) => [
       ...uploadsOf(record).map(({ asset }) => asset),
       ...camerasOf(record),
-      ...record.photos.flatMap(({ found }) => found ?? []),
+      ...foundIn(record),
     ]),
   );
 
@@ -163,6 +167,7 @@ export const uploadsOfOthers = Effect.fn('uploadsOfOthers')(function* (
   const assets = new Map<string, Set<string>>();
   // The camera's originals are in no album, but may be the same file.
   const cameras = new Set(records.flat().flatMap(camerasOf));
+  const found = new Set(records.flat().flatMap(foundIn));
   for (const record of records.flat()) {
     const uploads = uploadsOf(record);
     addTo(assets, record.albumId, [
@@ -175,10 +180,12 @@ export const uploadsOfOthers = Effect.fn('uploadsOfOthers')(function* (
     inAlbum: (albumId: string, asset: string) =>
       assets.get(albumId)?.has(asset) === true,
     /**
-     * Whether another shoot published the upload in any album, or stacked a
-     * photo on it as the camera's original.
+     * Whether another shoot published the upload in any album, found it in
+     * one, or stacked a photo on it as the camera's original.
      */
     anywhere: (asset: string) =>
-      cameras.has(asset) || [...assets.values()].some((set) => set.has(asset)),
+      cameras.has(asset) ||
+      found.has(asset) ||
+      [...assets.values()].some((set) => set.has(asset)),
   };
 });

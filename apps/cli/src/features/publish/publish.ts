@@ -398,7 +398,7 @@ const publishNow = Effect.fn('publish')(function* (
 
 /**
  * Uploads the picked photos, or those named, to an album in Immich, and says
- * which earlier versions of them the album still shows.
+ * which earlier versions of any photo the album still shows.
  */
 export const publish = (
   open: OpenShoot,

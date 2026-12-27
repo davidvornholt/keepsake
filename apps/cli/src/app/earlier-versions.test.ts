@@ -218,6 +218,21 @@ describe('keepsake publish, of a photo whose earlier version stays in the album'
     expect(fakeTools.trashed).toEqual([]);
   });
 
+  it('doesn’t trash one that another shoot found in its album', async () => {
+    await publishLisbon();
+    fakeTools.albums.push({ id: 'album-2', name: 'Second', assets: [] });
+    putInto('album-2', first);
+    await editLater((photo) => copyFile(finalOf(photo), laterFinal(photo)));
+    await runOk('publish', 'later', '--album', 'Second');
+    await Bun.write(laterFinal('B'), 'later B');
+    await runOk('publish', 'later');
+    await editAgain('B');
+    await runOk('publish', 'lisbon');
+    expect(assetsOf('album-1')).not.toContain(first);
+    expect(assetsOf('album-2')).toContain(first);
+    expect(fakeTools.trashed).toEqual([]);
+  });
+
   it('names one that is another shoot’s photo there', async () => {
     await publishLisbon();
     await editLater((photo) => copyFile(finalOf(photo), laterFinal(photo)));
