@@ -31,6 +31,11 @@ export const withSending = (
   if (isMade) {
     made.add(sending.asset);
   }
+  // An earlier version whose publish failed, and which stayed in the album.
+  const left = (publication.sending ?? []).filter(
+    ({ photo, asset, added }) =>
+      photo === sending.photo && asset !== sending.asset && added,
+  );
   return {
     ...withUploads(publication, publication.albumId, (uploads) => ({
       ...uploads,
@@ -42,6 +47,10 @@ export const withSending = (
       ],
     })),
     ...(made.size === 0 ? {} : { made: [...made] }),
+    outdated: [
+      ...(publication.outdated ?? []),
+      ...left.map(({ asset }) => asset),
+    ],
   };
 };
 

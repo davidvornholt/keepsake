@@ -280,12 +280,23 @@ const Updated = Schema.Array(
 );
 
 /** Gives a photo the favorite mark, or takes it away. */
-export const markFavorite = (asset: string, isFavorite: boolean) =>
-  photos(Updated, [
+export const markFavorite = Effect.fn('markFavorite')(function* (
+  asset: string,
+  isFavorite: boolean,
+) {
+  const updated = yield* photos(Updated, [
     'update',
     asset,
     isFavorite ? '--favorite' : '--no-favorite',
   ]);
+  if (
+    !updated.some(({ id, favorite }) => id === asset && favorite === isFavorite)
+  ) {
+    return yield* new ToolFailed({
+      message: `Immich did not ${isFavorite ? 'mark' : 'unmark'} ${asset} as a favorite.`,
+    });
+  }
+});
 
 const Status = Schema.Struct({
   server: Schema.String,

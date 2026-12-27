@@ -27,7 +27,7 @@ export type FakeImmich = {
   readonly library: Array<{ id: string; file: string; checksum: string }>;
   /** The albums in Immich, the first of which is created as `album-1`. */
   readonly albums: Array<FakeAlbum>;
-  /** Assets Immich refuses to put into an album, take out of one or tag. */
+  /** Assets Immich refuses to put into an album, take out of one, tag or mark. */
   readonly refused: ReadonlySet<string>;
   /** Assets moved to the trash, in the order they were. */
   readonly trashed: Array<string>;
@@ -157,14 +157,15 @@ const listAlbums = (immich: FakeImmich, args: ReadonlyArray<string>) => {
 
 const markFavorite = (
   immich: FakeImmich,
-  [, id, flag]: ReadonlyArray<string>,
+  [, id = '', flag]: ReadonlyArray<string>,
 ) => {
+  const favorite = flag === '--favorite' && !immich.refused.has(id);
   for (const album of immich.albums) {
     album.assets = album.assets.map((asset) =>
-      asset.id === id ? { ...asset, favorite: flag === '--favorite' } : asset,
+      asset.id === id ? { ...asset, favorite } : asset,
     );
   }
-  return [{ id, favorite: flag === '--favorite' }];
+  return [{ id, favorite }];
 };
 
 /** Moves assets to the trash, where albums no longer show them. */
