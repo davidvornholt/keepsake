@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, spyOn } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { join } from 'node:path';
 import { BunServices } from '@effect/platform-bun';
 import {
@@ -7,6 +7,7 @@ import {
   Duration,
   Effect,
   Fiber,
+  Layer,
   Option,
   Schema,
 } from 'effect';
@@ -20,37 +21,63 @@ beforeEach(() => setUp(spyOn));
 afterEach(tearDown);
 
 const Answer = Schema.Struct({ best: Schema.Int, reason: Schema.String });
+type Answer = typeof Answer.Type;
+const answer: Answer = { best: 1, reason: 'It is calm.' };
 
-/** Stops a question while its answer is being kept. */
-const stoppedWhileKeeping = Effect.gen(function* () {
-  const vision = yield* Vision;
-  const kept: Array<typeof Answer.Type> = [];
-  const keeping = yield* Deferred.make<void>();
-  const question = { role: 'A judge', name: 'choice', pieces: ['Which one?'] };
-  const asked = yield* vision
-    .ask(
-      {
-        before: Effect.succeed(Option.none<typeof Answer.Type>()),
-        save: (answer) =>
-          Deferred.succeed(keeping, undefined).pipe(
-            Effect.andThen(Effect.sleep(Duration.millis(20))),
-            Effect.andThen(Effect.sync(() => kept.push(answer))),
+/** Says that it began, and takes a moment, as writing a file can. */
+const slowly = (begun: Deferred.Deferred<void>) =>
+  Effect.andThen(
+    Deferred.succeed(begun, undefined),
+    Effect.sleep(Duration.millis(20)),
+  );
+
+/** Counts what an answer cost slowly. */
+const countingSlowly = (begun: Deferred.Deferred<void>) =>
+  Layer.effect(
+    Spending,
+    Effect.map(Spending, (spending) =>
+      Spending.of({
+        ...spending,
+        paying: (model, size, request) =>
+          spending.paying(model, size, (paid) =>
+            request({
+              ...paid,
+              settle: (used) =>
+                Effect.andThen(slowly(begun), paid.settle(used)),
+            }),
           ),
-      },
-      Effect.succeed(asking({ ...question, schema: Answer }, (all) => all)),
-    )
-    .pipe(Effect.forkChild);
-  yield* Deferred.await(keeping);
-  yield* Fiber.interrupt(asked);
-  return kept;
-});
+      }),
+    ),
+  ).pipe(Layer.provide(Spending.layer));
 
-it('keeps an answer that was being saved when keepsake was stopped', async () => {
-  const answer = { best: 1, reason: 'It is calm.' };
-  fakeModels.answers.choice = answer;
-  const kept = await stoppedWhileKeeping.pipe(
-    Effect.provide(Vision.layer(judge)),
-    Effect.provide(Spending.layer),
+/** What was kept of an answer when keepsake is stopped during `slow`. */
+const keptWhenStopped = (slow: 'counting' | 'saving') =>
+  Effect.gen(function* () {
+    const kept: Array<Answer> = [];
+    const begun = yield* Deferred.make<void>();
+    const question = { role: 'A judge', name: 'choice', pieces: ['Which?'] };
+    const asked = yield* Effect.flatMap(Vision, (vision) =>
+      vision.ask(
+        {
+          before: Effect.succeed(Option.none<Answer>()),
+          save: (value) =>
+            (slow === 'saving' ? slowly(begun) : Effect.void).pipe(
+              Effect.andThen(Effect.sync(() => kept.push(value))),
+            ),
+        },
+        Effect.succeed(asking({ ...question, schema: Answer }, (all) => all)),
+      ),
+    ).pipe(
+      Effect.provide(Vision.layer(judge)),
+      Effect.provide(
+        slow === 'counting' ? countingSlowly(begun) : Spending.layer,
+      ),
+      Effect.forkChild,
+    );
+    yield* Deferred.await(begun);
+    yield* Fiber.interrupt(asked);
+    return kept;
+  }).pipe(
     Effect.provide(BunServices.layer),
     Effect.provide(
       ConfigProvider.layer(
@@ -65,5 +92,13 @@ it('keeps an answer that was being saved when keepsake was stopped', async () =>
     Effect.provideService(FetchHttpClient.Fetch, fakeFetch),
     Effect.runPromise,
   );
-  expect(kept).toEqual([answer]);
+
+describe('an answer that came before keepsake was stopped', () => {
+  it.each(['counting', 'saving'] as const)(
+    'is kept when the stop comes while %s',
+    async (slow) => {
+      fakeModels.answers.choice = answer;
+      expect(await keptWhenStopped(slow)).toEqual([answer]);
+    },
+  );
 });

@@ -50,10 +50,10 @@ export const asking = <S extends AnswerSchema, A>(
 ): Asking<S, A> => ({ ...question, read });
 
 /** Where what a model answered is kept, since it cost money. */
-type Keeping<A, E, R> = {
+type Keeping<A, R> = {
   /** What was kept before, in which case nothing is asked. */
-  readonly before: Effect.Effect<Option.Option<A>, E, R>;
-  readonly save: (value: A) => Effect.Effect<unknown, E, R>;
+  readonly before: Effect.Effect<Option.Option<A>, StoreFailed, R>;
+  readonly save: (value: A) => Effect.Effect<unknown, StoreFailed, R>;
 };
 
 const part = (piece: Piece) =>
@@ -131,37 +131,46 @@ const watching =
       ),
     );
 
-/** Asks once, and counts what the answer cost however it ends. */
+/**
+ * Asks once, counts what the answer cost however it ends, and keeps what it
+ * says. Only the request can be stopped: once its answer is there, a stop
+ * waits until it is kept, or it would be paid for again.
+ */
 const askOnce =
-  <S extends AnswerSchema>(
+  <S extends AnswerSchema, A, R>(
     language: LanguageModel.LanguageModel,
     model: string,
-    question: Question<S>,
+    question: Asking<S, A>,
+    save: Keeping<A, R>['save'],
   ) =>
   (paid: Paid) =>
-    Effect.gen(function* () {
-      const seen: Seen = { began: false, answered: false };
-      const exit = yield* language
-        .generateObject({
-          objectName: question.name,
-          schema: question.schema,
-          prompt: Prompt.make([
-            { role: 'system', content: question.role },
-            Prompt.userMessage({ content: question.pieces.map(part) }),
-          ]),
-        })
-        .pipe(watching(paid, seen), Effect.exit);
-      if (seen.answered) {
-        yield* paid.settle(
-          seen.usage === undefined ? undefined : usageOf(seen.usage),
-        );
-      } else if (seen.began && Exit.isFailure(exit)) {
-        return yield* new ModelFailed({
-          message: `${model} answered, but its answer couldn't be read. It may have cost up to $${paid.most.toFixed(2)}, which is counted as spent, so keepsake didn't ask again.`,
-        });
-      }
-      return yield* exit;
-    });
+    Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        const seen: Seen = { began: false, answered: false };
+        const exit = yield* language
+          .generateObject({
+            objectName: question.name,
+            schema: question.schema,
+            prompt: Prompt.make([
+              { role: 'system', content: question.role },
+              Prompt.userMessage({ content: question.pieces.map(part) }),
+            ]),
+          })
+          .pipe(watching(paid, seen), restore, Effect.exit);
+        if (seen.answered) {
+          yield* paid.settle(
+            seen.usage === undefined ? undefined : usageOf(seen.usage),
+          );
+        } else if (seen.began && Exit.isFailure(exit)) {
+          return yield* new ModelFailed({
+            message: `${model} answered, but its answer couldn't be read. It may have cost up to $${paid.most.toFixed(2)}, which is counted as spent, so keepsake didn't ask again.`,
+          });
+        }
+        const value = question.read((yield* exit).value);
+        yield* save(value);
+        return value;
+      }),
+    );
 
 export type VisionModel = {
   /** The model's name with its provider. */
@@ -172,14 +181,10 @@ export type VisionModel = {
    * saying where its answer is kept, so that no later one that fails or is
    * stopped makes keepsake pay for it again.
    */
-  readonly ask: <S extends AnswerSchema, A, KeepE, KeepR, E, R>(
-    keeping: Keeping<A, KeepE, KeepR>,
+  readonly ask: <S extends AnswerSchema, A, KeepR, E, R>(
+    keeping: Keeping<A, KeepR>,
     question: Effect.Effect<Asking<S, A>, E, R>,
-  ) => Effect.Effect<
-    A,
-    ModelFailed | OverBudget | StoreFailed | KeepE | E,
-    KeepR | R
-  >;
+  ) => Effect.Effect<A, ModelFailed | OverBudget | StoreFailed | E, KeepR | R>;
 };
 
 /** The model that looks at photos in this command. */
@@ -194,9 +199,15 @@ export class Vision extends Context.Service<Vision, VisionModel>()(
         const spending = yield* Spending;
         const answerTo = Effect.fn('Vision.ask')(function* <
           S extends AnswerSchema,
-        >(question: Question<S>) {
-          const response = yield* spending
-            .paying(model, sizeOf(question), askOnce(language, model, question))
+          A,
+          R,
+        >(question: Asking<S, A>, save: Keeping<A, R>['save']) {
+          return yield* spending
+            .paying(
+              model,
+              sizeOf(question),
+              askOnce(language, model, question, save),
+            )
             .pipe(
               // An answer of the wrong shape is asked for again at once, and
               // a busy model later. Each try is paid for.
@@ -213,22 +224,13 @@ export class Vision extends Context.Service<Vision, VisionModel>()(
                 error._tag === 'AiError' ? modelFailed(model)(error) : error,
               ),
             );
-          return response.value;
         });
         const ask: VisionModel['ask'] = (keeping, question) =>
           Effect.gen(function* () {
             const before = yield* keeping.before;
-            if (Option.isSome(before)) {
-              return before.value;
-            }
-            const { read, ...asked } = yield* question;
-            // Once the answer is there, a stop waits until it is kept.
-            return yield* Effect.uninterruptibleMask((restore) =>
-              restore(answerTo(asked)).pipe(
-                Effect.map(read),
-                Effect.tap(keeping.save),
-              ),
-            );
+            return Option.isSome(before)
+              ? before.value
+              : yield* answerTo(yield* question, keeping.save);
           });
         return Vision.of({ model, ask });
       }),
