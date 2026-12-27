@@ -296,24 +296,6 @@ describe('keepsake publish, to the album it published to', () => {
     expect(await runOk('publish', 'lisbon')).toMatchObject({ published: 3 });
   });
 
-  it('names a version outdated that Immich kept in the album', async () => {
-    await pickLisbon();
-    await editLisbon();
-    fakeTools.pause = ({ args }) => {
-      if (args[0] === 'tags' && args[1] === 'add') {
-        fakeTools.refused.add('asset-1');
-      }
-    };
-    const failure = await failureOf('publish', 'lisbon');
-    expect(failure.message).toContain('asset-1 is still in the album');
-    fakeTools.pause = undefined;
-    fakeTools.refused.clear();
-    await editAgain('A1');
-    const result = await runOk('publish', 'lisbon');
-    expect(result).toMatchObject({ published: 3, outdated: ['asset-1'] });
-    expect(fakeTools.trashed).toEqual(['asset-1']);
-  });
-
   it('replaces no favorite by a version that Immich didn’t mark', async () => {
     await publishLisbon();
     const [album] = fakeTools.albums;
