@@ -1,4 +1,5 @@
 import { Duration, Effect, FiberMap, type Semaphore } from 'effect';
+import { tellingProblems } from '../../shared/problems.ts';
 import {
   type OpenShoot,
   openShoot,
@@ -8,6 +9,8 @@ import {
 import { hasChoices, settle } from './choices.ts';
 
 const usualPause = Duration.seconds(2);
+
+const choicesIn = (name: string) => `choices in ${name}`;
 
 /**
  * Does what the owner chose as soon as nothing else changes the choice or
@@ -38,6 +41,7 @@ export const makeSettling = Effect.fn('makeSettling')(function* (
       return yield* settleIn(yield* openShoot(name));
     }).pipe(
       writing.withPermits(1),
+      tellingProblems(choicesIn(name)),
       Effect.orElseSucceed(() => true),
     );
 
@@ -60,6 +64,7 @@ export const makeSettling = Effect.fn('makeSettling')(function* (
     now: Effect.fn('now')(function* (name: string) {
       // What failed now is tried again, as a runner may wait for it.
       const waits = yield* Effect.flatMap(openShoot(name), settleIn).pipe(
+        tellingProblems(choicesIn(name)),
         Effect.orElseSucceed(() => true),
       );
       if (waits) {
@@ -79,7 +84,7 @@ export const makeSettling = Effect.fn('makeSettling')(function* (
             if (yield* hasChoices(yield* shootFiles(name))) {
               yield* start(name);
             }
-          }).pipe(Effect.ignore),
+          }).pipe(tellingProblems(choicesIn(name)), Effect.ignore),
         { discard: true },
       );
     }),

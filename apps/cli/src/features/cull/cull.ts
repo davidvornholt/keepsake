@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Effect, FileSystem, Option, Path } from 'effect';
+import { Effect, FileSystem, Option } from 'effect';
 import { developed } from '../../shared/develop.ts';
 import {
   type Box,
@@ -8,7 +8,6 @@ import {
   type Moment,
   Verdict,
 } from '../../shared/domain.ts';
-import { editFolderName } from '../../shared/edit-files.ts';
 import { ModelFailed, StoreFailed } from '../../shared/errors/errors.ts';
 import { saveJudge } from '../../shared/judge.ts';
 import { rendered } from '../../shared/pictures.ts';
@@ -46,7 +45,6 @@ const closeUpQuality = 90;
 /** Close-ups decide only between frames that are good enough to keep. */
 const checkedFrom = 5;
 const concurrency = 18;
-const jsonEnd = /\.json$/u;
 
 const lowestScore = 1;
 const highestScore = 10;
@@ -74,31 +72,6 @@ const framesOf = Effect.fn('framesOf')(function* (
   );
   return pictures.flatMap(
     (picture, index): Array<Piece> => [frameName(index), picture],
-  );
-});
-
-/**
- * Where the answers about a moment are kept until its verdict is, apart from
- * the verdicts, so that a new answer doesn't make the page read them again.
- * The moment's folder is flat, as edit folders are, because a nested one for
- * `A/B` would lie inside the one for `A`, and forgetting A's answers would
- * delete B's while B is still being judged.
- */
-const keptFor = Effect.fn('keptFor')(function* (
-  open: OpenShoot,
-  verdict: string,
-) {
-  const path = yield* Path.Path;
-  const [kind = '', model = '', ...moment] = path
-    .relative(open.files.root, verdict)
-    .replace(jsonEnd, '')
-    .split('/');
-  return path.join(
-    open.files.root,
-    'cull-answers',
-    kind,
-    model,
-    editFolderName(moment.join('/')),
   );
 });
 
@@ -292,15 +265,17 @@ const judge = Effect.fn('judge')(function* (
 });
 
 /**
- * Asks the model about the moments it hasn't judged yet. `fileOf` says where
- * a moment's verdict is kept.
+ * Asks the model about the moments it hasn't judged yet. `filesOf` says where
+ * a moment's verdict is kept, and the answers it is made from until then.
  */
 export const judgeMoments = Effect.fn('judgeMoments')(function* (
   open: OpenShoot,
   moments: ReadonlyArray<Moment>,
   again: boolean,
-  fileOf = (model: string, moment: Moment) =>
-    open.files.verdict(model, moment.id),
+  filesOf = (model: string, { id }: Moment) => ({
+    verdict: open.files.verdict(model, id),
+    answers: open.files.verdictAnswers(model, id),
+  }),
 ) {
   const { model } = yield* Vision;
   const fs = yield* FileSystem.FileSystem;
@@ -315,12 +290,11 @@ export const judgeMoments = Effect.fn('judgeMoments')(function* (
       );
   const outcomes = yield* inSteps('cull', moments, concurrency, (moment) =>
     Effect.gen(function* () {
-      const file = fileOf(model, moment);
+      const { verdict: file, answers: kept } = filesOf(model, moment);
       const before = yield* verdictOn(open, model, moment, file);
       if (Option.isSome(before) && !again) {
         return { verdict: before.value };
       }
-      const kept = yield* keptFor(open, file);
       if (again) {
         yield* forget(kept);
       }

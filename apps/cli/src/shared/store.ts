@@ -171,6 +171,36 @@ const editFilesIn = (path: Path.Path, root: string) => (photo: string) => {
   };
 };
 
+/** Where what the models think of the moments is kept, by model. */
+const verdictFilesIn = (path: Path.Path, root: string) => {
+  const folderOf = (kind: string, model: string) =>
+    path.join(root, kind, model.replaceAll('/', '--'));
+  const answersIn = (kind: string, model: string, moment: string) =>
+    path.join(
+      folderOf(path.join('cull-answers', kind), model),
+      editFolderName(moment),
+    );
+  return {
+    /** A folder for each model that judged the shoot. */
+    judges: path.join(root, 'verdicts'),
+    verdicts: (model: string) => folderOf('verdicts', model),
+    verdict: (model: string, moment: string) =>
+      path.join(folderOf('verdicts', model), `${moment}.json`),
+    /** A benchmark's verdict on a moment as it was rated, not as it is now. */
+    ratedVerdict: (model: string, moment: string) =>
+      path.join(folderOf('rated-verdicts', model), `${moment}.json`),
+    /**
+     * Where the answers about a moment are kept until its verdict is, apart
+     * from the verdicts, so that a new answer doesn't make the page read them
+     * again.
+     */
+    verdictAnswers: (model: string, moment: string) =>
+      answersIn('verdicts', model, moment),
+    ratedVerdictAnswers: (model: string, moment: string) =>
+      answersIn('rated-verdicts', model, moment),
+  };
+};
+
 const shootNamePattern = /^[a-z0-9][a-z0-9-]*$/u;
 
 /** Where keepsake keeps everything about one shoot. */
@@ -267,23 +297,7 @@ export const shootFiles = Effect.fn('shootFiles')(function* (name: string) {
     preparation: path.join(root, 'preparation.json'),
     previews: path.join(root, 'previews'),
     preview: (photo: string) => path.join(root, 'previews', `${photo}.jpg`),
-    verdicts: (model: string) =>
-      path.join(root, 'verdicts', model.replaceAll('/', '--')),
-    verdict: (model: string, moment: string) =>
-      path.join(
-        root,
-        'verdicts',
-        model.replaceAll('/', '--'),
-        `${moment}.json`,
-      ),
-    /** A benchmark's verdict on a moment as it was rated, not as it is now. */
-    ratedVerdict: (model: string, moment: string) =>
-      path.join(
-        root,
-        'rated-verdicts',
-        model.replaceAll('/', '--'),
-        `${moment}.json`,
-      ),
+    ...verdictFilesIn(path, root),
     /** The edit command that starts photos over, until it has done all. */
     anew: path.join(root, 'anew.json'),
     edit: editFilesIn(path, root),

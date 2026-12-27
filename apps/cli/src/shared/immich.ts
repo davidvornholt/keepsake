@@ -94,7 +94,8 @@ export const albumWithId = Effect.fn('albumWithId')(function* (id: string) {
 });
 
 export const createAlbum = (name: string) =>
-  photos(Named, ['albums', 'create', name]);
+  // A name can start with a hyphen, which `--` keeps from being a flag.
+  photos(Named, ['albums', 'create', '--', name]);
 
 /** What Immich didn't change of what it was asked to, and why. */
 const Unchanged = Schema.Array(
