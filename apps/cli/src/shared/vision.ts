@@ -44,7 +44,6 @@ export type Asking<S extends AnswerSchema, A> = Question<S> & {
   readonly read: (answer: S['Type']) => A;
 };
 
-/** Asks for something, and says what to make of the answer. */
 export const asking = <S extends AnswerSchema, A>(
   question: Question<S>,
   read: (answer: S['Type']) => A,
@@ -223,9 +222,13 @@ export class Vision extends Context.Service<Vision, VisionModel>()(
               return before.value;
             }
             const { read, ...asked } = yield* question;
-            const value = read(yield* answerTo(asked));
-            yield* keeping.save(value);
-            return value;
+            // Once the answer is there, a stop waits until it is kept.
+            return yield* Effect.uninterruptibleMask((restore) =>
+              restore(answerTo(asked)).pipe(
+                Effect.map(read),
+                Effect.tap(keeping.save),
+              ),
+            );
           });
         return Vision.of({ model, ask });
       }),

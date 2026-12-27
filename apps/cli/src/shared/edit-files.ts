@@ -12,7 +12,7 @@ export const editFiles = (
   description: path.join(directory, 'description.json'),
   /** What a finished picture shows, where that isn't what was edited. */
   shown: (key: string) => path.join(directory, `shown-${key}.json`),
-  /** The framings a model proposed, until one of them is chosen. */
+  /** The framings a model proposed. */
   crops: path.join(directory, 'crops.json'),
   crop: path.join(directory, 'crop.json'),
   /**
