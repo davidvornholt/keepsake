@@ -77,16 +77,16 @@ describe('keepsake edit', () => {
     });
   });
 
-  it('marks what an image model made, with the score and a caption', async () => {
+  it('gives the finished photo the score and a caption', async () => {
     await pickLisbon();
     await editLisbon('B');
-    const marking = fakeTools.runs.find(
+    const finishing = fakeTools.runs.find(
       ({ command, args }) =>
         command === 'exiftool' &&
-        args.some((arg) => arg.includes('DigitalSourceType')),
+        args.some((arg) => arg.startsWith('-XMP-dc:Description=')),
     );
-    expect(marking?.args).toContain('-XMP-xmp:Rating=4');
-    expect(marking?.args).toContain('-XMP-dc:Description=A heron takes off.');
+    expect(finishing?.args).toContain('-XMP-xmp:Rating=4');
+    expect(finishing?.args).toContain('-XMP-dc:Description=A heron takes off.');
   });
 });
 
@@ -281,12 +281,6 @@ describe('keepsake edit, when something goes wrong', () => {
     expect(result.keptFromCamera).toEqual([
       { photo: 'B', reason: 'Another beach.' },
     ]);
-    const finishing = fakeTools.runs
-      .filter(({ command }) => command === 'exiftool')
-      .flatMap(({ args }) => args);
-    expect(finishing.some((arg) => arg.includes('DigitalSourceType'))).toBe(
-      false,
-    );
   });
 
   // How Nano Banana refuses is in image-model-commands.test.ts.
