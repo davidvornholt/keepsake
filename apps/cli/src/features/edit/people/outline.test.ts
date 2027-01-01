@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { grown, inner, isInside, isMostlyOn, personMask } from './outline.ts';
+import {
+  grown,
+  inner,
+  isAround,
+  isInside,
+  isMostlyOn,
+  personMask,
+} from './outline.ts';
 
 const square = [
   { x: 0.2, y: 0.4 },
@@ -48,6 +55,43 @@ describe('personMask', () => {
     expect(
       Math.max(...personMask(person, { picture, frame: right, size })),
     ).toBe(0);
+  });
+});
+
+describe('isAround', () => {
+  // Somebody leaning, whose outline fills little of a box around them.
+  const leaning = {
+    face: { left: 0.6, top: 0.1, right: 0.7, bottom: 0.25 },
+    outline: [
+      { x: 0.6, y: 0.2 },
+      { x: 0.7, y: 0.2 },
+      { x: 0.4, y: 0.7 },
+      { x: 0.3, y: 0.7 },
+    ],
+  };
+
+  it('finds a person in a box drawn close to them', () => {
+    const close = { left: 0.2, top: 0.1, right: 0.6, bottom: 0.8 };
+    const upright = {
+      face: { left: 0.3, top: 0.1, right: 0.5, bottom: 0.5 },
+      outline: square,
+    };
+    expect(isAround(upright, close)).toBe(true);
+  });
+
+  it('finds a person who is all in a box drawn wide', () => {
+    const wide = { left: 0.22, top: 0.08, right: 0.78, bottom: 0.72 };
+    expect(isAround(leaning, wide)).toBe(true);
+  });
+
+  it('leaves a box around somebody beside them', () => {
+    const beside = { left: 0.1, top: 0.1, right: 0.45, bottom: 0.72 };
+    expect(isAround(leaning, beside)).toBe(false);
+  });
+
+  it('leaves a box around a crowd that they are a small part of', () => {
+    const crowd = { left: 0, top: 0, right: 1, bottom: 1 };
+    expect(isAround(leaning, crowd)).toBe(false);
   });
 });
 

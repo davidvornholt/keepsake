@@ -1,3 +1,4 @@
+import { around } from '../../../shared/boxes.ts';
 import type { Box, Outline, Person, Point } from '../../../shared/domain.ts';
 import type { Frame, Size } from '../../../shared/pictures.ts';
 import type { Plane } from '../pixels/raster.ts';
@@ -8,7 +9,13 @@ const half = 0.5;
 const features = 0.9;
 /** How closely a box is looked at. */
 const perSide = 5;
-const samples = perSide ** 2;
+/** And how closely all of a person, who fills only part of their box. */
+const perSideOfAll = 20;
+/** A box this full of a person is around them. */
+const muchOfBox = 0.25;
+/** So is one this full of them that has all of them but a rim in it. */
+const someOfBox = 0.15;
+const allOfThem = 0.9;
 
 /** Whether a point is inside an outline. */
 export const isInside = (outline: Outline, { x, y }: Point): boolean => {
@@ -40,17 +47,54 @@ const fromFace = ({ face }: Person, { x, y }: Point): number => {
 const isOn = (person: Person, point: Point): boolean =>
   isInside(person.outline, point) || fromFace(person, point) <= 1;
 
-/** How much of a box is on a person, from 0 to 1. */
-export const shareOn = (person: Person, box: Box): number => {
-  const places = Array.from({ length: samples }, (_, place) => ({
-    x:
-      box.left +
-      (((place % perSide) + half) / perSide) * (box.right - box.left),
+/** The middles of the tiles a box is divided into. */
+const placesIn = (box: Box, side: number): ReadonlyArray<Point> =>
+  Array.from({ length: side ** 2 }, (_, place) => ({
+    x: box.left + (((place % side) + half) / side) * (box.right - box.left),
     y:
       box.top +
-      ((Math.floor(place / perSide) + half) / perSide) * (box.bottom - box.top),
+      ((Math.floor(place / side) + half) / side) * (box.bottom - box.top),
   }));
-  return places.filter((place) => isOn(person, place)).length / samples;
+
+const isInBox = ({ left, top, right, bottom }: Box, { x, y }: Point): boolean =>
+  x >= left && x <= right && y >= top && y <= bottom;
+
+/** How much of a box is on a person, from 0 to 1. */
+const shareOn = (person: Person, box: Box): number => {
+  const places = placesIn(box, perSide);
+  return places.filter((place) => isOn(person, place)).length / places.length;
+};
+
+/** How much of a person is in a box, from 0 to 1. */
+const shareIn = (person: Person, box: Box): number => {
+  const all = around([
+    person.face,
+    ...person.outline.map(({ x, y }) => ({
+      left: x,
+      top: y,
+      right: x,
+      bottom: y,
+    })),
+  ]);
+  const theirs = placesIn(all, perSideOfAll).filter((place) =>
+    isOn(person, place),
+  );
+  return (
+    theirs.filter((place) => isInBox(box, place)).length /
+    Math.max(theirs.length, 1)
+  );
+};
+
+/**
+ * Whether a box is around a person: they fill much of it, or are all in it and
+ * fill less, as somebody leaning or behind a table does in a box drawn wide.
+ */
+export const isAround = (person: Person, box: Box): boolean => {
+  const filled = shareOn(person, box);
+  return (
+    filled >= muchOfBox ||
+    (filled >= someOfBox && shareIn(person, box) >= allOfThem)
+  );
 };
 
 /** Whether most of a box is on a person, such as one around a cap's logo. */
@@ -86,9 +130,6 @@ const maskOf = (
 /** 1 where a person is and 0 elsewhere. */
 export const personMask = (person: Person, view: SmallView): Plane =>
   maskOf(view, (point) => isOn(person, point));
-
-const isInBox = ({ left, top, right, bottom }: Box, { x, y }: Point): boolean =>
-  x >= left && x <= right && y >= top && y <= bottom;
 
 /**
  * 1 where the features of a face are, or what is written on the person, and 0

@@ -5,14 +5,12 @@ import { asking } from '../../../shared/vision.ts';
 import { fineness } from '../geometry.ts';
 import { inParts, inPhoto } from '../parts.ts';
 import { withoutUnwanted } from '../removals.ts';
-import { shareOn } from './outline.ts';
+import { isAround } from './outline.ts';
 
 /** Nobody can tell whether somebody this small, in pixels, is drawn right. */
 const leastHeight = 24;
 /** A box this large holds more of the place than of anybody in it. */
 const most = 0.15;
-/** Who is this much on a person who is kept exactly is that person. */
-const samePerson = 0.25;
 
 const role =
   'You find people in photos so that a program can keep them as they are. Precise positions matter, and nobody may be missed.';
@@ -59,7 +57,7 @@ export const findBystanders = Effect.fn('findBystanders')(function* (
             coverage(box) <= most &&
             (box.bottom - box.top) * size.height >=
               leastHeight * fineness(size) &&
-            kept.every((person) => shareOn(person, box) < samePerson),
+            !kept.some((person) => isAround(person, box)),
         ),
   );
 });
