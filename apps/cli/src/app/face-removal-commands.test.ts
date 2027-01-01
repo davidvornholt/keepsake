@@ -172,6 +172,7 @@ describe('keepsake edit, with a wish to change a face', () => {
   it('says what stays also when no version passes', async () => {
     await pickLisbon();
     herWithSticker();
+    fakeModels.answers.removals = { remove: [{ what: sticker, box: onCheek }] };
     fakeModels.answers['not-possible'] = { notPossible: [focus] };
     const notes = 'The wall is gone.';
     fakeModels.answers.assessment = {
@@ -180,9 +181,10 @@ describe('keepsake edit, with a wish to change a face', () => {
     const result = await editLisbon('B', '--wish', wish);
     expect(result.keptFromCamera).toHaveLength(1);
     const notDone = notDoneIn(result);
-    expect(notDone).toHaveLength(2);
+    expect(notDone).toHaveLength(3);
     expect(notDone[0]).toBe(notes);
-    expect(notDone[1]).toStartWith(focus);
+    expect(notDone[1]).toStartWith(sticker);
+    expect(notDone[2]).toStartWith(focus);
   });
 
   it('pays for no version of a change that is only about it', async () => {
@@ -235,7 +237,11 @@ describe('keepsake edit, with a wish to change a face', () => {
     };
     // The second question finds only what the first one missed.
     fakeModels.answers['not-possible'] = { notPossible: [smile] };
-    const result = await editLisbon('B', '--wish', `${focus}. ${smile}.`);
+    const result = await editLisbon(
+      'B',
+      '--wish',
+      `Warmer. ${focus}. ${smile}.`,
+    );
     expect(asked('not-possible')[0]?.texts.join(' ')).toContain(`- ${focus}`);
     for (const what of [focus, smile]) {
       expect(fakeModels.edits.at(-1)?.prompt).toContain(`- ${what}`);
@@ -259,5 +265,14 @@ describe('keepsake edit, with a wish to change a face', () => {
     const result = await editLisbon('B', '--wish', 'Warmer');
     expect(result).toMatchObject({ edited: 1, notDone: [] });
     expect(fakeModels.edits.at(-1)?.prompt).toContain(`- ${focus}`);
+    // Asked for again, it is answered for again.
+    fakeModels.answers.places = {
+      everywhere: true,
+      bringsBack: false,
+      notPossible: [focus],
+      places: [],
+    };
+    const again = await editLisbon('B', '--wish', `Cooler. ${focus}.`);
+    expect(notDoneIn(again)).toHaveLength(1);
   });
 });

@@ -207,8 +207,7 @@ const changePlaces = Effect.fn('changePlaces')(function* (
   yield* writeJson(EditRecord, recordFile, record);
   const before = yield* notPossibleBefore(job.files);
   yield* writeJson(NotPossible, job.files.notPossible, [
-    ...before,
-    ...notPossible,
+    ...new Set([...before, ...notPossible]),
   ]);
   yield* writeWish(wishFile, bothWishes(yield* wishIn(wishFile), wish));
   return { record, notDone } satisfies Edited;
@@ -236,7 +235,7 @@ const changeAll = Effect.fn('changeAll')(function* (
   const before = yield* notPossibleBefore(job.files);
   const staged: Job = {
     ...job,
-    notPossible: [...before, ...notPossible],
+    notPossible: [...new Set([...before, ...notPossible])],
     wish:
       back.length === 0
         ? wanted
@@ -245,16 +244,24 @@ const changeAll = Effect.fn('changeAll')(function* (
   };
   const made = yield* bestEdit(staged);
   const { onFaces, peopleStay } = made.prepared;
-  // The user was told about the earlier wishes when they were carried out.
-  const stays = because(
-    peopleStay.filter((what) => !before.includes(what)),
-    keptPeople,
-  );
+  // The user was told about the earlier wishes when they were carried out, and
+  // is told again only about what they ask for again.
+  const notDone = [
+    ...because(onFaces, keptOnFace),
+    ...because(
+      peopleStay.filter(
+        (what) => notPossible.includes(what) || !before.includes(what),
+      ),
+      keptPeople,
+    ),
+  ];
   if (made.best === null) {
-    return { record: former, notDone: [made.notes, ...stays] } satisfies Edited;
+    return {
+      record: former,
+      notDone: [made.notes, ...notDone],
+    } satisfies Edited;
   }
   const record = yield* writeEdit(staged, made);
-  const notDone = [...because(onFaces, keptOnFace), ...stays];
   // Moved in as well, so that a move that stopped and that the next run
   // finishes counts as a done change instead of being made again.
   yield* noteProgress(files, anew, notDone);
@@ -379,14 +386,15 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
     yield* movedIn(open, photo.id, 'startOver');
   }
   const { onFaces, peopleStay } = made.prepared;
-  const stays = because(peopleStay, keptPeople);
-  // Where the camera's own picture was kept, its record says why, which comes
-  // first here, as the page shows either that or what wasn't done.
-  const why = stays.length === 0 ? [] : [made.notes];
-  const left = [
-    ...(made.best === null ? why : because(onFaces, keptOnFace)),
-    ...stays,
+  const stays = [
+    ...because(onFaces, keptOnFace),
+    ...because(peopleStay, keptPeople),
   ];
+  // Where the camera's own picture was kept, its record says why. That comes
+  // first here, as the page shows either the record or what wasn't done.
+  const isWorthSaying = job.wish !== null && stays.length > 0;
+  const kept = isWorthSaying ? [made.notes, ...stays] : [];
+  const left = made.best === null ? kept : stays;
   yield* noted(left);
   return { record, notDone: left } satisfies Edited;
 });
