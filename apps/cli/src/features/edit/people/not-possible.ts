@@ -26,6 +26,9 @@ const Answer = Schema.Struct({
   ),
 });
 
+/** What of a wish can't be done. */
+export const NotPossible = Schema.Array(Schema.String);
+
 const question = (wish: string, known: ReadonlyArray<string>): string =>
   `Whoever took this photo wants this: “${wish}”
 
@@ -37,12 +40,22 @@ List each part of what they want that isn’t possible because of that, and noth
       : `\n\nIt is known already that the following stays, so don’t list it:\n${listed(known)}`
   }`;
 
-/** Finds what of a wish can't be done, since people come back from the photo. */
+/**
+ * Finds what of a wish can't be done, since people come back from the photo,
+ * and answers with that after what was known of it.
+ */
 export const findNotPossible = Effect.fn('findNotPossible')(function* (
   file: string,
   wish: string,
-  /** What stays although it was to be removed. */
-  known: ReadonlyArray<string>,
+  {
+    known,
+    onFaces,
+  }: {
+    /** What is known already to be not possible. */
+    readonly known: ReadonlyArray<string>;
+    /** What stays although it was to be removed. */
+    readonly onFaces: ReadonlyArray<string>;
+  },
 ) {
   return asking(
     {
@@ -51,9 +64,9 @@ export const findNotPossible = Effect.fn('findNotPossible')(function* (
       schema: Answer,
       pieces: [
         yield* rendered(file, { longSide: pictureSide }),
-        question(wish, known),
+        question(wish, [...onFaces, ...known]),
       ],
     },
-    ({ notPossible }) => notPossible,
+    ({ notPossible }) => [...known, ...notPossible],
   );
 });

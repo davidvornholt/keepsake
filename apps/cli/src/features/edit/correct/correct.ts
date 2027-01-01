@@ -55,7 +55,7 @@ const known = Effect.fn('known')(function* (
     wholePicture,
     removed,
   );
-  const kept = yield* peopleAndSigns(files, wholePicture, {
+  const { kept } = yield* peopleAndSigns(files, wholePicture, {
     removed,
     wish: null,
   });

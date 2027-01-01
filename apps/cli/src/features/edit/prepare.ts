@@ -37,7 +37,7 @@ import { ImageModel } from './image-model.ts';
 import type { Originals } from './keep-originals.ts';
 import { findBystanders } from './people/find-bystanders.ts';
 import { findPeople } from './people/find-people.ts';
-import { findNotPossible } from './people/not-possible.ts';
+import { findNotPossible, NotPossible } from './people/not-possible.ts';
 import { findRemovals } from './removals.ts';
 import { findSigns } from './signs/find-signs.ts';
 import { findTextures } from './textures/find-textures.ts';
@@ -55,6 +55,8 @@ export type ToPrepare = {
   readonly description: string;
   /** What the user wants to be done with it. */
   readonly wish: string | null;
+  /** What of that is known already to be not possible. */
+  readonly notPossible: ReadonlyArray<string>;
 };
 
 /** What is known about a photo before the image model gets it. */
@@ -173,7 +175,10 @@ export const peopleAndSigns = Effect.fn('peopleAndSigns')(function* (
     files.signs,
     findSigns(files.input, removed),
   );
-  return { people, bystanders: [...bystanders, ...animals], signs };
+  return {
+    hasPeople: people.length + bystanders.length > 0,
+    kept: { people, bystanders: [...bystanders, ...animals], signs },
+  };
 });
 
 const originalsOf = Effect.fn('originalsOf')(function* (
@@ -182,7 +187,10 @@ const originalsOf = Effect.fn('originalsOf')(function* (
   removals: ReadonlyArray<Removal>,
 ) {
   const removed = removals.map(({ what }) => what);
-  const kept = yield* peopleAndSigns(files, crop.box, { removed, wish });
+  const { kept, hasPeople } = yield* peopleAndSigns(files, crop.box, {
+    removed,
+    wish,
+  });
   const textures = yield* answered(
     Schema.Array(Outline),
     files.textures,
@@ -192,6 +200,7 @@ const originalsOf = Effect.fn('originalsOf')(function* (
   const stays = ({ box }: Removal) => isOnFace(kept.people, box);
   const gone = removals.filter((removal) => !stays(removal));
   return {
+    hasPeople,
     removed: gone,
     onFaces: removals.filter(stays).map(({ what }) => what),
     originals: {
@@ -204,16 +213,21 @@ const originalsOf = Effect.fn('originalsOf')(function* (
 
 /** What of the wish can't be done, which is asked only where people are kept. */
 const peopleStayIn = Effect.fn('peopleStayIn')(function* (
-  { files, wish }: ToPrepare,
-  { people, bystanders }: Originals,
-  onFaces: ReadonlyArray<string>,
+  { files, wish, notPossible: known }: ToPrepare,
+  {
+    hasPeople,
+    onFaces,
+  }: {
+    readonly hasPeople: boolean;
+    readonly onFaces: ReadonlyArray<string>;
+  },
 ) {
-  return wish === null || people.length + bystanders.length === 0
-    ? []
+  return wish === null || !hasPeople
+    ? known
     : yield* answered(
-        Schema.Array(Schema.String),
+        NotPossible,
         files.notPossible,
-        findNotPossible(files.input, wish, onFaces),
+        findNotPossible(files.input, wish, { known, onFaces }),
       );
 });
 
@@ -234,12 +248,9 @@ export const prepared = Effect.fn('prepared')(function* (job: ToPrepare) {
         files.removals,
         findRemovals(files.input, crop.box, wish),
       );
-      const { removed, onFaces, originals } = yield* originalsOf(
-        job,
-        crop,
-        removals,
-      );
-      const peopleStay = yield* peopleStayIn(job, originals, onFaces);
+      const found = yield* originalsOf(job, crop, removals);
+      const { removed, onFaces, originals } = found;
+      const peopleStay = yield* peopleStayIn(job, found);
       const description = yield* descriptionOf(
         open.shoot,
         files,

@@ -5,6 +5,7 @@ import {
   pickLisbon,
   setUp,
   shootFile,
+  shootJson,
   tearDown,
 } from './command-fixtures.ts';
 import { assessment, fakeModels } from './fake-models.ts';
@@ -128,6 +129,7 @@ describe('keepsake edit, removing what is on a face', () => {
   });
 });
 
+const bird = { left: 0.1, top: 0.1, right: 0.3, bottom: 0.6 };
 const focus = 'Have every face in focus';
 const wish = 'Remove the chair and have every face in focus';
 
@@ -162,8 +164,25 @@ describe('keepsake edit, with a wish to change a face', () => {
 
   it('doesn’t ask about a photo without people', async () => {
     await pickLisbon();
+    fakeModels.answers.animals = { animals: [{ part: 0, box: bird }] };
     await editLisbon('B', '--wish', wish);
     expect(asked('not-possible')).toEqual([]);
+  });
+
+  it('says what stays also when no version passes', async () => {
+    await pickLisbon();
+    herWithSticker();
+    fakeModels.answers['not-possible'] = { notPossible: [focus] };
+    const notes = 'The wall is gone.';
+    fakeModels.answers.assessment = {
+      assessments: [assessment(1, { samePlace: false, notes })],
+    };
+    const result = await editLisbon('B', '--wish', wish);
+    expect(result.keptFromCamera).toHaveLength(1);
+    const notDone = notDoneIn(result);
+    expect(notDone).toHaveLength(2);
+    expect(notDone[0]).toBe(notes);
+    expect(notDone[1]).toStartWith(focus);
   });
 
   it('pays for no version of a change that is only about it', async () => {
@@ -179,8 +198,9 @@ describe('keepsake edit, with a wish to change a face', () => {
     const result = await editLisbon('B', '--wish', focus);
     expect(fakeModels.edits).toHaveLength(before);
     const notDone = notDoneIn(result);
-    expect(notDone).toHaveLength(1);
+    expect(notDone).toHaveLength(2);
     expect(notDone[0]).toStartWith(`${focus}. It would change people`);
+    expect(notDone[1]).toContain('nothing else');
   });
 
   it('changes the other places and says what stays', async () => {
@@ -199,6 +219,34 @@ describe('keepsake edit, with a wish to change a face', () => {
     expect(result.edited).toBe(1);
     expect(notDoneIn(result)).toHaveLength(1);
     expect(fakeModels.edits.at(-1)?.prompt).not.toContain(focus);
+    expect(await shootJson('edits', 'B', 'not-possible.json')).toEqual([focus]);
+  });
+
+  it('knows in a change to all of the photo what its places couldn’t do', async () => {
+    await pickLisbon();
+    await editLisbon('B');
+    herWithSticker();
+    const smile = 'Make her smile';
+    fakeModels.answers.places = {
+      everywhere: true,
+      bringsBack: false,
+      notPossible: [focus],
+      places: [],
+    };
+    // The second question finds only what the first one missed.
+    fakeModels.answers['not-possible'] = { notPossible: [smile] };
+    const result = await editLisbon('B', '--wish', `${focus}. ${smile}.`);
+    expect(asked('not-possible')[0]?.texts.join(' ')).toContain(`- ${focus}`);
+    for (const what of [focus, smile]) {
+      expect(fakeModels.edits.at(-1)?.prompt).toContain(`- ${what}`);
+      expect(asked('assessment').at(-1)?.texts.join(' ')).toContain(
+        `- ${what}`,
+      );
+    }
+    expect(notDoneIn(result).map((what) => what.split('.')[0])).toEqual([
+      focus,
+      smile,
+    ]);
   });
 
   it('changes all of the photo and says only what stays of this wish', async () => {
@@ -206,7 +254,8 @@ describe('keepsake edit, with a wish to change a face', () => {
     herWithSticker();
     fakeModels.answers['not-possible'] = { notPossible: [focus] };
     await editLisbon('B', '--wish', wish);
-    // Asked about the earlier wish as well, which was answered for before.
+    // The earlier wish was answered for before, so the question leaves it out.
+    fakeModels.answers['not-possible'] = { notPossible: [] };
     const result = await editLisbon('B', '--wish', 'Warmer');
     expect(result).toMatchObject({ edited: 1, notDone: [] });
     expect(fakeModels.edits.at(-1)?.prompt).toContain(`- ${focus}`);
