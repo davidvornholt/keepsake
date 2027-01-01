@@ -24,8 +24,7 @@ const caption = () =>
   fakeTools.runs
     .filter(({ command }) => command === 'exiftool')
     .flatMap(({ args }) => args)
-    .filter((arg) => arg.startsWith('-XMP-dc:Description='))
-    .at(-1)
+    .findLast((arg) => arg.startsWith('-XMP-dc:Description='))
     ?.slice('-XMP-dc:Description='.length);
 
 const box = { left: 0.1, top: 0.4, right: 0.3, bottom: 0.6 };

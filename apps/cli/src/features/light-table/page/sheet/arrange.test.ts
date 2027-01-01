@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { advance, arrange, reveal, settleAll } from './arrange.ts';
+import { sampleFrame } from './table-sample.ts';
 import {
   type Content,
   fitOf,
@@ -14,7 +15,6 @@ import {
   stopsFor,
   type Table,
 } from './table.ts';
-import { sampleFrame } from './table-sample.ts';
 import { zoomToStop } from './zooming.ts';
 
 const many = 120;

@@ -5,7 +5,7 @@ import type { One, Shown } from './answering.ts';
 import { keepFocus } from './keyboard.ts';
 import { marksOf, saidOf } from './marked.ts';
 import { Badges } from './marks.tsx';
-import { type Comparing, cameraKey } from './use-comparing.ts';
+import { cameraKey, type Comparing } from './use-comparing.ts';
 
 // Switching between the versions of one photo full screen: the camera's crop
 // and the edits as small pictures that stay in sight, and arrows at the
@@ -42,19 +42,19 @@ export const Strip = ({
           <button
             aria-keyshortcuts={keyOf(one)}
             aria-pressed={isChosen}
-            className="group flex flex-col items-center gap-1 px-0.5 pt-1 text-quiet transition-colors duration-150 hover:text-lamp aria-pressed:text-lamp"
+            className="group text-quiet hover:text-lamp aria-pressed:text-lamp flex flex-col items-center gap-1 px-0.5 pt-1 transition-colors duration-150"
             onClick={() => comparing.show(one.shown)}
             onMouseDown={keepFocus}
             title={`${one.name} (${keyOf(one)})`}
             type="button"
           >
             <span
-              className={`relative block h-9 w-12 bg-sheet outline-2 outline-offset-2 transition-[outline-color,opacity] duration-150 sm:h-12 sm:w-[4.5rem] ${
+              className={`bg-sheet relative block h-9 w-12 outline-2 outline-offset-2 transition-[outline-color,opacity] duration-150 sm:h-12 sm:w-[4.5rem] ${
                 isChosen
                   ? 'outline-lamp'
                   : `opacity-70 group-hover:opacity-100 ${
                       isHeldUp
-                        ? 'outline-dashed outline-quiet'
+                        ? 'outline-quiet outline-dashed'
                         : 'outline-transparent'
                     }`
               }`}

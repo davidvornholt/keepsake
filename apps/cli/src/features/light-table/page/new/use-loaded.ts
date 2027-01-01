@@ -16,7 +16,6 @@ export const useLoaded = <Value>(
 ): { readonly loaded: Loaded<Value>; readonly retry: () => void } => {
   const [loaded, setLoaded] = useState<Loaded<Value>>(loading);
   const [attempt, setAttempt] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: asking again is what `key` and `attempt` are for; `load` is a new function every time
   useEffect(() => {
     let isWanted = true;
     setLoaded(loading);
@@ -39,6 +38,7 @@ export const useLoaded = <Value>(
     return () => {
       isWanted = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- asking again is what `key` and `attempt` are for; `load` is a new function every time
   }, [key, attempt]);
   return { loaded, retry: () => setAttempt((times) => times + 1) };
 };

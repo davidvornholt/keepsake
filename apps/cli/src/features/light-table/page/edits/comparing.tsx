@@ -17,8 +17,8 @@ import { Pictures } from './pictures.tsx';
 import { Results } from './results.tsx';
 import { Shortcuts, ShortcutsButton } from './shortcuts.tsx';
 import { keysOf, useComparing, useFiles, useHeld } from './use-comparing.ts';
-import { atPixels, whole } from './zoom.ts';
 import { ZoomControls } from './zoom-controls.tsx';
+import { atPixels, whole } from './zoom.ts';
 
 // Comparing what image models made of the same photos, without knowing which
 // made which: for each photo, the edits the owner would keep, and the best.
@@ -109,7 +109,7 @@ const Comparison = ({
   return (
     <section
       aria-labelledby={questionId}
-      className="fixed inset-0 z-30 flex flex-col bg-dark"
+      className="bg-dark fixed inset-0 z-30 flex flex-col"
     >
       {isFull ? (
         <FullScreen
@@ -142,7 +142,7 @@ const Comparison = ({
           </button>
           <h1
             aria-live="polite"
-            className="type-name min-w-0 flex-1 px-2 text-[1.0625rem] text-lamp max-sm:order-last max-sm:basis-full max-sm:px-3 max-sm:pb-2.5"
+            className="type-name text-lamp min-w-0 flex-1 px-2 text-[1.0625rem] max-sm:order-last max-sm:basis-full max-sm:px-3 max-sm:pb-2.5"
             id={questionId}
           >
             {questionOf(at, photos.length)}
@@ -183,8 +183,8 @@ export const Comparing = ({ comparison }: Props) => {
     return <Comparison onAllAnswered={retry} view={loaded.value} />;
   }
   return (
-    <main className="fixed inset-0 grid place-content-center justify-items-center gap-4 bg-dark px-6 text-center">
-      <h1 className="type-name text-[1.375rem] text-lamp">
+    <main className="bg-dark fixed inset-0 grid place-content-center justify-items-center gap-4 px-6 text-center">
+      <h1 className="type-name text-lamp text-[1.375rem]">
         {loaded.status === 'loading'
           ? 'Keepsake gets the edits ready…'
           : loaded.problem}

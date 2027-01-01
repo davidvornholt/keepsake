@@ -52,7 +52,7 @@ export const ZoomControls = ({
         Full size
       </button>
       {look.scale === null || isPixels ? null : (
-        <span className="type-edge tabular px-2 text-quiet">
+        <span className="type-edge tabular text-quiet px-2">
           {Math.round((look.scale / pixel) * percent)}%
         </span>
       )}

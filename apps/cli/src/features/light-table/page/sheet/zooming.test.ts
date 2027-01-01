@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { advance } from './arrange.ts';
+import { sampleContent, sampleIds, sampleTable } from './table-sample.ts';
 import {
   type Held,
   heldAt,
@@ -8,7 +9,6 @@ import {
   stopsFor,
   type Table,
 } from './table.ts';
-import { sampleContent, sampleIds, sampleTable } from './table-sample.ts';
 import { letGo, zoomByHand, zoomToStop } from './zooming.ts';
 
 const ids = sampleIds(600);

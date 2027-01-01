@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: names in the programs' sessions
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

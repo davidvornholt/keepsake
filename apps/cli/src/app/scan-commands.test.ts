@@ -35,7 +35,9 @@ describe('a scan that stopped half-way', () => {
         ? eventually(
             async () => existsSync(shootFile('previews', 'A.jpg')),
             Boolean,
-          ).then(() => Promise.reject(new Error('stopped')))
+          ).then(() => {
+            throw new Error('stopped');
+          })
         : undefined;
     await expect(
       run('scan', photosFolder(), '--name', 'lisbon', '--title', 'Lisbon'),

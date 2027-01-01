@@ -27,7 +27,7 @@ export const Answer = ({
     >
       {photo.edits.map(({ label }) => (
         <div className="flex items-center gap-0.5" key={label}>
-          <span className="type-name w-6 text-center text-lamp">{label}</span>
+          <span className="type-name text-lamp w-6 text-center">{label}</span>
           <button
             aria-pressed={kept.has(label)}
             className={tool}
@@ -67,7 +67,7 @@ export const Answer = ({
         None beats the camera
       </button>
       {problem === null ? null : (
-        <p className="basis-full text-center text-sm text-wax-red" role="alert">
+        <p className="text-wax-red basis-full text-center text-sm" role="alert">
           {problem}
         </p>
       )}

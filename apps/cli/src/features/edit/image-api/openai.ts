@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: the API's names for what it answers
 import { Effect, Schema } from 'effect';
 import { HttpClientRequest, type HttpClientResponse } from 'effect/http';
 import {

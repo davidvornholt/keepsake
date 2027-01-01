@@ -181,9 +181,10 @@ export const correct = Effect.fn('correct')(function* (job: Correction) {
       Effect.catchTag('PhotoRefused', ({ message }) =>
         Effect.succeed({
           base: start.base,
-          left: start.changes.map(
-            ({ place }): ToChange => ({ place, problem: message }),
-          ),
+          left: start.changes.map(({ place }): ToChange => ({
+            place,
+            problem: message,
+          })),
           isRefused: true,
           onFaces: [],
           description: null,

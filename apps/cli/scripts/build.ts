@@ -21,6 +21,6 @@ const { success, logs } = await Bun.build({
   throw: false,
 });
 for (const log of logs) {
-  process.stderr.write(`${log}\n`);
+  process.stderr.write(`${String(log)}\n`);
 }
 process.exit(success ? 0 : 1);

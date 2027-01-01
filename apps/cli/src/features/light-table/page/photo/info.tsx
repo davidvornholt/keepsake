@@ -30,7 +30,7 @@ const Part = ({
   readonly children: ReactNode;
 }) => (
   <section>
-    <h3 className="type-edge mb-1.5 text-quiet">{label}</h3>
+    <h3 className="type-edge text-quiet mb-1.5">{label}</h3>
     {children}
   </section>
 );
@@ -42,14 +42,14 @@ const Standing = ({ photo }: { readonly photo: PhotoView }) => {
   const why = whyOf(index, photo, state.preparation !== null);
   return (
     <section aria-label="Where it stands">
-      <p className="type-name text-[0.9375rem] text-lamp">{said.text}</p>
+      <p className="type-name text-lamp text-[0.9375rem]">{said.text}</p>
       {said.other === null ? null : (
         <div className="mt-2.5">
           <PhotoLink className="h-24" photo={said.other} />
         </div>
       )}
       {why === null ? null : (
-        <p className="mt-2 text-print">
+        <p className="text-print mt-2">
           <Mentioned text={why} />
         </p>
       )}
@@ -100,7 +100,7 @@ const Edited = ({
       <Part label="Crop">
         <p className="text-print">{edit.cropReason}</p>
         {isBeyond ? (
-          <p className="mt-1.5 text-quiet">
+          <p className="text-quiet mt-1.5">
             Reaches beyond the camera's picture. The rest is painted in.
           </p>
         ) : null}
@@ -111,7 +111,7 @@ const Edited = ({
             {edit.removed.map(({ what, box }) => (
               <li key={`${what}-${box.left}-${box.top}`}>
                 <button
-                  className="w-full px-2 py-1 text-left text-print hover:bg-raised hover:text-lamp"
+                  className="text-print hover:bg-raised hover:text-lamp w-full px-2 py-1 text-left"
                   onBlur={() => onPrinted(null)}
                   onFocus={() => onPrinted(box)}
                   onPointerEnter={() => onPrinted(box)}
@@ -123,7 +123,7 @@ const Edited = ({
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-quiet">
+          <p className="text-quiet mt-1.5">
             To have any of it back, mark the photo to change and say what.
           </p>
         </Part>
@@ -157,9 +157,9 @@ const Said = ({ mark }: { readonly mark: Mark }) => {
           {look.said}
           {mark.note === '' ? '' : `: ${mark.note}`}
         </p>
-        <p className="type-edge mt-0.5 text-quiet">{stateOf(mark)}</p>
+        <p className="type-edge text-quiet mt-0.5">{stateOf(mark)}</p>
         {mark.answer === null || mark.answer.note === '' ? null : (
-          <p className="mt-1 text-pencil-blue">{mark.answer.note}</p>
+          <p className="text-pencil-blue mt-1">{mark.answer.note}</p>
         )}
       </div>
     </li>
@@ -199,7 +199,7 @@ const Camera = ({ photo }: { readonly photo: PhotoView }) => {
   return (
     <section
       aria-label="From the camera"
-      className="type-edge flex flex-col gap-1 text-quiet"
+      className="type-edge text-quiet flex flex-col gap-1"
     >
       {lines.map((line) => (
         <p key={line}>{line}</p>
@@ -239,7 +239,7 @@ export const Info = ({
       <Camera photo={photo} />
       {standing.kind === 'album' ? (
         <a
-          className="type-label inline-flex items-center gap-1.5 self-start text-quiet hover:text-lamp"
+          className="type-label text-quiet hover:text-lamp inline-flex items-center gap-1.5 self-start"
           href={standing.url}
           rel="noreferrer"
           target="_blank"

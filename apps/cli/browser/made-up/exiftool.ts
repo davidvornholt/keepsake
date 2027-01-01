@@ -1,7 +1,4 @@
 #!/usr/bin/env bun
-// biome-ignore-all lint/style/useNamingConvention: exiftool's names for the tags
-// Stands in for exiftool, so the tests need only Bun. It knows the photos
-// that `folders.ts` wrote: each says in its name when it was taken.
 import process from 'node:process';
 import { takenAt } from './folders.ts';
 

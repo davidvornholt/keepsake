@@ -157,8 +157,8 @@ const Above = ({
       place={at < 0 ? '' : around.place}
     >
       {photo.edit === null ? (
-        <p className="type-edge tabular truncate px-2 text-quiet">
-          <span className="mr-2.5 text-print">
+        <p className="type-edge tabular text-quiet truncate px-2">
+          <span className="text-print mr-2.5">
             {frameNumber(index.numberOf.get(photo.id) ?? 0)}
           </span>
           {dayAndMonth(dayOf(photo.takenAt))}, {clockOf(photo.takenAt)}
@@ -239,7 +239,7 @@ const About = ({
 }) => (
   <aside
     aria-label="About this photo"
-    className={`${chrome} absolute z-20 overflow-y-auto overscroll-contain bg-dark`}
+    className={`${chrome} bg-dark absolute z-20 overflow-y-auto overscroll-contain`}
     data-about=""
     data-shown={isShown}
     data-wide={wide}

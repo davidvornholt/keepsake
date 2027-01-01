@@ -175,7 +175,7 @@ const useEngine = (
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     // The print on the frames is drawn anew once its letters have arrived.
-    document.fonts.ready.then(engine.request);
+    void document.fonts.ready.then(engine.request);
     return () => {
       stop();
       observer.disconnect();
@@ -200,11 +200,11 @@ const HeadingButton = ({
 }) => {
   const text = (
     <>
-      <span className="type-name shrink-0 text-[0.8125rem] text-print">
+      <span className="type-name text-print shrink-0 text-[0.8125rem]">
         {heading.title}
       </span>
       {/* What doesn't fit on the line is left out whole, never cut. */}
-      <span className="type-edge flex h-[1lh] min-w-0 flex-wrap gap-x-3 overflow-hidden text-quiet">
+      <span className="type-edge text-quiet flex h-[1lh] min-w-0 flex-wrap gap-x-3 overflow-hidden">
         {heading.print.map((part) => (
           <span className="whitespace-nowrap" key={part}>
             {part}
@@ -291,7 +291,7 @@ export const Sheet = (props: Props) => {
 
   return (
     <div
-      className="absolute inset-0 touch-none select-none overflow-hidden"
+      className="absolute inset-0 touch-none overflow-hidden select-none"
       ref={containerRef}
     >
       <span aria-hidden="true">
@@ -307,7 +307,7 @@ export const Sheet = (props: Props) => {
         onPile={props.onPile}
       />
       {isUnsupported ? (
-        <p className="absolute inset-0 grid place-items-center text-quiet">
+        <p className="text-quiet absolute inset-0 grid place-items-center">
           This browser can't draw the table. It needs WebGL 2.
         </p>
       ) : null}

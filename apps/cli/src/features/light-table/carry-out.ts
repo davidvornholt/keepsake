@@ -13,8 +13,8 @@ import {
   isAbout,
   newId,
   readCarrying,
-  type Stop,
   saveCarrying,
+  type Stop,
 } from './carrying.ts';
 import {
   isApproved,

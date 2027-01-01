@@ -7,7 +7,7 @@ import {
 import { apply, type Live, scaleOf } from './apply.ts';
 import { type Control, makeControl, type Wanted } from './control.ts';
 import { listenToGestures } from './gestures.ts';
-import { type Motion, makeMotion } from './motion.ts';
+import { makeMotion, type Motion } from './motion.ts';
 import { isCloser } from './setting.ts';
 
 // The springs and the gestures of a photo that is looked at, which move it.

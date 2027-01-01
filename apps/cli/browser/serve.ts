@@ -221,6 +221,7 @@ const stop = () => {
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 // It says where it is once it can be reached.
+// eslint-disable-next-line no-unreachable-loop -- Only the first line is wanted, and the loop waits for it.
 for await (const said of warming.stdout.pipeThrough(new TextDecoderStream())) {
   try {
     await warm(

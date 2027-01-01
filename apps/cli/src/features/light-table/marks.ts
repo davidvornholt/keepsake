@@ -46,12 +46,10 @@ export const readMarks = Effect.fn('readMarks')(function* (files: ShootFiles) {
   return (
     marks
       .flatMap(Option.toArray)
-      .map(
-        (mark): Mark => ({
-          ...mark,
-          handedOverAt: handedAt.get(mark.id) ?? null,
-        }),
-      )
+      .map((mark): Mark => ({
+        ...mark,
+        handedOverAt: handedAt.get(mark.id) ?? null,
+      }))
       // By id where two were made at once, so the order is the same everywhere.
       .toSorted(
         (left, right) =>

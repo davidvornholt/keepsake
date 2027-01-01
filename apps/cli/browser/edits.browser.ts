@@ -208,63 +208,69 @@ test('judges the edits of two photos blind, then shows which model did best', as
   await scan(page);
 });
 
-test('turns to another edit full screen with a finger, and marks it', {
-  tag: mobileDeviceTag,
-}, async ({ page }) => {
-  await page.goto(`/?edits=${twoComparison}`);
-  await expect(title(page)).toHaveText(question);
-  await page.getByRole('button', { name: 'Show Edit A full screen' }).click();
-  await expect(label(page)).toHaveText('Edit A');
-  await scan(page);
+test(
+  'turns to another edit full screen with a finger, and marks it',
+  {
+    tag: mobileDeviceTag,
+  },
+  async ({ page }) => {
+    await page.goto(`/?edits=${twoComparison}`);
+    await expect(title(page)).toHaveText(question);
+    await page.getByRole('button', { name: 'Show Edit A full screen' }).click();
+    await expect(label(page)).toHaveText('Edit A');
+    await scan(page);
 
-  const size = page.viewportSize() ?? { width: 0, height: 0 };
-  const middle = { x: size.width / 2, y: size.height / 2 };
-  await swipe(
-    page,
-    { ...middle, x: middle.x + 100 },
-    {
-      ...middle,
-      x: middle.x - 100,
-    },
-  );
-  await expect(label(page)).toHaveText('Edit B');
-  await swipe(
-    page,
-    { ...middle, x: middle.x - 100 },
-    {
-      ...middle,
-      x: middle.x + 100,
-    },
-  );
-  await expect(label(page)).toHaveText('Edit A');
-  await fullScreen(page).getByRole('button', { name: 'Next version' }).click();
-  await expect(label(page)).toHaveText('Edit B');
-  await fullScreen(page).getByRole('button', { name: 'Show Edit A' }).click();
-  await expect(label(page)).toHaveText('Edit A');
+    const size = page.viewportSize() ?? { width: 0, height: 0 };
+    const middle = { x: size.width / 2, y: size.height / 2 };
+    await swipe(
+      page,
+      { ...middle, x: middle.x + 100 },
+      {
+        ...middle,
+        x: middle.x - 100,
+      },
+    );
+    await expect(label(page)).toHaveText('Edit B');
+    await swipe(
+      page,
+      { ...middle, x: middle.x - 100 },
+      {
+        ...middle,
+        x: middle.x + 100,
+      },
+    );
+    await expect(label(page)).toHaveText('Edit A');
+    await fullScreen(page)
+      .getByRole('button', { name: 'Next version' })
+      .click();
+    await expect(label(page)).toHaveText('Edit B');
+    await fullScreen(page).getByRole('button', { name: 'Show Edit A' }).click();
+    await expect(label(page)).toHaveText('Edit A');
 
-  await fullScreen(page).getByRole('button', { name: 'Keep edit A' }).click();
-  await expect(label(page)).toHaveText('Edit A, kept');
-  await fullScreen(page)
-    .getByRole('button', { name: 'Back to all pictures' })
-    .click();
-  await expect(fullScreen(page)).toBeHidden();
-  await expect(pressed(page, 'Keep edit A')).toBeVisible();
-  await scan(page);
+    await fullScreen(page).getByRole('button', { name: 'Keep edit A' }).click();
+    await expect(label(page)).toHaveText('Edit A, kept');
+    await fullScreen(page)
+      .getByRole('button', { name: 'Back to all pictures' })
+      .click();
+    await expect(fullScreen(page)).toBeHidden();
+    await expect(pressed(page, 'Keep edit A')).toBeVisible();
+    await scan(page);
 
-  // On the narrowest screens the versions wrap rather than run off it.
-  const narrow = 160;
-  await page.setViewportSize({ width: narrow, height: size.height });
-  await page.getByRole('button', { name: 'Show Edit A full screen' }).click();
-  const thumbnails = fullScreen(page)
-    .getByRole('list', { name: 'Versions of this photo' })
-    .getByRole('button');
-  await expect(thumbnails).toHaveCount(3);
-  for (const thumbnail of await thumbnails.all()) {
-    const box = await thumbnail.boundingBox();
-    expect(box?.x).toBeGreaterThanOrEqual(0);
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(narrow);
-  }
-});
+    // On the narrowest screens the versions wrap rather than run off it.
+    const narrow = 160;
+    await page.setViewportSize({ width: narrow, height: size.height });
+    await page.getByRole('button', { name: 'Show Edit A full screen' }).click();
+    const thumbnails = fullScreen(page)
+      .getByRole('list', { name: 'Versions of this photo' })
+      .getByRole('button');
+    await expect(thumbnails).toHaveCount(3);
+    for (const thumbnail of await thumbnails.all()) {
+      const box = await thumbnail.boundingBox();
+      expect(box?.x).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(narrow);
+    }
+  },
+);
 
 /**
  * Zooms with the wheel and moves with a drag, then switches versions with

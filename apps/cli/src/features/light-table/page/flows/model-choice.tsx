@@ -10,15 +10,15 @@ type Props = {
 
 export const ModelChoice = ({ editors, selected, disabled, choose }: Props) =>
   editors.length === 0 ? (
-    <p className="pb-5 text-print">
+    <p className="text-print pb-5">
       To edit photos, sign in with{' '}
       <code>keepsake login vertex --project &lt;project ID&gt;</code> or{' '}
       <code>keepsake login openai</code> on the server, then reload this page.
     </p>
   ) : (
     <fieldset className="pb-5" disabled={disabled}>
-      <legend className="type-label pb-2 text-lamp">Image model</legend>
-      <div className="divide-y divide-raised">
+      <legend className="type-label text-lamp pb-2">Image model</legend>
+      <div className="divide-raised divide-y">
         {editors.map(({ model, title, description, perEdit }) => (
           <label
             className="flex min-h-10 cursor-pointer items-start gap-3 py-2"
@@ -26,7 +26,7 @@ export const ModelChoice = ({ editors, selected, disabled, choose }: Props) =>
           >
             <input
               checked={model === selected?.model}
-              className="mt-[3px] size-4 shrink-0 accent-lamp"
+              className="accent-lamp mt-[3px] size-4 shrink-0"
               name="image-model"
               onChange={() => choose(model)}
               type="radio"
@@ -39,7 +39,7 @@ export const ModelChoice = ({ editors, selected, disabled, choose }: Props) =>
                   About {dollarsOf(perEdit)} per photo
                 </span>
               </span>
-              <span className="block text-quiet">{description}</span>
+              <span className="text-quiet block">{description}</span>
             </span>
           </label>
         ))}

@@ -7,7 +7,7 @@ import {
   writeRaster,
 } from '../../../shared/pictures.ts';
 import { atomically } from '../../../shared/store.ts';
-import { type Taking, takePlace, takings } from '../patches/take-place.ts';
+import { takePlace, type Taking, takings } from '../patches/take-place.ts';
 import { channels, indexOf } from '../pixels/raster.ts';
 import { findPlacement } from '../placement/find-placement.ts';
 import { placedOn } from '../placement/placement.ts';

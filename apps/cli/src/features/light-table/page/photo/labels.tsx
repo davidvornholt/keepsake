@@ -33,7 +33,7 @@ const Offered = ({
       {offered.map((label) => (
         <li key={label}>
           <button
-            className="type-label text-quiet text-sm hover:text-lamp"
+            className="type-label text-quiet hover:text-lamp text-sm"
             onClick={() => onAdd(label)}
             type="button"
           >
@@ -57,30 +57,30 @@ export const Labels = ({
   const { store } = useShootContext();
   const [typed, setTyped] = useState('');
   const add = (label: string) => {
-    store.label(photo, [...labels, label]);
+    void store.label(photo, [...labels, label]);
     setTyped('');
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter' && typed.trim() !== '') {
       add(typed);
     } else if (event.key === 'Backspace' && typed === '' && labels.length > 0) {
-      store.label(photo, labels.slice(0, -1));
+      void store.label(photo, labels.slice(0, -1));
     } else if (event.key === 'Escape') {
       event.currentTarget.blur();
     }
   };
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-1.5 border-rule border-b pb-1.5 focus-within:border-lamp">
+      <div className="border-rule focus-within:border-lamp flex flex-wrap items-center gap-1.5 border-b pb-1.5">
         {labels.map((label) => (
           <span
-            className="type-label inline-flex items-center gap-1 bg-raised py-0.5 pr-1 pl-2 text-print text-sm"
+            className="type-label bg-raised text-print inline-flex items-center gap-1 py-0.5 pr-1 pl-2 text-sm"
             key={label}
           >
             {label}
             <button
               aria-label={`Remove the label ${label}`}
-              className="grid size-5 place-items-center text-quiet hover:text-lamp"
+              className="text-quiet hover:text-lamp grid size-5 place-items-center"
               onClick={() =>
                 store.label(
                   photo,
@@ -96,7 +96,7 @@ export const Labels = ({
         <input
           aria-label="Add a label"
           autoCapitalize="none"
-          className="min-w-24 flex-1 bg-transparent py-1 text-print text-sm outline-none placeholder:text-quiet"
+          className="text-print placeholder:text-quiet min-w-24 flex-1 bg-transparent py-1 text-sm outline-none"
           enterKeyHint="done"
           onChange={(event) => setTyped(event.target.value)}
           onKeyDown={onKeyDown}

@@ -12,7 +12,7 @@ const longestLeave = 0.7;
 type Leaving = {
   /** Where the frame it goes back to is right now. */
   readonly to: () => View | null;
-  readonly then: () => void;
+  readonly done: () => void;
   seconds: number;
 };
 
@@ -41,9 +41,9 @@ export const makeMotion = (
   });
 
   /** The photo is back on the table, which is said exactly once. */
-  const arrive = ({ then }: Leaving) => {
+  const arrive = ({ done }: Leaving) => {
     gliding.stop();
-    then();
+    done();
   };
 
   /** What is asked of the plane counts only until it is on its way back. */
@@ -77,13 +77,13 @@ export const makeMotion = (
         return;
       }
       if (gliding.isStopped()) {
-        leaving = { to, then, seconds: 0 };
+        leaving = { to, done: then, seconds: 0 };
         then();
         return;
       }
       // The way so far ends here, and with it what was to follow it.
       gliding.travel(gliding.target(), calm);
-      leaving = { to, then, seconds: 0 };
+      leaving = { to, done: then, seconds: 0 };
     },
     isLeaving: () => leaving !== null,
     flush: gliding.flush,

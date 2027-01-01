@@ -1,10 +1,10 @@
 import {
   calm,
-  type Spring,
-  type Stiffness,
   settle,
+  type Spring,
   springAt,
   step,
+  type Stiffness,
 } from '../motion/spring.ts';
 import type { View } from './plane.ts';
 

@@ -1,7 +1,6 @@
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { wholePicture } from '../../shared/boxes.ts';
 import type { Box } from '../../shared/domain.ts';
-import { putBack, removedIn } from './keep-originals.ts';
 import {
   box,
   editWith,
@@ -18,6 +17,7 @@ import {
   skin,
   wall,
 } from './keep-originals-fixtures.ts';
+import { putBack, removedIn } from './keep-originals.ts';
 import { isBlock, picture, valueAt } from './pixels/test-pictures.ts';
 
 /** Looking for the photo in an edit takes seconds on a slow machine. */

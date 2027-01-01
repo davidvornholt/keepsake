@@ -21,9 +21,7 @@ afterEach(async () => {
 });
 
 type Needed =
-  | FileSystem.FileSystem
-  | Path.Path
-  | ChildProcessSpawner.ChildProcessSpawner;
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner;
 
 const withShoot = <A, E>(
   work: (open: OpenShoot) => Effect.Effect<A, E, Needed>,

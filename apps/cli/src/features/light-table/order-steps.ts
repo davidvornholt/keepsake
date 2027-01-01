@@ -2,8 +2,8 @@ import { Effect, Schema } from 'effect';
 import { openShoot } from '../../shared/store.ts';
 import type { Called } from './calls.ts';
 import {
-  type Step,
   standingsOf,
+  type Step,
   stillOrdered,
   stopped,
   usedUp,

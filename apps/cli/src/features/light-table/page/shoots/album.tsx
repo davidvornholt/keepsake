@@ -9,7 +9,7 @@ import { Meter } from '../ui/controls.tsx';
 import { Img, Placed } from '../ui/placed.tsx';
 import { useSize } from '../ui/use-size.ts';
 import { startArrival } from './arrival.ts';
-import { type Print, pileOf } from './pile.ts';
+import { pileOf, type Print } from './pile.ts';
 import type { ShootSummary } from './use-shoots.ts';
 import { printOf, readyShare, type Waits, waitsOf } from './words.ts';
 
@@ -50,7 +50,7 @@ const PrintOf = ({
   return (
     <Placed
       blur={blurOf(print.picture)}
-      className={`overflow-hidden bg-dark shadow-[0_2px_10px_var(--color-shade)] motion-reduce:transition-none ${lying[lean][print.depth] ?? ''}`}
+      className={`bg-dark overflow-hidden shadow-[0_2px_10px_var(--color-shade)] motion-reduce:transition-none ${lying[lean][print.depth] ?? ''}`}
       rect={print.rect}
     >
       {src === null ? null : (
@@ -81,7 +81,7 @@ const Pile = ({
     >
       {shoot.covers.length === 0 ? (
         <span
-          className={`type-edge absolute inset-[4%] grid place-items-center bg-sheet text-quiet shadow-[0_2px_10px_var(--color-shade)] ${shoot.preparation === null || isStopped ? '' : 'paper-waits'}`}
+          className={`type-edge bg-sheet text-quiet absolute inset-[4%] grid place-items-center shadow-[0_2px_10px_var(--color-shade)] ${shoot.preparation === null || isStopped ? '' : 'paper-waits'}`}
         >
           No photos yet
         </span>
@@ -196,10 +196,10 @@ export const Album = ({
           share={share}
         />
       )}
-      <span className="type-name mt-2.5 block break-words text-[1.1875rem] text-lamp">
+      <span className="type-name text-lamp mt-2.5 block text-[1.1875rem] break-words">
         {name}
       </span>
-      <span className="type-edge mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-quiet">
+      <span className="type-edge text-quiet mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5">
         {printOf(shoot).map((part) => (
           <span key={part}>{part}</span>
         ))}
@@ -226,15 +226,15 @@ export const NewPlace = ({ isFirst }: { readonly isFirst: boolean }) => {
       }}
     >
       <span className="block aspect-[3/2] p-[4%]">
-        <span className="grid size-full place-items-center border border-rule border-dashed text-quiet transition-colors duration-200 group-hover:border-lamp group-hover:text-lamp group-focus-visible:border-lamp group-focus-visible:text-lamp">
+        <span className="border-rule text-quiet group-hover:border-lamp group-hover:text-lamp group-focus-visible:border-lamp group-focus-visible:text-lamp grid size-full place-items-center border border-dashed transition-colors duration-200">
           <Plus aria-hidden="true" size={iconSize} />
         </span>
       </span>
       <span className="mt-4 block h-0.5" />
-      <span className="type-name mt-2.5 block text-[1.1875rem] text-lamp">
+      <span className="type-name text-lamp mt-2.5 block text-[1.1875rem]">
         {isFirst ? 'Your first album' : 'New album'}
       </span>
-      <span className="type-edge mt-1.5 block text-quiet">
+      <span className="type-edge text-quiet mt-1.5 block">
         From a folder of your photos
       </span>
     </a>

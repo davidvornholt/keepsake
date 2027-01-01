@@ -4,10 +4,7 @@ import { publishToAlbum } from '../features/publish/publish.ts';
 import { takeOut } from '../features/publish/take-out.ts';
 import { unpublish } from '../features/publish/unpublish.ts';
 
-type Needs =
-  | Effect.Services<ReturnType<typeof takeOut>>
-  | Effect.Services<ReturnType<typeof publishToAlbum>>
-  | Effect.Services<ReturnType<typeof unpublish>>;
+type Needs = Effect.Services<ReturnType<typeof takeOut>>;
 
 /**
  * Lets the page take photos out of the album and publish them, with the

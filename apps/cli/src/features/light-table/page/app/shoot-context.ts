@@ -1,7 +1,7 @@
 import { createContext, use } from 'react';
 import type { Index } from '../data/derive.ts';
-import type { ShootStore } from '../data/store.ts';
 import type { ShootState } from '../data/store-state.ts';
+import type { ShootStore } from '../data/store.ts';
 import type { Filters } from './route.ts';
 
 // What every part of a shoot's page needs: the shoot, the way to change it,

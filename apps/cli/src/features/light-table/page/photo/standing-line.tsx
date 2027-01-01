@@ -44,7 +44,7 @@ export const StandingLine = ({ photo }: { readonly photo: PhotoView }) => {
           aria-hidden="true"
           className={`size-2 shrink-0 rounded-full ${dots[said.tone]}`}
         />
-        <p className="min-w-0 flex-1 text-pretty text-print">
+        <p className="text-print min-w-0 flex-1 text-pretty">
           <strong className="type-label text-lamp">{said.text}</strong>
           {why === null ? null : (
             <span>
@@ -54,7 +54,7 @@ export const StandingLine = ({ photo }: { readonly photo: PhotoView }) => {
         </p>
         {score === null ? null : (
           <p
-            className="type-edge tabular shrink-0 text-quiet"
+            className="type-edge tabular text-quiet shrink-0"
             title="What the judging model gave it, out of 10"
           >
             <span className="sr-only">Score </span>

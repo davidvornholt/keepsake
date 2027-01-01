@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: the API's names
 import { Schema } from 'effect';
 
 /** What was asked of a model: the name of the answer, and the pieces. */

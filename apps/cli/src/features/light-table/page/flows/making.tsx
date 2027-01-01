@@ -83,7 +83,7 @@ const Step = ({
   return (
     <li
       aria-current={is === 'now' ? 'step' : undefined}
-      className="flex items-center gap-1.5 text-quiet aria-[current=step]:text-lamp"
+      className="text-quiet aria-[current=step]:text-lamp flex items-center gap-1.5"
     >
       {is === 'done' ? (
         <Check aria-hidden="true" size={checkSize} strokeWidth={3} />
@@ -149,12 +149,12 @@ const GettingReady = ({ stopped }: { readonly stopped: string | null }) => {
   return (
     <section aria-label="Getting the album ready" className={panel}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="type-name text-[1.0625rem] text-lamp">
+        <h2 className="type-name text-lamp text-[1.0625rem]">
           {stopped === null
             ? 'Keepsake is getting the album ready'
             : 'Getting the album ready has stopped'}
         </h2>
-        <p className="type-edge tabular ml-auto flex gap-x-4 text-print">
+        <p className="type-edge tabular text-print ml-auto flex gap-x-4">
           {left === null ? null : <span className="text-quiet">{left}</span>}
           <span>{percentOf(share)}</span>
         </p>
@@ -167,7 +167,7 @@ const GettingReady = ({ stopped }: { readonly stopped: string | null }) => {
       <Steps at={at} isStopped={stopped !== null} />
       {stopped === null ? (
         <div className="mt-2 flex flex-wrap items-center gap-x-4">
-          <p className="min-w-0 flex-1 basis-64 text-quiet">
+          <p className="text-quiet min-w-0 flex-1 basis-64">
             It looks at every photo, puts those that show the same in one stack,
             and chooses the best. It goes on when you leave.
           </p>
@@ -175,7 +175,7 @@ const GettingReady = ({ stopped }: { readonly stopped: string | null }) => {
         </div>
       ) : (
         <>
-          <p className="mt-3 text-wax-yellow" role="alert">
+          <p className="text-wax-yellow mt-3" role="alert">
             {stopped}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -188,7 +188,7 @@ const GettingReady = ({ stopped }: { readonly stopped: string | null }) => {
             >
               Go on
             </button>
-            <p className="min-w-0 flex-1 basis-48 text-quiet">
+            <p className="text-quiet min-w-0 flex-1 basis-48">
               It goes on where it stopped. Nothing it did is lost.
             </p>
             <ThrowAway />
@@ -209,10 +209,10 @@ const Chosen = ({ sheet }: { readonly sheet: Place }) => {
       className={`${panel} flex flex-wrap items-center gap-x-5 gap-y-3`}
     >
       <div className="min-w-0 flex-1 basis-72">
-        <h2 className="type-name text-[1.0625rem] text-lamp">
+        <h2 className="type-name text-lamp text-[1.0625rem]">
           {index.chosen} of {count(photos.length, 'photo')} chosen for the album
         </h2>
-        <p className="mt-1.5 text-quiet">
+        <p className="text-quiet mt-1.5">
           Go over the choice: take out what you don’t want, put in what you
           miss, both at once. Nothing is edited until you order the album.
         </p>
@@ -246,10 +246,10 @@ const Ordered = ({ sheet }: { readonly sheet: Place }) => {
   return (
     <section aria-label="The order" className={panel}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="type-name text-[1.0625rem] text-lamp">
+        <h2 className="type-name text-lamp text-[1.0625rem]">
           {stopped === null ? `${what} being edited` : `${what} ordered`}
         </h2>
-        <p className="type-edge tabular ml-auto text-print">
+        <p className="type-edge tabular text-print ml-auto">
           {edited} of {count(picked.length, 'photo')} edited
         </p>
       </div>
@@ -260,16 +260,16 @@ const Ordered = ({ sheet }: { readonly sheet: Place }) => {
         tone="fill-pencil-blue"
       />
       {stopped === null ? null : (
-        <p className="mt-3 text-wax-yellow" role="alert">
+        <p className="text-wax-yellow mt-3" role="alert">
           {stopped.stopped.reason}
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         {stopped === null ? (
-          <p className="flex min-w-0 flex-1 basis-64 items-center gap-2.5 text-pencil-blue">
+          <p className="text-pencil-blue flex min-w-0 flex-1 basis-64 items-center gap-2.5">
             <span
               aria-hidden="true"
-              className="pencil-pulse size-2.5 shrink-0 rounded-full border-2 border-pencil-blue"
+              className="pencil-pulse border-pencil-blue size-2.5 shrink-0 rounded-full border-2"
             />
             <span>
               Keepsake is at work
@@ -285,7 +285,7 @@ const Ordered = ({ sheet }: { readonly sheet: Place }) => {
         ) : (
           <>
             <GoOn carrying={stopped} />
-            <p className="min-w-0 flex-1 basis-48 text-quiet">
+            <p className="text-quiet min-w-0 flex-1 basis-48">
               It goes on where it stopped. Nothing it did is lost.
             </p>
           </>

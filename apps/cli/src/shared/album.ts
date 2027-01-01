@@ -1,9 +1,9 @@
 import { DateTime, Effect, Option, Schema } from 'effect';
 import { Album, AlbumPhoto, Removed } from './domain.ts';
 import {
-  type Asset,
   albumAssets,
   albumWithId,
+  type Asset,
   immichServer,
 } from './immich.ts';
 import { withAlbum } from './lock.ts';

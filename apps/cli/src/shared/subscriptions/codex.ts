@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: names of Codex's events
 import { Effect, FileSystem, Path, Schema } from 'effect';
 import { OpenAiStructuredOutput } from 'effect/ai';
 import { ToolFailed } from '../errors/errors.ts';

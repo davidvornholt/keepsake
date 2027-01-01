@@ -99,7 +99,7 @@ export const MarkBar = ({
     <div className="flex min-h-12 justify-center">
       <div className="relative">
         {pencils.length === 0 ? (
-          <p className="flex min-h-12 items-center px-4 text-center text-quiet">
+          <p className="text-quiet flex min-h-12 items-center px-4 text-center">
             Once the best photos are chosen, you mark here what you want
             different.
           </p>
@@ -128,7 +128,7 @@ export const MarkBar = ({
         {/* Beside the pencils, so that they stay in the middle without it. */}
         <button
           aria-keyshortcuts="U"
-          className="type-label absolute top-0 left-full ml-1 flex min-h-12 min-w-11 items-center justify-center gap-2 px-3 text-print text-sm transition-[opacity,color] duration-150 hover:bg-raised hover:text-lamp disabled:invisible disabled:opacity-0 sm:ml-4"
+          className="type-label text-print hover:bg-raised hover:text-lamp absolute top-0 left-full ml-1 flex min-h-12 min-w-11 items-center justify-center gap-2 px-3 text-sm transition-[opacity,color] duration-150 disabled:invisible disabled:opacity-0 sm:ml-4"
           disabled={undoable === null}
           onClick={() => store.undo()}
           type="button"

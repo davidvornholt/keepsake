@@ -111,13 +111,11 @@ export const takeOutEarlier = Effect.fn('takeOutEarlier')(
     return publication.photos.flatMap((one) =>
       earlierOf(one)
         .filter((asset) => isEarlier(asset) && isThere(asset))
-        .map(
-          (asset): StillInAlbum => ({
-            photo: one.photo,
-            asset,
-            because: reasonOf(asset),
-          }),
-        ),
+        .map((asset): StillInAlbum => ({
+          photo: one.photo,
+          asset,
+          because: reasonOf(asset),
+        })),
     );
   },
   (work, open) => work.pipe(withUploads(open.files)),

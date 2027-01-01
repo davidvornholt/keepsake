@@ -60,7 +60,7 @@ const Frame = ({
       <a
         aria-current={isShown ? 'true' : undefined}
         aria-label={`Photo ${number}: ${isFront ? said.text : `behind it${why}`}`}
-        className="block outline-2 outline-transparent outline-offset-1 transition-[outline-color,opacity] duration-150 hover:opacity-100 aria-[current]:opacity-100 aria-[current]:outline-lamp data-[front=false]:opacity-55"
+        className="aria-[current]:outline-lamp block outline-2 outline-offset-1 outline-transparent transition-[outline-color,opacity] duration-150 hover:opacity-100 aria-[current]:opacity-100 data-[front=false]:opacity-55"
         data-front={isFront}
         href={hrefOfPhoto(photo.id)}
         onClick={(event) => {
@@ -85,7 +85,7 @@ const Frame = ({
       {isFront ? (
         <span
           aria-hidden="true"
-          className="type-edge absolute top-full left-1/2 mt-1 -translate-x-1/2 whitespace-nowrap text-[0.625rem] text-lamp"
+          className="type-edge text-lamp absolute top-full left-1/2 mt-1 -translate-x-1/2 text-[0.625rem] whitespace-nowrap"
         >
           {standingName(pile.front)}
         </span>
@@ -109,7 +109,7 @@ export const StackStrip = ({
     className="mx-auto flex h-[74px] w-full max-w-[46rem] items-start gap-3 px-4 pt-2"
     data-stack={pile.photos.length}
   >
-    <p className="type-edge flex h-11 shrink-0 flex-col justify-center gap-0.5 text-quiet">
+    <p className="type-edge text-quiet flex h-11 shrink-0 flex-col justify-center gap-0.5">
       <span className="text-print">
         {pile.photos.length} show <br className="sm:hidden" />
         the same
@@ -118,7 +118,7 @@ export const StackStrip = ({
         ↑ ↓ go through them
       </span>
     </p>
-    <ul className="-mt-1 -ml-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto overflow-y-hidden px-1 pt-1 pb-[18px] [scrollbar-width:none]">
+    <ul className="-mt-1 -ml-1 flex min-w-0 flex-1 [scrollbar-width:none] gap-1.5 overflow-x-auto overflow-y-hidden px-1 pt-1 pb-[18px]">
       {pile.photos.map((photo) => (
         <Frame
           isShown={photo.id === shown}

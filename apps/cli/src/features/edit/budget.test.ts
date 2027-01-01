@@ -76,7 +76,7 @@ describe('the budget of a batch edit', () => {
           return 0.5;
         }),
       });
-      // biome-ignore lint/performance/noAwaitInLoops: one step after the other
+      // eslint-disable-next-line no-await-in-loop -- one step after the other
       const withinBudget = await Effect.runPromise(
         makeBudget().pipe(Effect.provideService(Spending, spending)),
       );
@@ -85,7 +85,9 @@ describe('the budget of a batch edit', () => {
           Effect.provideService(Scheduler.Scheduler, scheduler),
         ),
       );
+      // eslint-disable-next-line no-await-in-loop -- one step after the other
       await Effect.runPromise(Fiber.await(first));
+      // eslint-disable-next-line no-await-in-loop -- one step after the other
       const second = await Effect.runPromise(
         withinBudget(Effect.void).pipe(Effect.timeoutOption('100 millis')),
       );

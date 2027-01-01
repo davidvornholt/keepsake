@@ -1,4 +1,3 @@
-// biome-ignore lint/nursery/noBunModules: keepsake runs only as a Bun binary, and flock(2) is only there through Bun's FFI.
 import { dlopen, FFIType } from 'bun:ffi';
 import {
   closeSync,
@@ -138,7 +137,9 @@ const holding =
         Effect.try({
           try: () => tryToHold(path),
           catch: (error) =>
-            new StoreFailed({ message: `Could not use ${path}: ${error}` }),
+            new StoreFailed({
+              message: `Could not use ${path}: ${String(error)}`,
+            }),
         }),
         (fd) =>
           fd === null
@@ -202,7 +203,7 @@ export const asTheOnlyServer = (path: string) =>
     Effect.try({
       try: () => tryToHold(path),
       catch: (error) =>
-        new StoreFailed({ message: `Could not use ${path}: ${error}` }),
+        new StoreFailed({ message: `Could not use ${path}: ${String(error)}` }),
     }).pipe(
       Effect.flatMap((fd) =>
         fd === null

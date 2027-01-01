@@ -52,7 +52,7 @@ export const Strip = ({
     </button>
     <div className="flex h-10 min-w-0 flex-1 items-center">{children}</div>
     <p
-      className={`type-edge tabular shrink-0 whitespace-nowrap px-1 text-quiet max-sm:absolute max-sm:top-full max-sm:right-2.5 ${isOnPhoto ? 'max-sm:hidden' : ''}`}
+      className={`type-edge tabular text-quiet shrink-0 px-1 whitespace-nowrap max-sm:absolute max-sm:top-full max-sm:right-2.5 ${isOnPhoto ? 'max-sm:hidden' : ''}`}
     >
       {place}
     </p>

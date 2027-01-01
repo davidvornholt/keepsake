@@ -37,7 +37,7 @@ const FolderRow = ({
   return (
     <li>
       <a
-        className={`group flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-raised border-t py-3 pr-2 transition-colors duration-150 hover:bg-dark ${insets[Math.min(depth, insets.length - 1)] ?? ''}`}
+        className={`group border-raised hover:bg-dark flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-t py-3 pr-2 transition-colors duration-150 ${insets[Math.min(depth, insets.length - 1)] ?? ''}`}
         data-folder={true}
         href={hrefOf(route)}
         onClick={(event) => {
@@ -51,13 +51,13 @@ const FolderRow = ({
           {isFlat && folder.within.length > 0 ? (
             <span className="text-quiet">{folder.within.join(' / ')} / </span>
           ) : null}
-          <span className="type-label break-words text-[1.0625rem] text-print group-hover:text-lamp">
+          <span className="type-label text-print group-hover:text-lamp text-[1.0625rem] break-words">
             {folder.name}
           </span>
         </span>
-        <span className="type-edge flex flex-wrap gap-x-4 gap-y-0.5 pl-2 text-quiet">
+        <span className="type-edge text-quiet flex flex-wrap gap-x-4 gap-y-0.5 pl-2">
           {folder.shoot === null ? null : (
-            <span className="flex items-center gap-1 text-pencil-blue">
+            <span className="text-pencil-blue flex items-center gap-1">
               Open its album
               <ArrowUpRight aria-hidden="true" size={12} />
             </span>
@@ -102,12 +102,12 @@ export const Folders = ({
   const years = yearsOf(folders);
   const rows = rowsOf(folders, { search, year });
   return (
-    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the arrow keys only move between the controls inside, which have their own roles
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the arrow keys only move between the controls inside, which have their own roles
     <section aria-labelledby={titleId} className="pt-8" onKeyDown={onArrows}>
-      <h2 className="type-name text-[1.375rem] text-lamp" id={titleId}>
+      <h2 className="type-name text-lamp text-[1.375rem]" id={titleId}>
         Which folder has the photos?
       </h2>
-      <p className="mt-2.5 max-w-[36rem] text-quiet">
+      <p className="text-quiet mt-2.5 max-w-[36rem]">
         Keepsake looks at every photo in it and in the folders below it, and
         chooses the best for an album. Nothing in the folder is changed.
       </p>
@@ -116,7 +116,7 @@ export const Folders = ({
           <span className="sr-only">Search folders</span>
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute top-3.5 left-3.5 text-quiet"
+            className="text-quiet pointer-events-none absolute top-3.5 left-3.5"
             size={iconSize}
           />
           <input
@@ -154,7 +154,7 @@ export const Folders = ({
           />
         ))}
       </ul>
-      <p aria-live="polite" className="border-raised border-t pt-4 text-quiet">
+      <p aria-live="polite" className="border-raised text-quiet border-t pt-4">
         {rows.length === 0 ? 'No folder is called that.' : ''}
       </p>
     </section>

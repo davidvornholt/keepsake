@@ -3,8 +3,8 @@ import {
   clamp,
   critical,
   easeInOut,
-  type Spring,
   settle,
+  type Spring,
   step,
 } from '../motion/spring.ts';
 import {

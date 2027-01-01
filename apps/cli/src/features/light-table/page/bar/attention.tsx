@@ -32,14 +32,14 @@ const AtWork = ({
   readonly onOpen: () => void;
 }) => (
   <button
-    className={`type-label flex h-10 items-center gap-2.5 whitespace-nowrap px-1 ${isAsked ? 'text-wax-yellow' : 'text-pencil-blue'}`}
+    className={`type-label flex h-10 items-center gap-2.5 px-1 whitespace-nowrap ${isAsked ? 'text-wax-yellow' : 'text-pencil-blue'}`}
     onClick={onOpen}
     type="button"
   >
     {isAsked ? null : (
       <span
         aria-hidden="true"
-        className="pencil-pulse size-2.5 rounded-full border-2 border-pencil-blue"
+        className="pencil-pulse border-pencil-blue size-2.5 rounded-full border-2"
       />
     )}
     <span>{says}</span>
@@ -62,7 +62,7 @@ export const AlbumLink = () => {
   const { album } = useShootContext().index.shoot;
   return album === null ? null : (
     <a
-      className={`${quietButton} h-10 shrink-0 whitespace-nowrap px-1`}
+      className={`${quietButton} h-10 shrink-0 px-1 whitespace-nowrap`}
       href={album.url}
       rel="noreferrer"
       target="_blank"

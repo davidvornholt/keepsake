@@ -38,11 +38,10 @@ export const callerOf =
   ([command = '', ...first]: ReadonlyArray<string>) =>
   (args: ReadonlyArray<string>) =>
     runTool(command, [...first, ...args]).pipe(
-      Effect.map(
-        ({ exitCode, stdout, stderr }): Called =>
-          exitCode === 0
-            ? { kind: 'done', output: new TextDecoder().decode(stdout) }
-            : { kind: 'failed', ...failureIn(stderr) },
+      Effect.map(({ exitCode, stdout, stderr }): Called =>
+        exitCode === 0
+          ? { kind: 'done', output: new TextDecoder().decode(stdout) }
+          : { kind: 'failed', ...failureIn(stderr) },
       ),
       Effect.catchTag('ToolFailed', ({ message }) =>
         Effect.succeed<Called>({ kind: 'failed', tag: 'ToolFailed', message }),

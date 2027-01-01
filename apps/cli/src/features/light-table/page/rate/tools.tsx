@@ -41,7 +41,7 @@ export const RateHead = ({
     </button>
     <h1
       aria-live="polite"
-      className="type-name min-w-0 flex-1 px-2 text-[1.0625rem] text-lamp shadow-none outline-none max-sm:order-last max-sm:basis-full max-sm:px-3 max-sm:pb-2.5"
+      className="type-name text-lamp min-w-0 flex-1 px-2 text-[1.0625rem] shadow-none outline-none max-sm:order-last max-sm:basis-full max-sm:px-3 max-sm:pb-2.5"
       id={questionId}
       ref={questionRef}
       tabIndex={-1}
@@ -59,7 +59,7 @@ export const RateHead = ({
       <span className="max-sm:sr-only">The moment before</span>
       <Key>Backspace</Key>
     </button>
-    <p className="type-edge tabular flex shrink-0 items-center gap-3 px-2 text-quiet">
+    <p className="type-edge tabular text-quiet flex shrink-0 items-center gap-3 px-2">
       <Meter
         className="w-20 sm:w-28"
         label={`${rated} of ${total} rated`}

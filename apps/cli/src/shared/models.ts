@@ -225,10 +225,7 @@ const apiLayer = (provider: Provider, model: string) =>
       return OpenAiLanguageModel.layer({
         model,
         config:
-          limit === undefined
-            ? undefined
-            : // biome-ignore lint/style/useNamingConvention: the API's name
-              { max_completion_tokens: limit },
+          limit === undefined ? undefined : { max_completion_tokens: limit },
       }).pipe(
         Layer.provide(
           OpenAiClient.layer({

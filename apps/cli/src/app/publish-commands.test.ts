@@ -27,10 +27,10 @@ describe('keepsake publish', () => {
       outdated: [],
     });
     expect(fakeTools.uploads).toHaveLength(6);
-    const stacks = fakeTools.runs.filter(
+    const stacked = fakeTools.runs.find(
       ({ command, args }) => command === 'photos' && args[0] === 'stacks',
     );
-    expect(stacks[0]?.args).toEqual(['stacks', 'create', 'asset-1', 'asset-2']);
+    expect(stacked?.args).toEqual(['stacks', 'create', 'asset-1', 'asset-2']);
     const again = await runOk('publish', 'lisbon');
     expect(again).toMatchObject({ published: 0, alreadyThere: 3 });
     expect(fakeTools.uploads).toHaveLength(6);

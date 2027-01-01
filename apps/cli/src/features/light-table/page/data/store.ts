@@ -85,7 +85,7 @@ const marking = (core: Core) => {
       id,
       sending.then((mark) => mark?.id ?? null),
     );
-    sending.then((mark) => {
+    void sending.then((mark) => {
       if (mark !== null) {
         core.setMarks((marks) => withSaved(marks, id, mark));
         core.setUndos(renamed(core.undos(), id, mark));
@@ -276,20 +276,20 @@ const listening = (core: Core) => {
   const onChanged = ({ revision, ...now }: Changed) => {
     core.hear(now);
     if (!core.isBusy() && revision !== core.get().index?.shoot.revision) {
-      core.load();
+      void core.load();
     }
   };
   const onConnection = (isConnected: boolean) => {
     const wasLost = !core.get().isConnected;
     core.set({ isConnected });
     if (isConnected && wasLost) {
-      core.load();
+      void core.load();
     }
   };
   return {
     start: () => {
       core.rest(false);
-      core.load();
+      void core.load();
       stop = listenTo(core.name, { onChanged, onConnection });
     },
     stop: () => {

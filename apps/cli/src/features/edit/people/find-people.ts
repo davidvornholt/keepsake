@@ -50,17 +50,13 @@ export const findPeople = Effect.fn('findPeople')(function* (
     },
     ({ people }) =>
       people
-        .map(
-          ({ face, outline }): Person => ({
-            face: tidyBox(face),
-            outline: outline.map(
-              ({ x, y }): Point => ({
-                x: clamp(x, photo.left, photo.right),
-                y: clamp(y, photo.top, photo.bottom),
-              }),
-            ),
-          }),
-        )
+        .map(({ face, outline }): Person => ({
+          face: tidyBox(face),
+          outline: outline.map(({ x, y }): Point => ({
+            x: clamp(x, photo.left, photo.right),
+            y: clamp(y, photo.top, photo.bottom),
+          })),
+        }))
         .filter(
           ({ face, outline }) =>
             coverage(face) > 0 && outline.length >= fewestPoints,

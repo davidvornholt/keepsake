@@ -40,7 +40,7 @@ const DayButton = ({
     type="button"
   >
     <span
-      className={`type-label truncate text-[0.75rem] transition-colors duration-150 group-hover/day:text-lamp ${
+      className={`type-label group-hover/day:text-lamp truncate text-[0.75rem] transition-colors duration-150 ${
         isOnly ? 'text-lamp' : 'text-quiet'
       }`}
     >

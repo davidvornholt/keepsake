@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: names of environment variables
 import { Effect, Schema } from 'effect';
 import { NotSignedIn } from '../errors/errors.ts';
 import { runTool } from '../tools.ts';

@@ -94,7 +94,7 @@ export const Compare = ({
       aria-label="Camera and edit side by side"
       aria-pressed={isWiping}
       // Where there is a keyboard, the button is wide enough for its key.
-      className={`${iconButton} pointer-fine:w-auto pointer-fine:grid-flow-col pointer-fine:gap-1.5 pointer-fine:px-2.5 aria-pressed:text-lamp`}
+      className={`${iconButton} aria-pressed:text-lamp pointer-fine:w-auto pointer-fine:grid-flow-col pointer-fine:gap-1.5 pointer-fine:px-2.5`}
       onClick={() => onWipe(!isWiping)}
       title="Camera and edit side by side (W)"
       type="button"

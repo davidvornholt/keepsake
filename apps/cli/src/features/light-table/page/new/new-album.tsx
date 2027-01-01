@@ -23,7 +23,7 @@ const steps = ['Folder', 'About it', 'Keepsake chooses'] as const;
 const Steps = ({ at }: { readonly at: number }) => (
   <ol
     aria-label="Steps"
-    className="type-edge ml-auto flex flex-wrap justify-end gap-x-4 gap-y-1 text-quiet"
+    className="type-edge text-quiet ml-auto flex flex-wrap justify-end gap-x-4 gap-y-1"
   >
     {steps.map((step, index) => (
       <li
@@ -46,7 +46,7 @@ const Said = ({
   readonly children?: ReactNode;
 }) => (
   <div className="max-w-[36rem] pt-10">
-    <h2 className="type-name text-[1.375rem] text-lamp">{title}</h2>
+    <h2 className="type-name text-lamp text-[1.375rem]">{title}</h2>
     {children}
   </div>
 );
@@ -58,7 +58,7 @@ const bodyOf = (
   if (!canAdd) {
     return (
       <Said title="Keepsake wasn’t told where your photos are.">
-        <p className="mt-3 text-quiet">
+        <p className="text-quiet mt-3">
           So it can’t make an album from this page. Start it again with the
           folders your photos are in, and they are listed here.
         </p>
@@ -68,7 +68,7 @@ const bodyOf = (
   if (folders.length === 0) {
     return (
       <Said title="No photos were found.">
-        <p className="mt-3 text-quiet">
+        <p className="text-quiet mt-3">
           None of the folders keepsake was told of has photos in it. A drive
           that isn’t connected can be why.
         </p>
@@ -117,18 +117,18 @@ export const NewAlbum = ({ folder }: { readonly folder: string | null }) => {
           >
             <ChevronLeft aria-hidden="true" size={iconSize} />
           </button>
-          <h1 className="type-name text-[1.0625rem] text-lamp">New album</h1>
+          <h1 className="type-name text-lamp text-[1.0625rem]">New album</h1>
           <Steps at={folder === null ? 0 : 1} />
         </header>
         <div className="px-2 sm:px-3">
           {loaded.status === 'loading' ? (
-            <p className="type-edge late-arrival pt-10 text-quiet">
+            <p className="type-edge late-arrival text-quiet pt-10">
               Looking for your folders
             </p>
           ) : null}
           {loaded.status === 'failed' ? (
             <Said title="Keepsake doesn’t answer.">
-              <p className="mt-3 text-quiet">{loaded.problem}</p>
+              <p className="text-quiet mt-3">{loaded.problem}</p>
               <button
                 className={`${sideButton} mt-6`}
                 onClick={retry}

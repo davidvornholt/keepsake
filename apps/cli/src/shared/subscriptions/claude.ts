@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: names of Claude Code's events
 import { Effect, Schema } from 'effect';
 import { AnthropicStructuredOutput } from 'effect/ai';
 import { ToolFailed } from '../errors/errors.ts';

@@ -16,8 +16,8 @@ import { useLingering } from '../ui/use-lingering.ts';
 import { useTitle } from '../ui/use-title.ts';
 import { CarryingStatus } from './carrying-status.tsx';
 import { HandOverFoot } from './hand-over-foot.tsx';
-import { type Editor, type Ledger, ledgerOf, staggerOf } from './ledger.ts';
 import { LedgerRow } from './ledger-row.tsx';
+import { type Editor, type Ledger, ledgerOf, staggerOf } from './ledger.ts';
 import { ModelChoice } from './model-choice.tsx';
 import { useFlip } from './use-flip.ts';
 import { useLights } from './use-lights.ts';
@@ -158,9 +158,10 @@ const workOf = (ledger: Ledger, chosen: number): string => {
   if (owed === 0) {
     return `${chosen === 1 ? 'It is' : 'They are'} edited already, so keepsake only puts ${them} into ${into}, which costs nothing.`;
   }
+  const all = chosen === 1 ? 'it' : 'each one';
   const which =
     owed >= chosen
-      ? `${chosen === 1 ? 'it' : 'each one'}`
+      ? all
       : `the ${count(owed, 'photo')} that ${owed === 1 ? 'isn’t' : 'aren’t'} edited yet`;
   return `Keepsake edits ${which} and puts ${them} into ${into}.`;
 };
@@ -169,13 +170,13 @@ const workOf = (ledger: Ledger, chosen: number): string => {
 const Order = ({ ledger }: { readonly ledger: Ledger }) => {
   const chosen = ledger.picked;
   return (
-    <div className="max-w-[36rem] pb-5 text-print">
+    <div className="text-print max-w-[36rem] pb-5">
       <p>
         {count(chosen, 'photo')} {chosen === 1 ? 'is' : 'are'} chosen
         {ledger.isFirst ? '' : ' and not in the album yet'}.{' '}
         {workOf(ledger, chosen)}
       </p>
-      <p className="mt-2 text-quiet">
+      <p className="text-quiet mt-2">
         Nothing is edited and nothing is spent until you press the button below,
         and never more than it says.
         {ledger.isFirst
@@ -201,7 +202,7 @@ const Lists = ({
       {ledger.open.length === 0 ? null : (
         <section aria-label="To hand over">
           {both || ledger.ordersAlbum ? (
-            <h2 className="type-edge pt-1 pb-2 text-quiet">
+            <h2 className="type-edge text-quiet pt-1 pb-2">
               {ledger.ordersAlbum
                 ? 'Your wishes for the edits'
                 : 'To hand over'}
@@ -228,7 +229,7 @@ const Lists = ({
       {ledger.waiting.length === 0 ? null : (
         <section aria-label="Handed over">
           {both ? (
-            <h2 className="type-edge pt-6 pb-2 text-pencil-blue">
+            <h2 className="type-edge text-pencil-blue pt-6 pb-2">
               Handed over
             </h2>
           ) : null}
@@ -354,17 +355,17 @@ const Sheet = ({
   return (
     <section
       aria-labelledby={titleId}
-      className="absolute inset-0 z-30 flex justify-center outline-none transition-[opacity,transform] duration-300 ease-out data-[leaving=true]:pointer-events-none data-[shown=false]:translate-y-5 data-[shown=false]:opacity-0 data-[leaving=true]:duration-[220ms] motion-reduce:translate-y-0 motion-reduce:transition-none sm:py-4"
+      className="absolute inset-0 z-30 flex justify-center transition-[opacity,transform] duration-300 ease-out outline-none data-[leaving=true]:pointer-events-none data-[leaving=true]:duration-[220ms] data-[shown=false]:translate-y-5 data-[shown=false]:opacity-0 motion-reduce:translate-y-0 motion-reduce:transition-none sm:py-4"
       data-leaving={isLeaving}
       data-shown={isShown && !isLeaving}
       inert={isLeaving}
       ref={viewRef}
       tabIndex={-1}
     >
-      <div className="flex max-h-full w-full max-w-[46rem] flex-col self-start bg-sheet shadow-[0_18px_60px_var(--color-shade)] max-sm:min-h-full">
+      <div className="bg-sheet flex max-h-full w-full max-w-[46rem] flex-col self-start shadow-[0_18px_60px_var(--color-shade)] max-sm:min-h-full">
         <header className="flex shrink-0 items-start gap-2 px-3 pt-3 pb-4 sm:px-5">
           <div className="min-w-0 flex-1 pt-1.5 pl-2">
-            <h1 className="type-name text-[1.375rem] text-lamp" id={titleId}>
+            <h1 className="type-name text-lamp text-[1.375rem]" id={titleId}>
               {title}
             </h1>
             <div aria-live="polite" className="mt-3 empty:hidden">
@@ -399,7 +400,7 @@ const Sheet = ({
           {ledger.open.length + ledger.waiting.length === 0 &&
           !ledger.ordersAlbum &&
           index.shoot.ordered === null ? (
-            <p className="max-w-[36rem] text-print">
+            <p className="text-print max-w-[36rem]">
               No photo carries a mark. Mark what should change with{' '}
               <Named letter="C" says="Change" />, and keepsake edits it.{' '}
               <span className="text-quiet">

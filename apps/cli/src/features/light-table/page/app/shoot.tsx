@@ -53,7 +53,7 @@ const Waiting = ({
             Keepsake doesn’t answer.
           </h1>
           {problem === null ? null : (
-            <p className="mt-2 text-quiet">{problem}</p>
+            <p className="text-quiet mt-2">{problem}</p>
           )}
           <button
             className={`${sideButton} mt-6`}
@@ -72,8 +72,8 @@ const Waiting = ({
   }
   return (
     <main aria-busy="true" className="relative h-full overflow-hidden">
-      <div className="paper-waits absolute inset-x-1.5 top-36 bottom-0 bg-sheet shadow-[0_3px_9px_var(--color-shade)] sm:inset-x-[22px] sm:top-[118px]">
-        <p className="type-edge late-arrival px-2.5 pt-[7px] text-quiet">
+      <div className="paper-waits bg-sheet absolute inset-x-1.5 top-36 bottom-0 shadow-[0_3px_9px_var(--color-shade)] sm:inset-x-[22px] sm:top-[118px]">
+        <p className="type-edge late-arrival text-quiet px-2.5 pt-[7px]">
           Laying out the photos
         </p>
       </div>

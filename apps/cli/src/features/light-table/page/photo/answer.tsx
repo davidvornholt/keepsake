@@ -30,13 +30,13 @@ const Saying = ({
 }) => (
   <div className="grid min-w-0 grow basis-full grid-cols-[auto_1fr] items-baseline gap-x-3 sm:basis-0">
     {label === null ? null : (
-      <p className="type-edge col-start-2 mb-0.5 text-quiet">{label}</p>
+      <p className="type-edge text-quiet col-start-2 mb-0.5">{label}</p>
     )}
     <span
       aria-hidden="true"
       className={`col-start-1 size-2 rounded-full ${dot}`}
     />
-    <p className="text-pretty text-[0.9375rem] text-pencil-blue leading-snug">
+    <p className="text-pencil-blue text-[0.9375rem] leading-snug text-pretty">
       {children}
     </p>
   </div>
@@ -103,12 +103,12 @@ const Stopped = ({
 }) => (
   <>
     <div className="grid min-w-0 grow basis-full grid-cols-[auto_1fr] items-baseline gap-x-3 sm:basis-0">
-      <p className="type-edge col-start-2 mb-0.5 text-quiet">Waits for you</p>
+      <p className="type-edge text-quiet col-start-2 mb-0.5">Waits for you</p>
       <span
         aria-hidden="true"
-        className="col-start-1 size-2 rounded-full border-2 border-wax-yellow"
+        className="border-wax-yellow col-start-1 size-2 rounded-full border-2"
       />
-      <p className="text-pretty text-[0.9375rem] text-wax-yellow leading-snug">
+      <p className="text-wax-yellow text-[0.9375rem] leading-snug text-pretty">
         {word.carrying.stopped.reason}
       </p>
     </div>
@@ -143,7 +143,7 @@ const Mine = ({
         shape={look.shape}
       />
       <span className="min-w-0 flex-1">
-        <span className="type-edge block text-quiet">
+        <span className="type-edge text-quiet block">
           {look.said}, not handed over yet
         </span>
         <span
@@ -157,7 +157,7 @@ const Mine = ({
   const shape = 'flex min-w-0 flex-1 items-center gap-3 text-left';
   return (
     <button
-      className={`${shape} py-1.5 hover:bg-raised`}
+      className={`${shape} hover:bg-raised py-1.5`}
       onClick={onEdit}
       title="Change the words"
       type="button"
