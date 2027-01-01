@@ -27,7 +27,8 @@ import { shownIn } from './describe.ts';
 import { keepEarlier } from './earlier.ts';
 import { finish } from './finish.ts';
 import { ImageModel } from './image-model.ts';
-import { keptOnFace, removalsOnFaces } from './keep-originals.ts';
+import { keptOnFace } from './keep-originals.ts';
+import { keptPeople, NotPossible } from './people/not-possible.ts';
 import { sentence } from './prompt.ts';
 import { besideFinished, movedIn } from './start-over.ts';
 import { bothWishes, emptied } from './wishes.ts';
@@ -137,10 +138,26 @@ const begin = Effect.fn('begin')(function* ({ files, wish, areas }: ToChange) {
   yield* writeJson(Models, modelsFile, models);
 });
 
+/** What wasn't done, each with why. */
+const because = (
+  whats: ReadonlyArray<string>,
+  why: string,
+): ReadonlyArray<string> =>
+  whats.map((what) => `${sentence(what)} ${sentence(why)}`);
+
+/** What of the wishes a photo was edited with before can't be done. */
+const notPossibleBefore = (files: EditFiles) =>
+  Effect.map(
+    readJson(NotPossible, files.notPossible),
+    Option.getOrElse((): typeof NotPossible.Type => []),
+  );
+
 /** Changes single places of a finished photo. */
 const changePlaces = Effect.fn('changePlaces')(function* (
   { job, former, files, wish, areas }: ToChange,
   places: ReadonlyArray<Place>,
+  /** What of the wish can't be done at all. */
+  notPossible: ReadonlyArray<string>,
 ) {
   const image = yield* ImageModel;
   const { file, description, attempts, left } = yield* askReviewer(
@@ -152,11 +169,14 @@ const changePlaces = Effect.fn('changePlaces')(function* (
       areas: areas.length === 0 ? null : areas,
     }),
   );
-  const notDone = left.map(({ place, problem }) =>
-    [...place.what, ...(problem === null ? [] : [problem])]
-      .map(sentence)
-      .join(' '),
-  );
+  const notDone = [
+    ...left.map(({ place, problem }) =>
+      [...place.what, ...(problem === null ? [] : [problem])]
+        .map(sentence)
+        .join(' '),
+    ),
+    ...because(notPossible, keptPeople),
+  ];
   if (file === null) {
     return { record: former, notDone } satisfies Edited;
   }
@@ -185,20 +205,13 @@ const changePlaces = Effect.fn('changePlaces')(function* (
   };
   const { record: recordFile, wish: wishFile } = job.files;
   yield* writeJson(EditRecord, recordFile, record);
+  const before = yield* notPossibleBefore(job.files);
+  yield* writeJson(NotPossible, job.files.notPossible, [
+    ...new Set([...before, ...notPossible]),
+  ]);
   yield* writeWish(wishFile, bothWishes(yield* wishIn(wishFile), wish));
   return { record, notDone } satisfies Edited;
 });
-
-/** What was to be removed and stays in an edit, since it is on a face. */
-const keptOnFaces = ({
-  best,
-  prepared,
-}: Effect.Success<ReturnType<typeof bestEdit>>): ReadonlyArray<string> =>
-  best === null
-    ? []
-    : removalsOnFaces(prepared.originals, prepared.removed).map(
-        (what) => `${sentence(what)} ${sentence(keptOnFace)}`,
-      );
 
 /**
  * Edits all of a photo anew. The edit it has stays until that is better, and
@@ -206,14 +219,23 @@ const keptOnFaces = ({
  */
 const changeAll = Effect.fn('changeAll')(function* (
   { job, former, files, wish, anew }: ToChange,
-  /** What the marks show of what is to come back, for this edit only. */
-  back: ReadonlyArray<string> = [],
+  {
+    back,
+    notPossible,
+  }: {
+    /** What the marks show of what is to come back, for this edit only. */
+    readonly back: ReadonlyArray<string>;
+    /** What of this wish can't be done, as far as that is known. */
+    readonly notPossible: ReadonlyArray<string>;
+  },
 ) {
   const { crop, input, wish: wishFile } = job.files;
   const wanted = bothWishes(yield* wishIn(wishFile), wish);
   yield* writeWish(files.wish, wanted);
+  const before = yield* notPossibleBefore(job.files);
   const staged: Job = {
     ...job,
+    notPossible: [...new Set([...before, ...notPossible])],
     wish:
       back.length === 0
         ? wanted
@@ -221,11 +243,23 @@ const changeAll = Effect.fn('changeAll')(function* (
     files: { ...files, crop, input, final: files.newFinal },
   };
   const made = yield* bestEdit(staged);
+  // The user was told about the earlier wishes when they were carried out, and
+  // is told again only about what they ask for again. `onFaces` is left out, as
+  // it doesn't say which wish it is from, and what this one wants to have taken
+  // off a face is in `notPossible`.
+  const notDone = because(
+    made.prepared.peopleStay.filter(
+      (what) => notPossible.includes(what) || !before.includes(what),
+    ),
+    keptPeople,
+  );
   if (made.best === null) {
-    return { record: former, notDone: [made.notes] } satisfies Edited;
+    return {
+      record: former,
+      notDone: [made.notes, ...notDone],
+    } satisfies Edited;
   }
   const record = yield* writeEdit(staged, made);
-  const notDone = keptOnFaces(made);
   // Moved in as well, so that a move that stopped and that the next run
   // finishes counts as a done change instead of being made again.
   yield* noteProgress(files, anew, notDone);
@@ -251,19 +285,24 @@ const change = Effect.fn('change')(function* (toChange: ToChange) {
     ),
   );
   const { everywhere, places } = inMarked(found, areas);
+  const { notPossible } = found;
   if (!everywhere && places.length === 0) {
+    const other = notPossible.length === 0 ? '' : ' else';
     const nothing =
       areas.length === 0
-        ? 'The photo shows nothing that the wish is about.'
-        : 'Nothing that the wish is about can change inside the marked places alone.';
-    return { record: toChange.former, notDone: [nothing] } satisfies Edited;
+        ? `The photo shows nothing${other} that the wish is about.`
+        : `Nothing${other} that the wish is about can change inside the marked places alone.`;
+    return {
+      record: former,
+      notDone: [...because(notPossible, keptPeople), nothing],
+    } satisfies Edited;
   }
   return everywhere
-    ? yield* changeAll(
-        toChange,
-        found.bringsBack ? markedRemovals(removed, areas) : [],
-      )
-    : yield* changePlaces(toChange, places);
+    ? yield* changeAll(toChange, {
+        back: found.bringsBack ? markedRemovals(removed, areas) : [],
+        notPossible,
+      })
+    : yield* changePlaces(toChange, places, notPossible);
 });
 
 /**
@@ -289,6 +328,7 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
     },
     description: pick.description,
     wish: wanted,
+    notPossible: [],
     versions: options.versions,
   });
   const { wish, areas, again } = options;
@@ -343,7 +383,16 @@ export const editPhoto = Effect.fn('editPhoto')(function* (
   if (isBeside) {
     yield* movedIn(open, photo.id, 'startOver');
   }
-  const left = keptOnFaces(made);
+  const { onFaces, peopleStay } = made.prepared;
+  const stays = [
+    ...because(onFaces, keptOnFace),
+    ...because(peopleStay, keptPeople),
+  ];
+  // Where the camera's own picture was kept, its record says why. That comes
+  // first here, as the page shows either the record or what wasn't done.
+  const isWorthSaying = job.wish !== null && stays.length > 0;
+  const kept = isWorthSaying ? [made.notes, ...stays] : [];
+  const left = made.best === null ? kept : stays;
   yield* noted(left);
   return { record, notDone: left } satisfies Edited;
 });

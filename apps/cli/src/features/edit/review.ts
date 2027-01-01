@@ -73,6 +73,8 @@ type Shown = {
   readonly signs: ReadonlyArray<Sign>;
   readonly removed: ReadonlyArray<string>;
   readonly wish: string | null;
+  /** What of that can't be done. */
+  readonly notPossible: ReadonlyArray<string>;
 };
 
 /** What to know about the signs of versions. */
@@ -148,7 +150,7 @@ export const review = Effect.fn('review')(function* (
         ...edited.flat(),
         ...aboutSigns(shown.signs),
         ...aboutRemoved(shown.removed),
-        ...aboutWish(shown.wish),
+        ...aboutWish(shown.wish, shown.notPossible),
         ...aboutBeyond(shown.crop),
         question(files.versions.length),
       ],

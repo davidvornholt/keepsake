@@ -13,10 +13,11 @@ import { finish } from './finish.ts';
 import { flawless } from './flawless.ts';
 import { exactFrame, outOf } from './geometry.ts';
 import { ImageModel } from './image-model.ts';
-import { carriedOut, removedFrom } from './keep-originals.ts';
+import { removedFrom } from './keep-originals.ts';
 import { pictureVersions } from './padded.ts';
 import {
   cameraQuality,
+  notPossibleIn,
   type Prepared,
   prepared as preparedOf,
   type ToPrepare,
@@ -39,9 +40,10 @@ type Attempt = {
 
 const versionsFor = Effect.fn('versionsFor')(function* (
   { files, open, photo, pick, versions, wish }: Job,
-  { crop, size, removed, description }: Prepared,
+  prepared: Prepared,
   { number, problems }: Attempt,
 ) {
+  const { crop, size, removed, description } = prepared;
   const { timid } = yield* ImageModel;
   return yield* pictureVersions(
     files,
@@ -55,8 +57,9 @@ const versionsFor = Effect.fn('versionsFor')(function* (
           photo,
           pick: { ...pick, description },
           crop: outOf(shown, crop.box),
-          removed,
+          removed: removed.map(({ what }) => what),
           wish,
+          notPossible: notPossibleIn(prepared),
           problems,
           timid,
         }),
@@ -87,7 +90,14 @@ const attempt = Effect.fn('attempt')(function* (
     files.review(which.number),
     review(
       description,
-      { crop: crop.box, subject: crop.subject, removed, wish, ...originals },
+      {
+        crop: crop.box,
+        subject: crop.subject,
+        removed: removed.map(({ what }) => what),
+        wish,
+        notPossible: notPossibleIn(prepared),
+        ...originals,
+      },
       {
         original: files.input,
         versions: versions.map(({ version }) => version),
@@ -155,7 +165,7 @@ export const captionOf = (
 export const writeEdit = Effect.fn('writeEdit')(function* (
   job: Job,
   {
-    prepared: { crop, size, description, removed, originals },
+    prepared: { crop, size, description, removed },
     best,
     notes,
     attempts,
@@ -163,19 +173,16 @@ export const writeEdit = Effect.fn('writeEdit')(function* (
 ) {
   const { files } = job;
   const image = yield* ImageModel;
-  // The camera's own picture still shows all that was to be removed, and a
-  // version what was on a face.
-  const gone =
-    best === null ? [] : carriedOut(originals, removed).map(({ what }) => what);
+  // The camera's own picture still shows all that was to be removed.
   const shown =
-    gone.length === removed.length
+    best !== null || removed.length === 0
       ? description
       : yield* askReviewer(
           shownIn(
             job.open.shoot,
             files,
             { file: files.input, frame: crop.box },
-            gone,
+            [],
           ),
         );
   const caption = captionOf(job, shown, best !== null);
@@ -213,7 +220,7 @@ export const writeEdit = Effect.fn('writeEdit')(function* (
         ? []
         : yield* removedFrom(
             { original: files.input, edit: best },
-            { crop: crop.box, removals: carriedOut(originals, removed) },
+            { crop: crop.box, removals: removed },
           ),
   };
   yield* writeJson(EditRecord, files.record, record);

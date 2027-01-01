@@ -99,6 +99,7 @@ describe('the caption of a finished photo', () => {
     fakeModels.answers.places = {
       everywhere: false,
       bringsBack: false,
+      notPossible: [],
       places: [{ part: 0, what: boat, isRemoval: false, box }],
     };
     fakeModels.answers.choices = {
@@ -123,6 +124,7 @@ describe('the caption of a finished photo', () => {
     fakeModels.answers.places = {
       everywhere: false,
       bringsBack: false,
+      notPossible: [],
       places: [{ part: 0, what: chair, isRemoval: true, box }],
     };
     fakeModels.answers.choices = {

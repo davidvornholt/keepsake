@@ -28,12 +28,12 @@ describe('the model that looks after the edits', () => {
     expect(models).toEqual([
       ['crops', azure],
       ['removals', openai],
-      ['description', openai],
       ['people', openai],
       ['everyone', openai],
       ['animals', openai],
       ['signs', openai],
       ['textures', openai],
+      ['description', openai],
       ['assessment', openai],
       ['faults', openai],
     ]);

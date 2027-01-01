@@ -41,6 +41,7 @@ const wanted = {
   crop: wholePicture,
   removed: [],
   wish: null,
+  notPossible: [],
   problems: null,
   timid: false,
 };

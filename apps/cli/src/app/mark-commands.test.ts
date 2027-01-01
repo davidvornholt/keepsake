@@ -153,6 +153,7 @@ describe('keepsake edit --mark', () => {
     fakeModels.answers.places = {
       everywhere: false,
       bringsBack: false,
+      notPossible: [],
       places: [{ part: 0, what: 'Remove the chair', isRemoval: true, box }],
     };
     fakeModels.answers.choices = {

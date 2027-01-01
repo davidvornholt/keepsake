@@ -103,11 +103,20 @@ export const keepingFirst =
   'Keeping the subject, someone who is with the people the photo was taken of, and what tells the place, such as a landmark, a sight or a distinctive mast or tower that stands there for good, comes before this list.';
 
 /** What to know about versions made as the user wanted. */
-export const aboutWish = (wish: string | null): ReadonlyArray<string> =>
+export const aboutWish = (
+  wish: string | null,
+  /** What of it can't be done. */
+  notPossible: ReadonlyArray<string>,
+): ReadonlyArray<string> =>
   wish === null
     ? []
     : [
         `Whoever took the photo wanted this, so it is no fault, but it is one when it wasn’t done: “${wish}”`,
+        ...(notPossible.length === 0
+          ? []
+          : [
+              `This part of it isn’t possible, since the people were put back from the original. It is no fault that it wasn’t done, nor that they look as they do in the original there:\n${listed(notPossible)}`,
+            ]),
       ];
 
 /** What to know about versions something was removed from. */

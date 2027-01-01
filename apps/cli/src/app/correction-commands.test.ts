@@ -57,6 +57,7 @@ const editB = async () => {
   fakeModels.answers.places = {
     everywhere: false,
     bringsBack: false,
+    notPossible: [],
     places: [place(chair, 0.1)],
   };
   fakeModels.answers.choices = { places: [choice(1, 1)] };
@@ -110,6 +111,7 @@ describe('keepsake edit, with a wish for places of a finished photo', () => {
     fakeModels.answers.places = {
       everywhere: false,
       bringsBack: false,
+      notPossible: [],
       places: [place(chair, 0.1), place(boat, 0.6)],
     };
     fakeModels.answers.choices = () => ({
@@ -136,6 +138,7 @@ describe('keepsake edit, with a wish for places of a finished photo', () => {
     fakeModels.answers.places = {
       everywhere: false,
       bringsBack: false,
+      notPossible: [],
       places: [place(chair, 0.1), place(boat, 0.6)],
     };
     fakeModels.answers.choices = () => ({
@@ -172,6 +175,7 @@ describe('keepsake edit, with a wish that is more or less than that', () => {
     fakeModels.answers.places = {
       everywhere: false,
       bringsBack: false,
+      notPossible: [],
       places: [],
     };
     const result = await editLisbon('B', '--wish', 'No chair');
@@ -206,6 +210,7 @@ describe('keepsake edit, with a wish that is more or less than that', () => {
     fakeModels.answers.places = {
       everywhere: true,
       bringsBack: false,
+      notPossible: [],
       places: [place(chair, 0.1)],
     };
     fakeModels.answers.assessment = {
@@ -237,7 +242,12 @@ describe('keepsake edit, with a wish that is more or less than that', () => {
 });
 
 describe('keepsake edit, with a wish about all of a photo that stops', () => {
-  const everywhere = { everywhere: true, bringsBack: false, places: [] };
+  const everywhere = {
+    everywhere: true,
+    bringsBack: false,
+    notPossible: [],
+    places: [],
+  };
 
   it('keeps the finished photo when a change to all of it stops before its record is written, and goes on without paying again', async () => {
     await editB();

@@ -63,10 +63,13 @@ export const inspect = Effect.fn('inspect')(function* (
     crop,
     removed,
     wish,
+    notPossible,
   }: {
     readonly crop: Box;
     readonly removed: ReadonlyArray<string>;
     readonly wish: string | null;
+    /** What of that can't be done. */
+    readonly notPossible: ReadonlyArray<string>;
   },
 ) {
   const size = yield* sizeOf(files.version);
@@ -94,7 +97,7 @@ export const inspect = Effect.fn('inspect')(function* (
         yield* rendered(files.version, { longSide: wholeSide }),
         ...closeUps.flat(),
         ...aboutRemoved(removed),
-        ...aboutWish(wish),
+        ...aboutWish(wish, notPossible),
         ...aboutBeyond(crop),
         question,
       ],

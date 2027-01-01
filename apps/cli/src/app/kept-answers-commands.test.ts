@@ -78,6 +78,7 @@ describe('keepsake edit, after a question of several failed', () => {
     fakeModels.answers.places = {
       everywhere: false,
       bringsBack: false,
+      notPossible: [],
       // Too many for one question.
       places: Array.from({ length: 5 }, (_, index) => ({
         part: 0,
