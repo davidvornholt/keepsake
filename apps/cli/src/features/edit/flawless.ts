@@ -5,7 +5,7 @@ import { atomically } from '../../shared/store.ts';
 import { answered } from '../../shared/vision.ts';
 import { Fault, inspect } from './inspect.ts';
 import { keepOriginals, type Originals } from './keep-originals.ts';
-import { type Prepared, remembered } from './prepare.ts';
+import { notPossibleIn, type Prepared, remembered } from './prepare.ts';
 
 const Inspection = Schema.Struct({
   found: Schema.Array(Fault),
@@ -69,7 +69,12 @@ const inspection = (
   wish: string | null,
 ) =>
   Effect.gen(function* () {
-    const about = { crop: prepared.crop.box, removed: prepared.removed, wish };
+    const about = {
+      crop: prepared.crop.box,
+      removed: prepared.removed.map(({ what }) => what),
+      wish,
+      notPossible: notPossibleIn(prepared),
+    };
     const mended = files.versionMended(checked.number);
     const inspected = (version: string, round: number) =>
       answered(

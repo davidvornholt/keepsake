@@ -7,7 +7,7 @@ import {
   shootFile,
   tearDown,
 } from './command-fixtures.ts';
-import { fakeModels } from './fake-models.ts';
+import { assessment, fakeModels } from './fake-models.ts';
 import { shootOf, whileServing } from './light-table-fixtures.ts';
 
 beforeEach(() => setUp(spyOn));
@@ -71,6 +71,7 @@ describe('keepsake edit, removing what is on a face', () => {
     fakeModels.answers.places = {
       everywhere: false,
       bringsBack: false,
+      notPossible: [],
       places: [
         { part: 0, what: sticker, isRemoval: true, box: onCheek },
         { part: 0, what: chair, isRemoval: true, box: beside },
@@ -109,11 +110,105 @@ describe('keepsake edit, removing what is on a face', () => {
     expect(notDone).toHaveLength(1);
     expect(notDone.every(isAboutSticker)).toBe(true);
     expect(notDone[0]).toContain('face');
+    // No version is asked for it, nor turned down because it is still there.
+    const prompt = fakeModels.edits[0]?.prompt ?? '';
+    expect(prompt).toContain(`- ${chair}`);
+    expect(prompt).toContain(`stay as they are:\n- ${sticker}`);
+    for (const name of ['assessment', 'faults'] as const) {
+      expect(asked(name)[0]?.texts.join(' ')).toContain(
+        `isn’t possible, since the people were put back from the original. It is no fault that it wasn’t done, nor that they look as they do in the original there:\n- ${sticker}`,
+      );
+    }
     // Neither the page nor a change counts it as taken out.
     expect(await removedOnPage()).toEqual([{ what: chair, box: beside }]);
     await editLisbon('B', '--wish', 'Warmer');
     const question = asked('places')[0]?.texts.join(' ') ?? '';
     expect(question).toContain(`- ${chair}`);
     expect(question).not.toContain(sticker);
+  });
+});
+
+const focus = 'Have every face in focus';
+const wish = 'Remove the chair and have every face in focus';
+
+describe('keepsake edit, with a wish to change a face', () => {
+  it('does the rest of it and says what stays', async () => {
+    await pickLisbon();
+    herWithSticker();
+    fakeModels.answers.removals = { remove: [{ what: chair, box: beside }] };
+    fakeModels.answers['not-possible'] = { notPossible: [focus] };
+    // The reviewer turns a version down unless it knows that the faces stay.
+    fakeModels.answers.assessment = ({ texts }) => ({
+      assessments: [1, 2].map((version) =>
+        assessment(version, {
+          withoutErrors: texts.some((text) =>
+            text.includes(`no fault that it wasn’t done`),
+          ),
+        }),
+      ),
+    });
+    const result = await editLisbon('B', '--wish', wish);
+    expect(result).toMatchObject({ edited: 1, keptFromCamera: [] });
+    expect(notDoneIn(result)).toEqual([
+      `${focus}. It would change people, and keepsake keeps them as the photo shows them, apart from their light.`,
+    ]);
+    // The two versions of one attempt.
+    expect(fakeModels.edits).toHaveLength(2);
+    expect(fakeModels.edits[0]?.prompt).toContain(
+      `stay as they are:\n- ${focus}`,
+    );
+    expect(asked('faults')[0]?.texts.join(' ')).toContain(`- ${focus}`);
+  });
+
+  it('doesn’t ask about a photo without people', async () => {
+    await pickLisbon();
+    await editLisbon('B', '--wish', wish);
+    expect(asked('not-possible')).toEqual([]);
+  });
+
+  it('pays for no version of a change that is only about it', async () => {
+    await pickLisbon();
+    await editLisbon('B');
+    const before = fakeModels.edits.length;
+    fakeModels.answers.places = {
+      everywhere: false,
+      bringsBack: false,
+      notPossible: [focus],
+      places: [],
+    };
+    const result = await editLisbon('B', '--wish', focus);
+    expect(fakeModels.edits).toHaveLength(before);
+    const notDone = notDoneIn(result);
+    expect(notDone).toHaveLength(1);
+    expect(notDone[0]).toStartWith(`${focus}. It would change people`);
+  });
+
+  it('changes the other places and says what stays', async () => {
+    await pickLisbon();
+    await editLisbon('B');
+    fakeModels.answers.places = {
+      everywhere: false,
+      bringsBack: false,
+      notPossible: [focus],
+      places: [{ part: 0, what: chair, isRemoval: true, box: beside }],
+    };
+    fakeModels.answers.choices = {
+      places: [{ place: 1, best: 1, notes: 'Clean' }],
+    };
+    const result = await editLisbon('B', '--wish', wish);
+    expect(result.edited).toBe(1);
+    expect(notDoneIn(result)).toHaveLength(1);
+    expect(fakeModels.edits.at(-1)?.prompt).not.toContain(focus);
+  });
+
+  it('changes all of the photo and says only what stays of this wish', async () => {
+    await pickLisbon();
+    herWithSticker();
+    fakeModels.answers['not-possible'] = { notPossible: [focus] };
+    await editLisbon('B', '--wish', wish);
+    // Asked about the earlier wish as well, which was answered for before.
+    const result = await editLisbon('B', '--wish', 'Warmer');
+    expect(result).toMatchObject({ edited: 1, notDone: [] });
+    expect(fakeModels.edits.at(-1)?.prompt).toContain(`- ${focus}`);
   });
 });

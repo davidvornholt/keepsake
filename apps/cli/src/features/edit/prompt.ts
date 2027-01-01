@@ -29,6 +29,8 @@ type Wanted = {
   readonly removed: ReadonlyArray<string>;
   /** What the user wants to be done. */
   readonly wish: string | null;
+  /** What of that can't be done. */
+  readonly notPossible: ReadonlyArray<string>;
   /** What was wrong with an earlier attempt. */
   readonly problems: string | null;
   /** Whether the image model's edits are timid unless it is told otherwise. */
@@ -49,6 +51,11 @@ Remove all of the following, each with its shadow and reflection, and continue w
 ${listed(removed)}
 ${keepingFirst} Should the list name any of that, leave it as it is, unless I ask below for it to be removed.`;
 
+const leavingOut = (notPossible: ReadonlyArray<string>): string =>
+  notPossible.length === 0
+    ? ''
+    : ` Do all of it except the following, where the people stay as they are:\n${listed(notPossible)}`;
+
 /** What the image model is asked to do with a photo. */
 export const editPrompt = ({
   shoot,
@@ -57,6 +64,7 @@ export const editPrompt = ({
   crop,
   removed,
   wish,
+  notPossible,
   problems,
   timid,
 }: Wanted): string => {
@@ -67,7 +75,7 @@ export const editPrompt = ({
   const wanted =
     wish === null
       ? ''
-      : `\n\nAbove all, this is what I want: ${sentence(wish)}`;
+      : `\n\nAbove all, this is what I want: ${sentence(wish)}${leavingOut(notPossible)}`;
   const avoid =
     problems === null
       ? ''

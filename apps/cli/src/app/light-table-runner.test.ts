@@ -104,6 +104,7 @@ describe('a change mark that is handed over', () => {
     fakeModels.answers.places = {
       everywhere: false,
       bringsBack: false,
+      notPossible: [],
       places: [],
     };
     const [{ answer }] = await whileServing(async (address) => {
@@ -182,6 +183,7 @@ describe('a change mark that runs out of money', () => {
     fakeModels.answers.places = {
       everywhere: false,
       bringsBack: false,
+      notPossible: [],
       places: [{ part: 0, what: 'Remove the bench', isRemoval: true, box }],
     };
     fakeModels.answers.choices = {

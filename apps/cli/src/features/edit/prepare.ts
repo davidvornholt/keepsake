@@ -17,6 +17,7 @@ import {
   type Size,
   sizeOf,
 } from '../../shared/pictures.ts';
+import { isOnFace } from '../../shared/removed.ts';
 import { askReviewer } from '../../shared/review-vision.ts';
 import {
   atomically,
@@ -36,6 +37,7 @@ import { ImageModel } from './image-model.ts';
 import type { Originals } from './keep-originals.ts';
 import { findBystanders } from './people/find-bystanders.ts';
 import { findPeople } from './people/find-people.ts';
+import { findNotPossible } from './people/not-possible.ts';
 import { findRemovals } from './removals.ts';
 import { findSigns } from './signs/find-signs.ts';
 import { findTextures } from './textures/find-textures.ts';
@@ -59,11 +61,24 @@ export type ToPrepare = {
 export type Prepared = {
   readonly crop: Crop;
   readonly size: Size;
-  readonly removed: ReadonlyArray<string>;
+  readonly removed: ReadonlyArray<Removal>;
+  /** What was to be removed and stays, since it is on someone's face. */
+  readonly onFaces: ReadonlyArray<string>;
+  /** What else of the wish can't be done, since people stay as they are. */
+  readonly peopleStay: ReadonlyArray<string>;
   /** What the finished photo shows. */
   readonly description: string;
   readonly originals: Originals;
 };
+
+/** All that is wanted and that no version can show. */
+export const notPossibleIn = ({
+  onFaces,
+  peopleStay,
+}: Pick<Prepared, 'onFaces' | 'peopleStay'>): ReadonlyArray<string> => [
+  ...onFaces,
+  ...peopleStay,
+];
 
 /** What was found out before, or else what is found out now. */
 export const remembered = <S extends Schema.Constraint, E, R>(
@@ -133,7 +148,10 @@ export const peopleAndSigns = Effect.fn('peopleAndSigns')(function* (
   files: EditFiles,
   /** What the picture shows of the photo. */
   crop: Box,
-  { removed, wish }: Pick<Prepared, 'removed'> & Pick<ToPrepare, 'wish'>,
+  {
+    removed,
+    wish,
+  }: { readonly removed: ReadonlyArray<string> } & Pick<ToPrepare, 'wish'>,
 ) {
   const people = yield* answered(
     Schema.Array(Person),
@@ -170,8 +188,33 @@ const originalsOf = Effect.fn('originalsOf')(function* (
     files.textures,
     findTextures(files.input, removed),
   );
-  const gone = removals.map(({ box }) => box);
-  return { ...kept, textures, gone } satisfies Originals;
+  // A face always comes back, and with it what is on it.
+  const stays = ({ box }: Removal) => isOnFace(kept.people, box);
+  const gone = removals.filter((removal) => !stays(removal));
+  return {
+    removed: gone,
+    onFaces: removals.filter(stays).map(({ what }) => what),
+    originals: {
+      ...kept,
+      textures,
+      gone: gone.map(({ box }) => box),
+    } satisfies Originals,
+  };
+});
+
+/** What of the wish can't be done, which is asked only where people are kept. */
+const peopleStayIn = Effect.fn('peopleStayIn')(function* (
+  { files, wish }: ToPrepare,
+  { people, bystanders }: Originals,
+  onFaces: ReadonlyArray<string>,
+) {
+  return wish === null || people.length + bystanders.length === 0
+    ? []
+    : yield* answered(
+        Schema.Array(Schema.String),
+        files.notPossible,
+        findNotPossible(files.input, wish, onFaces),
+      );
 });
 
 /** Frames a photo and finds out what is in it and what isn't to stay. */
@@ -191,18 +234,24 @@ export const prepared = Effect.fn('prepared')(function* (job: ToPrepare) {
         files.removals,
         findRemovals(files.input, crop.box, wish),
       );
-      const removed = removals.map(({ what }) => what);
+      const { removed, onFaces, originals } = yield* originalsOf(
+        job,
+        crop,
+        removals,
+      );
+      const peopleStay = yield* peopleStayIn(job, originals, onFaces);
       const description = yield* descriptionOf(
         open.shoot,
         files,
         crop.box,
-        removed,
+        removed.map(({ what }) => what),
       );
-      const originals = yield* originalsOf(job, crop, removals);
       return {
         crop,
         size,
         removed,
+        onFaces,
+        peopleStay,
         description,
         originals,
       } satisfies Prepared;

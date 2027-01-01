@@ -24,6 +24,8 @@ export const editFiles = (
   wish: path.join(directory, 'wish.json'),
   /** What is removed from the photo. */
   removals: path.join(directory, 'removals.json'),
+  /** What of the wish can't be done, as people stay as they are. */
+  notPossible: path.join(directory, 'not-possible.json'),
   /** The people who can be recognised, and everyone else. */
   people: path.join(directory, 'people.json'),
   bystanders: path.join(directory, 'bystanders.json'),

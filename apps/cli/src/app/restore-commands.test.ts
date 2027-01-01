@@ -56,6 +56,7 @@ const bringsBack = () => {
   fakeModels.answers.places = {
     everywhere: false,
     bringsBack: true,
+    notPossible: [],
     places: [],
   };
 };

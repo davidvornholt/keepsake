@@ -42,6 +42,7 @@ const chairAt = (box: object) => {
   fakeModels.answers.places = {
     everywhere: false,
     bringsBack: false,
+    notPossible: [],
     places: [{ part: 0, what: chair, isRemoval: true, box }],
   };
   fakeModels.answers.choices = {
@@ -236,6 +237,7 @@ describe('keepsake edit, with a mark that can’t be kept to', () => {
     fakeModels.answers.places = {
       everywhere: true,
       bringsBack: false,
+      notPossible: [],
       places: [],
     };
     const result = await editLisbon('--mark', 'one', '--budget', '5');

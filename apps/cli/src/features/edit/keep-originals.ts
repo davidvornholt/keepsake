@@ -14,7 +14,6 @@ import {
   sizeOf,
   writeRaster,
 } from '../../shared/pictures.ts';
-import { isOnFace } from '../../shared/removed.ts';
 import { edgesBeyond, isCompleted } from './beyond.ts';
 import { within } from './geometry.ts';
 import { keepGrain } from './patches/grain.ts';
@@ -69,26 +68,6 @@ const boundsOf = ({ face, outline }: Person): Box =>
 /** Why something on a face isn't removed. */
 export const keptOnFace =
   'It is on someone’s face, which keepsake keeps as the photo shows it';
-
-/** What is to be removed and stays, since it is on someone's face. */
-export const removalsOnFaces = (
-  { people, gone }: Pick<Originals, 'people' | 'gone'>,
-  removed: ReadonlyArray<string>,
-): ReadonlyArray<string> =>
-  removed.filter((_, index) => {
-    const box = gone[index];
-    return box !== undefined && isOnFace(people, box);
-  });
-
-/** What is removed indeed, as nothing on a face is, where the photo shows it. */
-export const carriedOut = (
-  { people, gone }: Pick<Originals, 'people' | 'gone'>,
-  removed: ReadonlyArray<string>,
-): ReadonlyArray<Removal> =>
-  removed.flatMap((what, index) => {
-    const box = gone[index];
-    return box === undefined || isOnFace(people, box) ? [] : [{ what, box }];
-  });
 
 /** The texts and logos on a person. */
 const writtenOn = (

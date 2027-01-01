@@ -9,6 +9,7 @@ import {
 import { Box, type Removal } from '../../../shared/domain.ts';
 import { asking } from '../../../shared/vision.ts';
 import { inParts, inPhoto } from '../parts.ts';
+import { notPossibleItem, peopleStay } from '../people/not-possible.ts';
 import { listed } from '../removals.ts';
 
 /** More places than this are hardly a change to single ones. */
@@ -29,6 +30,9 @@ const Found = Schema.Struct({
   bringsBack: Schema.Boolean.annotate({
     description: 'True when they want back something the edit took out',
   }),
+  notPossible: Schema.Array(
+    Schema.String.annotate({ description: notPossibleItem }),
+  ),
   places: Schema.Array(
     Schema.Struct({
       part: Schema.Int,
@@ -87,6 +91,8 @@ const question = (
 ) =>
   `Whoever took this photo wants this to be changed: “${wish}”${aboutMarked(marked)}
 
+${peopleStay} List what they want and can’t have because of that as not possible, and leave it out of everything else you answer. Animals, statues and pictures of people aren’t people here.
+
 When that is about the photo as a whole, say that it is everywhere and list no places. Otherwise list every place that has to change, and nothing they didn’t ask for. Go through every part, since nothing may be missed. Give a box for each place, around all that has to change there, with its shadow and its reflection, and as little else as possible. Give one box for small things that lie close together, and at most ${mostPlaces} boxes in all. For each, give the number of the part that shows all of it best, or 0 for the whole photo when no part does, and the box in fractions of the width and height of that part or photo from its top left corner. The list is empty when the photo shows nothing of what they want to be changed.${aboutTakenOut(removed)}`;
 
 /** A place in a photo and what has to be done there. */
@@ -107,6 +113,8 @@ export const Change = Schema.Struct({
    * other changes to them.
    */
   bringsBack: Schema.Boolean,
+  /** What of the wish can't be done, since people stay as they are. */
+  notPossible: Schema.Array(Schema.String),
 });
 
 const areClose = (left: Box, right: Box): boolean =>
@@ -215,7 +223,8 @@ export const findPlaces = Effect.fn('findPlaces')(function* (
       schema: Found,
       pieces: [...pieces, question(wish, areas.length, removed)],
     },
-    (answer) => {
+    (answer): typeof Change.Type => {
+      const { notPossible } = answer;
       const places = apart(
         answer.places.flatMap(({ part, what, isRemoval, box }) => {
           const whole = part === 0 ? wholePicture : parts[part - 1];
@@ -226,16 +235,16 @@ export const findPlaces = Effect.fn('findPlaces')(function* (
         }),
       );
       if (answer.bringsBack) {
-        return { everywhere: true, places: [], bringsBack: true };
+        return { everywhere: true, places: [], bringsBack: true, notPossible };
       }
       // With marks, only what lies in them changes (`inMarked`), however much it is.
       if (areas.length > 0) {
-        return { everywhere: false, places, bringsBack: false };
+        return { everywhere: false, places, bringsBack: false, notPossible };
       }
       const changed = places.reduce((sum, { box }) => sum + coverage(box), 0);
       return answer.everywhere || changed > mostCoverage
-        ? { everywhere: true, places: [], bringsBack: false }
-        : { everywhere: false, places, bringsBack: false };
+        ? { everywhere: true, places: [], bringsBack: false, notPossible }
+        : { everywhere: false, places, bringsBack: false, notPossible };
     },
   );
 });
