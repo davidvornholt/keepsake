@@ -68,19 +68,23 @@ test('shows every album on a shelf, with what waits at each', async ({
   await expect(title(page)).toHaveText('Keepsake');
 });
 
-test('fits the shelf and a new album on a phone', {
-  tag: mobileDeviceTag,
-}, async ({ page }) => {
-  await shelf(page);
-  await expect(page.getByRole('link', { name: 'Braga' })).toBeVisible();
-  await scan(page);
-  await page.getByRole('link', { name: newAlbum }).click();
-  await expect(title(page)).toHaveText('New album');
-  await expect(
-    page.getByRole('list', { name: 'Folders, the newest first' }),
-  ).toBeVisible();
-  await scan(page);
-});
+test(
+  'fits the shelf and a new album on a phone',
+  {
+    tag: mobileDeviceTag,
+  },
+  async ({ page }) => {
+    await shelf(page);
+    await expect(page.getByRole('link', { name: 'Braga' })).toBeVisible();
+    await scan(page);
+    await page.getByRole('link', { name: newAlbum }).click();
+    await expect(title(page)).toHaveText('New album');
+    await expect(
+      page.getByRole('list', { name: 'Folders, the newest first' }),
+    ).toBeVisible();
+    await scan(page);
+  },
+);
 
 test('says when an album is not there', async ({ page }) => {
   await page.goto('/nowhere');
@@ -262,37 +266,41 @@ test('walks to what waits for the owner, who goes on', async ({ page }) => {
   await expect(ordered.getByRole('alert')).toHaveCount(0);
 });
 
-test('goes over what was chosen for an album', {
-  tag: mobileDeviceTag,
-}, async ({ page }) => {
-  await lay(page, '/faro', 'Faro');
-  const choice = page.getByRole('region', { name: 'The choice' });
-  await expect(
-    choice.getByRole('heading', {
-      name: '10 of 43 photos chosen for the album',
-    }),
-  ).toBeVisible();
-  await scan(page);
+test(
+  'goes over what was chosen for an album',
+  {
+    tag: mobileDeviceTag,
+  },
+  async ({ page }) => {
+    await lay(page, '/faro', 'Faro');
+    const choice = page.getByRole('region', { name: 'The choice' });
+    await expect(
+      choice.getByRole('heading', {
+        name: '10 of 43 photos chosen for the album',
+      }),
+    ).toBeVisible();
+    await scan(page);
 
-  await choice.getByRole('button', { name: 'Order the album' }).click();
-  await expect(title(page)).toHaveText('Order the album');
-  const order = page.getByRole('region', { name: 'Order the album' });
-  await expect(order).toContainText('10 photos are chosen.');
-  // It says what the edits come to, and the most it may cost.
-  await expect(order).toContainText('About $0.30, at most $1.24');
-  await expect(order).toContainText('Keepsake starts at once');
-  const nano = order.getByRole('radio', { name: 'Nano Banana 3' });
-  await expect(nano).toBeChecked();
-  await scan(page);
-  await order.getByRole('radio', { name: 'GPT-Image-2.6' }).check();
-  await expect(order).toContainText('About $0.60, at most $0.90');
-  await expect(
-    order.getByRole('button', { name: 'Edit 1 photo, about $0.60' }),
-  ).toBeVisible();
-  await scan(page);
-  await nano.check();
-  await expect(order).toContainText('About $0.30, at most $1.24');
-});
+    await choice.getByRole('button', { name: 'Order the album' }).click();
+    await expect(title(page)).toHaveText('Order the album');
+    const order = page.getByRole('region', { name: 'Order the album' });
+    await expect(order).toContainText('10 photos are chosen.');
+    // It says what the edits come to, and the most it may cost.
+    await expect(order).toContainText('About $0.30, at most $1.24');
+    await expect(order).toContainText('Keepsake starts at once');
+    const nano = order.getByRole('radio', { name: 'Nano Banana 3' });
+    await expect(nano).toBeChecked();
+    await scan(page);
+    await order.getByRole('radio', { name: 'GPT-Image-2.6' }).check();
+    await expect(order).toContainText('About $0.60, at most $0.90');
+    await expect(
+      order.getByRole('button', { name: 'Edit 1 photo, about $0.60' }),
+    ).toBeVisible();
+    await scan(page);
+    await nano.check();
+    await expect(order).toContainText('About $0.30, at most $1.24');
+  },
+);
 
 test('orders an album, which keepsake edits at once', async ({ page }) => {
   await lay(page, '/sagres', 'Sagres');

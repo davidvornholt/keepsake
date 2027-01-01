@@ -70,9 +70,10 @@ const framesOf = Effect.fn('framesOf')(function* (
     (photo) => rendered(open.files.preview(photo), { longSide: frameSide }),
     { concurrency: 2 },
   );
-  return pictures.flatMap(
-    (picture, index): Array<Piece> => [frameName(index), picture],
-  );
+  return pictures.flatMap((picture, index): Array<Piece> => [
+    frameName(index),
+    picture,
+  ]);
 });
 
 type Asking<S extends AnswerSchema> = {

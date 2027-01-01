@@ -17,7 +17,7 @@ export const LabelChoice = ({
   readonly onFilters: (change: Partial<Filters>) => void;
 }) =>
   index.labels.length === 0 && filters.label === null ? null : (
-    <label className="type-label relative flex h-10 shrink-0 items-center text-quiet hover:text-lamp has-[option:checked:not([value=''])]:text-lamp">
+    <label className="type-label text-quiet hover:text-lamp has-[option:checked:not([value=''])]:text-lamp relative flex h-10 shrink-0 items-center">
       <span className="sr-only">Label</span>
       <select
         className="h-10 max-w-44 cursor-pointer appearance-none truncate bg-transparent pr-5 pl-1 text-inherit"

@@ -131,7 +131,6 @@ const useFollowing = (machine: Machine | null, live: Live, props: Props) => {
   const isLeavingRef = useRef(false);
 
   // How it comes in is the same for as long as this photo is shown.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `from` and `entry` are read once, when the photo arrives
   useLayoutEffect(() => {
     if (machine === null || isLeavingRef.current) {
       return;
@@ -154,6 +153,7 @@ const useFollowing = (machine: Machine | null, live: Live, props: Props) => {
       machine.control.rest(false, wasClose);
     }
     machine.motion.show({ camera: cameraShown(setting) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `from` and `entry` are read once, when the photo arrives
   }, [machine, live, photo, room, wide, look]);
 
   useEffect(() => {
@@ -275,7 +275,7 @@ export const Stage = (props: Props) => {
 
   return (
     <div
-      className="absolute inset-0 touch-none select-none overflow-hidden"
+      className="absolute inset-0 touch-none overflow-hidden select-none"
       data-drawing={props.isDrawing}
       ref={stageRef}
     >

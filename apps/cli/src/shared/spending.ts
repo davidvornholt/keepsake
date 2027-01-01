@@ -13,11 +13,11 @@ import { OverBudget, type StoreFailed } from './errors/errors.ts';
 import { costOf, mostCostOf, type RequestSize, type Usage } from './prices.ts';
 import { makeSignal, type Signal } from './signal.ts';
 import {
-  type ModelSpending,
   merge,
+  type ModelSpending,
   nothing,
-  type SpendingRecord,
   save,
+  type SpendingRecord,
   totalDollars,
 } from './spending-record.ts';
 

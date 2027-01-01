@@ -89,15 +89,12 @@ export const newId = () =>
   crypto.randomUUID().replaceAll('-', '').slice(0, idLength);
 
 /** Carrying out from the start. */
-export const beginning = Effect.map(
-  DateTime.now,
-  (now): Carrying => ({
-    since: DateTime.formatIso(now),
-    stopped: null,
-    marks: {},
-    toExplain: false,
-  }),
-);
+export const beginning = Effect.map(DateTime.now, (now): Carrying => ({
+  since: DateTime.formatIso(now),
+  stopped: null,
+  marks: {},
+  toExplain: false,
+}));
 
 /** Whether a stop is about something still to be done. */
 export const isAbout = (

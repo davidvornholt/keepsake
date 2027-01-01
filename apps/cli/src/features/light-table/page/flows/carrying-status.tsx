@@ -11,7 +11,7 @@ import { Working } from './working.tsx';
 const Pulse = () => (
   <span
     aria-hidden="true"
-    className="pencil-pulse size-2.5 shrink-0 rounded-full border-2 border-pencil-blue"
+    className="pencil-pulse border-pencil-blue size-2.5 shrink-0 rounded-full border-2"
   />
 );
 
@@ -27,7 +27,7 @@ const Ordered = () => {
   const whole = picked.length;
   return (
     <div className="mt-4">
-      <p className="flex flex-wrap items-baseline gap-x-3 text-print">
+      <p className="text-print flex flex-wrap items-baseline gap-x-3">
         <span>
           {index.hasAlbum ? 'More photos are' : 'The album is'} ordered, for at
           most {dollarsOf(ordered.dollars)}.
@@ -41,7 +41,7 @@ const Ordered = () => {
         label={`${edited} of ${whole} photos edited`}
         share={whole === 0 ? 0 : edited / whole}
       />
-      <p className="mt-2 text-quiet">
+      <p className="text-quiet mt-2">
         Finished photos go into the album in Immich together, at the end.
       </p>
     </div>
@@ -61,14 +61,14 @@ export const CarryingStatus = () => {
     <div>
       {carrying.is === 'stopped' ? (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <p className="min-w-0 flex-1 basis-64 text-print">
-            <span className="type-label block text-lamp">Waits for you</span>
+          <p className="text-print min-w-0 flex-1 basis-64">
+            <span className="type-label text-lamp block">Waits for you</span>
             {carrying.stopped.reason}
           </p>
           <GoOn carrying={carrying} />
         </div>
       ) : (
-        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-pencil-blue">
+        <p className="text-pencil-blue flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <Pulse />
           <span>Keepsake is at work on it.</span>
         </p>

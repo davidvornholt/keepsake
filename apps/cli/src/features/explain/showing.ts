@@ -13,9 +13,10 @@ export const showing = Effect.fn('showing')(function* (
   const pictures = yield* Effect.forEach(photos, (photo) =>
     rendered(files.preview(photo), { longSide: pictureSide }),
   );
-  return pictures.flatMap(
-    (picture, index): Array<Piece> => [`Photo ${index + 1}:`, picture],
-  );
+  return pictures.flatMap((picture, index): Array<Piece> => [
+    `Photo ${index + 1}:`,
+    picture,
+  ]);
 });
 
 export const role =

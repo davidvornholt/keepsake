@@ -3,8 +3,8 @@ import { Attention } from '../bar/attention.tsx';
 import { Bar } from '../bar/bar.tsx';
 import { type Index, markedIn, pencilOf, pileAround } from '../data/derive.ts';
 import { clockOf, dayAndMonth, dayOf } from '../data/format.ts';
-import type { ShootStore } from '../data/store.ts';
 import type { ShootState } from '../data/store-state.ts';
+import type { ShootStore } from '../data/store.ts';
 import { standingOf } from '../data/words.ts';
 import { HandOver } from '../flows/hand-over.tsx';
 import { Making } from '../flows/making.tsx';
@@ -121,12 +121,12 @@ const Afloat = ({
   readonly floatRef: RefObject<HTMLDivElement | null>;
 }) => (
   <div
-    className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center in-data-[away=true]:opacity-0 transition-opacity duration-200"
+    className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center transition-opacity duration-200 in-data-[away=true]:opacity-0"
     ref={floatRef}
   >
     {isNarrow ? (
       <Attention
-        className="pointer-events-auto m-3 max-w-[calc(100%-1.5rem)] flex-wrap justify-center bg-raised px-2 py-1 shadow-[0_6px_24px_var(--color-shade)]"
+        className="bg-raised pointer-events-auto m-3 max-w-[calc(100%-1.5rem)] flex-wrap justify-center px-2 py-1 shadow-[0_6px_24px_var(--color-shade)]"
         sheet={sheet}
       />
     ) : null}
@@ -276,7 +276,7 @@ export const Loaded = (props: Props) => {
 
   return (
     <ShootContext value={context}>
-      <main className="relative h-full overflow-hidden bg-table">
+      <main className="bg-table relative h-full overflow-hidden">
         <div
           className="absolute inset-0"
           data-away={!isOnTable}

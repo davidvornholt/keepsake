@@ -25,12 +25,12 @@ import { keepPerson } from './people/relight.ts';
 import { findPlacement } from './placement/find-placement.ts';
 import {
   movedOn,
-  type Placement,
   placed,
   placedBox,
   placedOutline,
   placedPerson,
   placedSign,
+  type Placement,
   unmoved,
 } from './placement/placement.ts';
 import { shiftOf } from './placement/shift.ts';

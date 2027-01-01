@@ -68,12 +68,10 @@ const closeUps = Effect.fn('closeUps')(function* (
     `${name}, where this was asked for: ${what.join(' ')}`,
     `${name}, as it was:`,
     yield* closeUp(base),
-    ...pictures.flatMap(
-      (picture, index): Array<Piece> => [
-        `${name}, candidate ${index + 1}:`,
-        picture,
-      ],
-    ),
+    ...pictures.flatMap((picture, index): Array<Piece> => [
+      `${name}, candidate ${index + 1}:`,
+      picture,
+    ]),
   ] satisfies Array<Piece>;
 });
 

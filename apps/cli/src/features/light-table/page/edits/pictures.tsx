@@ -7,7 +7,7 @@ import { type One, picturesOf, sizeOf } from './answering.ts';
 import { Frame } from './frame.tsx';
 import { type Marked, marksOf, saidOf } from './marked.ts';
 import { Badges } from './marks.tsx';
-import { type Comparing, cameraKey } from './use-comparing.ts';
+import { cameraKey, type Comparing } from './use-comparing.ts';
 
 // The camera's crop and the edits of a photo side by side, all of them looked
 // at as closely and at the same part. A click on one shows it full screen.

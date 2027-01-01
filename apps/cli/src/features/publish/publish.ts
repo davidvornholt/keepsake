@@ -129,14 +129,11 @@ const jobs = Effect.fn('jobs')(function* (
     });
   }
   return yield* Effect.forEach(finished, (photo) =>
-    Effect.map(
-      digestOf(open.files.edit(photo).final),
-      (digest): Job => ({
-        photo,
-        digest,
-        before: record?.photos.find((one) => one.photo === photo),
-      }),
-    ),
+    Effect.map(digestOf(open.files.edit(photo).final), (digest): Job => ({
+      photo,
+      digest,
+      before: record?.photos.find((one) => one.photo === photo),
+    })),
   );
 });
 
@@ -251,14 +248,11 @@ const withoutGone = Effect.fn('withoutGone')(function* (
 
 /** An album that is in Immich, and whether it is the account's own. */
 const existing = (album: NamedAlbum) =>
-  Effect.map(
-    signedInUser,
-    (user): Destination => ({
-      id: album.id,
-      name: album.name,
-      owned: isOwnAlbum(album, user),
-    }),
-  );
+  Effect.map(signedInUser, (user): Destination => ({
+    id: album.id,
+    name: album.name,
+    owned: isOwnAlbum(album, user),
+  }));
 
 /**
  * The album to publish to, made if it is new and may be made. A new album of

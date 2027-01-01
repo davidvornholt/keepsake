@@ -61,16 +61,20 @@ test('lays a published album on the table', async ({ page }) => {
   await expect(days).toHaveCount(4);
 });
 
-test('shows albums that nothing is chosen for yet', {
-  tag: mobileDeviceTag,
-}, async ({ page }) => {
-  await lay(page, '/braga', 'Braga');
-  await expect(page.getByText('Nothing chosen yet')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Which photos' })).toBeHidden();
-  await scan(page);
-  await lay(page, '/evora', 'Évora');
-  await scan(page);
-});
+test(
+  'shows albums that nothing is chosen for yet',
+  {
+    tag: mobileDeviceTag,
+  },
+  async ({ page }) => {
+    await lay(page, '/braga', 'Braga');
+    await expect(page.getByText('Nothing chosen yet')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Which photos' })).toBeHidden();
+    await scan(page);
+    await lay(page, '/evora', 'Évora');
+    await scan(page);
+  },
+);
 
 test('opens a stack on the table and closes it', async ({ page }) => {
   await lay(page, '/evora', 'Évora');

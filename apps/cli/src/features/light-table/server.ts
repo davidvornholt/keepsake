@@ -14,7 +14,6 @@ import { type Has, makeAnswers } from './answers.ts';
 import { eventsOf } from './events.ts';
 import { makeFolders } from './folders.ts';
 import { removeForgotten } from './new-shoot.ts';
-// biome-ignore lint/correctness/noUnresolvedImports: Bun turns an imported page into a bundle to serve
 import page from './page/index.html';
 import { makePreparations } from './preparation.ts';
 import type { Publishing } from './publishing.ts';
@@ -143,7 +142,6 @@ const routesOf = Effect.fn('routesOf')(function* (
   const change = (work: Effect.Effect<Response, Failure, Needed>) =>
     answer(writing.withPermits(1)(work));
   const ours = toThePage(address);
-  // biome-ignore-start lint/style/useNamingConvention: Bun's names for the HTTP methods
   return {
     '/api/albums': { GET: ours(() => answer(answers.albums)) },
     '/api/folders': { GET: ours(() => answer(answers.folders)) },
@@ -242,7 +240,6 @@ const routesOf = Effect.fn('routesOf')(function* (
     '/api/*': new Response(null, { status: notFound }),
     '/*': unframed(hidden),
   };
-  // biome-ignore-end lint/style/useNamingConvention: Bun's names for the HTTP methods
 });
 
 /**
@@ -296,7 +293,7 @@ export const serveLightTable = Effect.fn('serveLightTable')(function* ({
           // The page reloads while it is being worked on. Not in tests,
           // which serve it often: Bun keeps each server's file watchers.
           development: !['production', 'test'].includes(
-            // biome-ignore lint/style/noProcessEnv: the build puts its value here, so the binary needs no environment
+            // eslint-disable-next-line no-restricted-properties -- the build puts its value here, so the binary needs no environment
             process.env.NODE_ENV ?? '',
           ),
           routes: { ...routes, ...pageAt(hidden) },

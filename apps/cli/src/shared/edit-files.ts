@@ -74,4 +74,4 @@ export type EditFiles = ReturnType<typeof editFiles>;
  * `A/B` isn't inside the one of `A`. Different photos get different names.
  */
 export const editFolderName = (photo: string) =>
-  photo.replace(/[~/]/gu, (sign) => (sign === '/' ? '~s' : '~~'));
+  photo.replaceAll(/[~/]/gu, (sign) => (sign === '/' ? '~s' : '~~'));

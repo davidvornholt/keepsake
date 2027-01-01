@@ -33,12 +33,12 @@ const Asked = ({ line }: { readonly line: Line }) => {
   const boxes = mark.boxes.length;
   return (
     <div className="min-w-0 flex-1">
-      <p className="flex flex-wrap items-center gap-x-2 text-lamp">
+      <p className="text-lamp flex flex-wrap items-center gap-x-2">
         {lookOf.change.said}
       </p>
-      <p className="mt-0.5 text-print">{mark.note}</p>
+      <p className="text-print mt-0.5">{mark.note}</p>
       {boxes === 0 ? null : (
-        <p className="type-edge mt-1 text-quiet">
+        <p className="type-edge text-quiet mt-1">
           {count(boxes, 'box', 'boxes')} drawn on it
         </p>
       )}
@@ -51,7 +51,7 @@ const State = ({ line, isOpen, isWorkedOn, perEdit }: Omit<Props, 'going'>) => {
   const { mark, costs } = line;
   if (!isOpen) {
     return (
-      <p className="type-edge shrink-0 text-pencil-blue">
+      <p className="type-edge text-pencil-blue shrink-0">
         {isWorkedOn
           ? 'Being worked on'
           : `Handed over ${localClock(mark.handedOverAt ?? mark.madeAt)}`}
@@ -93,7 +93,7 @@ export const LedgerRow = ({
   const hasRing = !isOpen || going !== null;
   return (
     <li
-      className="flex items-center gap-8 border-raised border-t py-2.5 first:border-t-0 sm:gap-9"
+      className="border-raised flex items-center gap-8 border-t py-2.5 first:border-t-0 sm:gap-9"
       data-row={mark.id}
     >
       <span className="relative flex w-[4.5rem] shrink-0 justify-end sm:w-24">

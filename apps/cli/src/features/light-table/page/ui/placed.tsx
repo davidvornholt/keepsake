@@ -30,7 +30,6 @@ export const Placed = ({
   <div
     className={`absolute ${className ?? ''}`}
     ref={placedRef}
-    // biome-ignore lint/nursery/noInlineStyles: the place follows from the size of a picture, which no class can know
     style={{
       left: rect.x,
       top: rect.y,
@@ -60,7 +59,6 @@ export const Img = ({
   /** Whether it is decoded before the frame it appears in, at the cost of that frame. */
   readonly isUrgent?: boolean;
 }) => (
-  // biome-ignore lint/performance/noImgElement: the rule is for Next.js; this page has no image component, and keepsake serves the sizes itself
   <img
     alt={alt}
     className={className}

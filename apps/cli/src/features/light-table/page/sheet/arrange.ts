@@ -3,11 +3,11 @@ import {
   calm,
   clamp,
   quick,
-  type Spring,
-  type Stiffness,
   settle,
+  type Spring,
   springAt,
   step,
+  type Stiffness,
 } from '../motion/spring.ts';
 import type { Hold, Layout, Rect } from './layout.ts';
 import {

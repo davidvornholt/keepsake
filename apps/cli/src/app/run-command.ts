@@ -6,7 +6,7 @@ import { ImageModel, imageModelAccess } from '../features/edit/image-model.ts';
 import { explain as explainShoot } from '../features/explain/explain.ts';
 import { isStillWanted } from '../features/light-table/wanted.ts';
 import { pick as pickShoot } from '../features/pick/pick.ts';
-import { type Told, tellOutdated } from '../features/publish/outdated.ts';
+import { tellOutdated, type Told } from '../features/publish/outdated.ts';
 import { publish as publishShoot } from '../features/publish/publish.ts';
 import { scan } from '../features/scan/scan.ts';
 import { ModelFailed } from '../shared/errors/errors.ts';

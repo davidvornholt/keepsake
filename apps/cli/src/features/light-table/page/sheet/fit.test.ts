@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { fittingFrame, largestFrame, smallestFrame } from './fit.ts';
 import { type Group, layOut } from './layout.ts';
-import { fitOf, scrollLimits } from './table.ts';
 import {
   sampleContent,
   sampleIds,
   sampleSize,
   sampleTable,
 } from './table-sample.ts';
+import { fitOf, scrollLimits } from './table.ts';
 
 const landscape = 3 / 2;
 

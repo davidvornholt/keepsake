@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: the programs' names
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';

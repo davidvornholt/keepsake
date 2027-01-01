@@ -38,7 +38,7 @@ export const Bar = ({
   const change = (next: Partial<Filters>) => go(withFilters(sheet, next));
   return (
     <header
-      className="absolute inset-x-0 top-0 z-10 bg-table in-data-[away=true]:opacity-0 transition-opacity duration-200 will-change-transform"
+      className="bg-table absolute inset-x-0 top-0 z-10 transition-opacity duration-200 will-change-transform in-data-[away=true]:opacity-0"
       ref={barRef}
     >
       <div className="flex flex-wrap items-center gap-x-4 px-1.5 pt-1.5 sm:px-3">

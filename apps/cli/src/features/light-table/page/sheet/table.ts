@@ -3,10 +3,10 @@ import type { Shown } from '../data/derive.ts';
 import { type Scroller, scrollerAt } from '../motion/scroller.ts';
 import {
   clamp,
-  type Spring,
-  type Stiffness,
   soft,
+  type Spring,
   springAt,
+  type Stiffness,
 } from '../motion/spring.ts';
 import { frameAt, nearestFrame } from './find.ts';
 import { fittingFrame, largestFrame } from './fit.ts';

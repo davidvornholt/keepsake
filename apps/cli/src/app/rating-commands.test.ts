@@ -111,8 +111,10 @@ describe('keepsake rate', () => {
     const failure = await failureOf(
       'rate',
       'lisbon',
-      ...['--between', judge],
-      ...['--between', 'azure/other-model'],
+      '--between',
+      judge,
+      '--between',
+      'azure/other-model',
     );
     expect(failure.message).toContain(
       'keepsake cull lisbon --model azure/other-model',

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: the API's names for tokens
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { Effect, Fiber } from 'effect';

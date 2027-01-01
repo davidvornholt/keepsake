@@ -81,10 +81,10 @@ export const Title = ({ index }: { readonly index: Index }) => (
       <ChevronLeft aria-hidden="true" size={iconSize} />
     </a>
     <div className="min-w-0">
-      <h1 className="type-name truncate text-[1.0625rem] text-lamp">
+      <h1 className="type-name text-lamp truncate text-[1.0625rem]">
         {index.shoot.title}
       </h1>
-      <p className="type-edge mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-quiet max-sm:h-[1lh] max-sm:overflow-hidden">
+      <p className="type-edge text-quiet mt-1 flex flex-wrap gap-x-3 gap-y-0.5 max-sm:h-[1lh] max-sm:overflow-hidden">
         {totalsOf(index).map(({ text, isMinor }) => (
           <span
             className={`whitespace-nowrap ${isMinor ? 'max-sm:hidden' : ''}`}

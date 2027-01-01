@@ -87,7 +87,7 @@ describe('forgetting a shoot', () => {
   it('lets no command start while it removes the shoot', async () => {
     await scanLisbon();
     const meanwhile = await forgetting(() => failureOf('cull', 'lisbon'));
-    expect((await meanwhile)?._tag).toBe('ShootBusy');
+    expect(meanwhile?._tag).toBe('ShootBusy');
     expect((await failureOf('cull', 'lisbon'))._tag).toBe('StepMissing');
     expect(existsSync(shootFile())).toBe(false);
   });

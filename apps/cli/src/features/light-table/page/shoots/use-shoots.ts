@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
+import { useEffect, useState } from 'react';
 import type { ShootList } from '../../contract.ts';
 import { readShoots } from '../data/api.ts';
 import { isBusy } from './words.ts';
@@ -20,31 +21,31 @@ type State = {
 
 const first: State = { status: 'loading', shoots: [], problem: null };
 
+const load = async (setState: Dispatch<SetStateAction<State>>) => {
+  try {
+    const { shoots } = await readShoots();
+    setState({ status: 'ready', shoots, problem: null });
+  } catch (error) {
+    // What is on the table stays there when asking again fails.
+    setState((now) =>
+      now.status === 'ready'
+        ? now
+        : {
+            status: 'failed',
+            shoots: [],
+            problem: error instanceof Error ? error.message : null,
+          },
+    );
+  }
+};
+
 export const useShoots = () => {
   const [state, setState] = useState(first);
-
-  const load = useEffectEvent(async () => {
-    try {
-      const { shoots } = await readShoots();
-      setState({ status: 'ready', shoots, problem: null });
-    } catch (error) {
-      // What is on the table stays there when asking again fails.
-      setState((now) =>
-        now.status === 'ready'
-          ? now
-          : {
-              status: 'failed',
-              shoots: [],
-              problem: error instanceof Error ? error.message : null,
-            },
-      );
-    }
-  });
 
   useEffect(() => {
     const again = () => {
       if (document.visibilityState === 'visible') {
-        load().catch(() => undefined);
+        load(setState).catch(() => undefined);
       }
     };
     again();
@@ -59,7 +60,7 @@ export const useShoots = () => {
     }
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        load().catch(() => undefined);
+        load(setState).catch(() => undefined);
       }
     }, askEvery);
     return () => clearInterval(timer);
@@ -69,7 +70,7 @@ export const useShoots = () => {
     ...state,
     retry: () => {
       setState(first);
-      load().catch(() => undefined);
+      load(setState).catch(() => undefined);
     },
   };
 };

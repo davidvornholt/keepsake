@@ -92,10 +92,8 @@ const running = <A, E>(work: Effect.Effect<A, E, BunServices.BunServices>) =>
     Effect.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
-          // biome-ignore-start lint/style/useNamingConvention: names of environment variables
           HOME: fake.home,
           XDG_CONFIG_HOME: join(fake.home, 'config'),
-          // biome-ignore-end lint/style/useNamingConvention: names of environment variables
         }),
       ),
     ),

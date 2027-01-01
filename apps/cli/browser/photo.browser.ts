@@ -295,7 +295,9 @@ test('adds a box to a change, places it and saves it with the keys alone', async
   await page.keyboard.type('Less sky.');
   await expect(note).toHaveValue('Less sky.');
   const saved = page.waitForRequest(
-    (request) => portoMarks.test(request.url()) && request.method() === 'PUT',
+    (request) =>
+      request.url().endsWith('/api/shoots/porto/marks') &&
+      request.method() === 'PUT',
   );
   await page.keyboard.press('Enter');
   const { boxes } = (await saved).postDataJSON();
@@ -317,21 +319,25 @@ test('gives a photo of the album the heart of Immich', async ({ page }) => {
   await expect(marks(page)).not.toContainText(['Favorite']);
 });
 
-test('marks a photo with a finger', {
-  tag: mobileDeviceTag,
-}, async ({ page, isMobile }) => {
-  // The desktop runs this too, at the same time and on a photo of its own.
-  await open(page, `/tomar/photos/${isMobile ? 'D31' : 'D12'}`);
-  await marks(page).filter({ hasText: 'Take out' }).click();
-  await expect(standing(page)).toContainText('Taken out by you');
-  await expect(marks(page)).toContainText(['Put back']);
-  await scan(page);
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(standing(page)).toContainText('Chosen for the album');
-  const about = page.getByRole('complementary', { name: 'About this photo' });
-  if ((await notes(page).getAttribute('aria-expanded')) === 'false') {
-    await notes(page).click();
-  }
-  await expect(about.getByRole('heading', { name: 'Labels' })).toBeVisible();
-  await scan(page);
-});
+test(
+  'marks a photo with a finger',
+  {
+    tag: mobileDeviceTag,
+  },
+  async ({ page, isMobile }) => {
+    // The desktop runs this too, at the same time and on a photo of its own.
+    await open(page, `/tomar/photos/${isMobile ? 'D31' : 'D12'}`);
+    await marks(page).filter({ hasText: 'Take out' }).click();
+    await expect(standing(page)).toContainText('Taken out by you');
+    await expect(marks(page)).toContainText(['Put back']);
+    await scan(page);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(standing(page)).toContainText('Chosen for the album');
+    const about = page.getByRole('complementary', { name: 'About this photo' });
+    if ((await notes(page).getAttribute('aria-expanded')) === 'false') {
+      await notes(page).click();
+    }
+    await expect(about.getByRole('heading', { name: 'Labels' })).toBeVisible();
+    await scan(page);
+  },
+);

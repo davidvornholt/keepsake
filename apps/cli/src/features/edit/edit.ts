@@ -21,8 +21,8 @@ import { Vision } from '../../shared/vision.ts';
 import { anewFor, doneIn, doneWithAnew } from './anew.ts';
 import {
   type Edited,
-  type EditOptions,
   editOf,
+  type EditOptions,
   editPhoto,
   type ToEdit,
 } from './edit-photo.ts';

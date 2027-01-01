@@ -1,5 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: exiftool's names for the tags
-
 import {
   appendFileSync,
   existsSync,

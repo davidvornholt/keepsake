@@ -67,15 +67,15 @@ const Standing = ({ comparing }: { readonly comparing: Comparing }) => {
     );
   }
   return comparing.given === undefined ? (
-    <span className="inline-flex items-center gap-1.5 text-wax-yellow">
+    <span className="text-wax-yellow inline-flex items-center gap-1.5">
       <span
         aria-hidden="true"
-        className="size-2 shrink-0 rounded-full border-2 border-wax-yellow"
+        className="border-wax-yellow size-2 shrink-0 rounded-full border-2"
       />
       Needs a best<span className="max-sm:hidden"> to count</span>
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 text-quiet">
+    <span className="text-quiet inline-flex items-center gap-1">
       <Check aria-hidden="true" size={14} strokeWidth={2.5} />
       Answered
     </span>
@@ -114,13 +114,13 @@ export const PhotoSteps = ({
         </span>
       </button>
       <div className="flex min-w-0 flex-col items-center gap-1">
-        <p className="type-edge tabular flex items-center gap-2 whitespace-nowrap text-print">
+        <p className="type-edge tabular text-print flex items-center gap-2 whitespace-nowrap">
           <span>
             Photo {at + 1} of {count}
           </span>
           <Progress comparing={comparing} />
         </p>
-        <p aria-live="polite" className="whitespace-nowrap text-xs">
+        <p aria-live="polite" className="text-xs whitespace-nowrap">
           <Standing comparing={comparing} />
         </p>
       </div>

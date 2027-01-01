@@ -33,14 +33,14 @@ const Row = ({
     <dt className="flex flex-wrap justify-end gap-1">
       {keys.map((key) => (
         <kbd
-          className="type-edge border border-rule px-1.5 py-0.5 font-sans text-[0.6875rem] text-print"
+          className="type-edge border-rule text-print border px-1.5 py-0.5 font-sans text-[0.6875rem]"
           key={key}
         >
           {key}
         </kbd>
       ))}
     </dt>
-    <dd className="m-0 text-print">{does}</dd>
+    <dd className="text-print m-0">{does}</dd>
   </div>
 );
 
@@ -75,14 +75,14 @@ export const Shortcuts = ({
   return (
     <div
       aria-labelledby={`${id}-title`}
-      className="m-auto max-w-[min(30rem,calc(100vw-2rem))] border border-rule bg-sheet p-5 text-sm backdrop:bg-shade"
+      className="border-rule bg-sheet backdrop:bg-shade m-auto max-w-[min(30rem,calc(100vw-2rem))] border p-5 text-sm"
       id={id}
       popover="auto"
       ref={listRef}
       role="dialog"
     >
       <div className="mb-3 flex items-start justify-between gap-4">
-        <h2 className="type-name text-[1.0625rem] text-lamp" id={`${id}-title`}>
+        <h2 className="type-name text-lamp text-[1.0625rem]" id={`${id}-title`}>
           Keyboard shortcuts
         </h2>
         <button

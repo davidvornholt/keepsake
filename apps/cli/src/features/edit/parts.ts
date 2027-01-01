@@ -63,9 +63,10 @@ export const inParts = Effect.fn('inParts')(function* (
   const pieces: ReadonlyArray<Piece> = [
     'The photo:',
     yield* rendered(file, { longSide: pictureSide }),
-    ...pictures.flatMap(
-      (picture, index): Array<Piece> => [`Part ${index + 1}:`, picture],
-    ),
+    ...pictures.flatMap((picture, index): Array<Piece> => [
+      `Part ${index + 1}:`,
+      picture,
+    ]),
   ];
   return { size, parts, pieces };
 });

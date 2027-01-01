@@ -12,8 +12,6 @@ const beforeName = /^Before/u;
 const seenName = /^Seen/u;
 const usageLimit = /Claude Code reached its usage limit/u;
 const putIn = 'Your order put it into the album.';
-const portoSeen = /\/api\/shoots\/porto\/seen$/u;
-const setubalSeen = /\/api\/shoots\/setubal\/seen$/u;
 const portoWaits = /\/porto\/(?:hand-over|news)/u;
 const bestOfFour = 'Which of these 4 photos is best?';
 const secondIsBest = 'Photo 2 of 4 is best. How good is it?';
@@ -32,7 +30,7 @@ test('compares an answer with what was there before', async ({ page }) => {
 test('goes through what is new, oldest first', async ({ page }) => {
   const seen: Array<string | null> = [];
   page.on('request', (request) => {
-    if (portoSeen.test(request.url())) {
+    if (request.url().endsWith('/api/shoots/porto/seen')) {
       seen.push(request.postData());
     }
   });
@@ -90,7 +88,7 @@ test('notes a stop as seen at a photo behind another that isn’t new itself', a
   await expect(large(page).getByText(usageLimit).first()).toBeVisible();
   const seen = page.waitForRequest(
     (request) =>
-      setubalSeen.test(request.url()) &&
+      request.url().endsWith('/api/shoots/setubal/seen') &&
       request.postData() === '{"items":["stop:limit"]}',
   );
   await large(page).getByRole('button', { name: seenName }).click();

@@ -28,7 +28,7 @@ export const eventsOf = (
         } else if (quiet % pingEvery === 0) {
           controller.enqueue(toBytes(': still here\n\n'));
         }
-        timer = setTimeout(tell, pollEvery);
+        timer = setTimeout(() => void tell(), pollEvery);
       };
       return tell();
     },

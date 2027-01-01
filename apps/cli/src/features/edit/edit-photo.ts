@@ -15,7 +15,7 @@ import { answered } from '../../shared/vision.ts';
 import { wishIn, writeWish } from '../../shared/wishes.ts';
 import { isGoingOn, noteProgress } from './anew.ts';
 import { bestEdit, captionOf, type Job, writeEdit } from './best-edit.ts';
-import { type CorrectionFiles, correct } from './correct/correct.ts';
+import { correct, type CorrectionFiles } from './correct/correct.ts';
 import {
   Change,
   findPlaces,

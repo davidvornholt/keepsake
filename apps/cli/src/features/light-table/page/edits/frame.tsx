@@ -156,7 +156,7 @@ export const Frame = ({
   }, []);
 
   return (
-    <Placed className="overflow-hidden bg-sheet" rect={rect}>
+    <Placed className="bg-sheet overflow-hidden" rect={rect}>
       <div
         aria-label={name}
         className={`relative size-full touch-none select-none ${cursorOf(

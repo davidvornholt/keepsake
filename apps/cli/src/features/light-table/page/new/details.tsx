@@ -37,7 +37,7 @@ const radio = 'mt-[3px] size-4 shrink-0 accent-lamp';
 const Samples = ({ look }: { readonly look: Loaded<FolderLook> }) => {
   if (look.status === 'failed') {
     return (
-      <p className="mt-5 text-quiet">
+      <p className="text-quiet mt-5">
         The photos couldn’t be shown: {look.problem}
       </p>
     );
@@ -46,7 +46,7 @@ const Samples = ({ look }: { readonly look: Loaded<FolderLook> }) => {
     return (
       <div
         aria-hidden="true"
-        className="paper-waits mt-5 h-[7.25rem] w-full bg-sheet"
+        className="paper-waits bg-sheet mt-5 h-[7.25rem] w-full"
       />
     );
   }
@@ -54,19 +54,19 @@ const Samples = ({ look }: { readonly look: Loaded<FolderLook> }) => {
     <ul
       aria-label="Some of its photos"
       className="mt-5 flex h-[7.25rem] gap-1.5 overflow-x-auto overscroll-x-contain"
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: the row scrolls sideways, and the arrow keys can do that only once the keyboard is on it
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the row scrolls sideways, and the arrow keys can do that only once the keyboard is on it
       tabIndex={0}
     >
       {look.value.samples.map(({ src, takenAt, width, height }, at) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: two samples can be of the same second, and their order never changes
+        // eslint-disable-next-line react/no-array-index-key -- two samples can be of the same second, and their order never changes
         <li className="shrink-0" key={`${takenAt} ${at}`}>
           <Img
             alt=""
-            className="h-24 w-auto bg-dark"
+            className="bg-dark h-24 w-auto"
             size={{ width, height }}
             src={src}
           />
-          <span className="type-edge mt-1.5 block text-quiet">
+          <span className="type-edge text-quiet mt-1.5 block">
             {clockOf(takenAt)}
           </span>
         </li>
@@ -98,7 +98,7 @@ const ClockCheck = ({
   return (
     <fieldset className="mt-9">
       <legend className={heading}>Was the camera’s clock right?</legend>
-      <p className="mt-2 max-w-[36rem] text-quiet">
+      <p className="text-quiet mt-2 max-w-[36rem]">
         The camera says the first photo was taken at{' '}
         <span className="text-print">
           {clockOf(first)} on {dayAndMonth(dayOf(first))}
@@ -146,12 +146,13 @@ const ClockCheck = ({
           </label>
           <datalist id={zonesId}>
             {timeZones().map((zone) => (
+              // eslint-disable-next-line jsx-a11y/control-has-associated-label -- A datalist option shows its value.
               <option key={zone} value={zone} />
             ))}
           </datalist>
           <p
             aria-live="polite"
-            className="mt-2 text-quiet"
+            className="text-quiet mt-2"
             id={`${zonesId}-then`}
           >
             {there === null
@@ -177,7 +178,7 @@ const HowMany = ({
 }) => (
   <fieldset className="mt-9">
     <legend className={heading}>How many photos may the album have?</legend>
-    <p className="mt-2 max-w-[36rem] text-quiet">
+    <p className="text-quiet mt-2 max-w-[36rem]">
       Keepsake chooses the best of the {count(photos, 'photo')}, and fewer than
       this when fewer are good. You can put in and take out photos afterwards.
     </p>
@@ -185,7 +186,7 @@ const HowMany = ({
       <label className="flex items-center gap-3">
         <span className="whitespace-nowrap">At most</span>
         <input
-          className={`${field} w-24 text-center disabled:border-raised disabled:text-quiet`}
+          className={`${field} disabled:border-raised disabled:text-quiet w-24 text-center`}
           disabled={!limit.has}
           inputMode="numeric"
           max={photos}
@@ -199,7 +200,7 @@ const HowMany = ({
       <label className="flex min-h-10 items-center gap-3">
         <input
           checked={!limit.has}
-          className="size-4 shrink-0 accent-lamp"
+          className="accent-lamp size-4 shrink-0"
           onChange={(event) =>
             onLimit({ ...limit, has: !event.target.checked })
           }
@@ -283,10 +284,10 @@ export const Details = ({ folder }: { readonly folder: Folder }) => {
 
   return (
     <form className="pt-8" onSubmit={make}>
-      <h2 className="type-name break-words text-[1.375rem] text-lamp">
+      <h2 className="type-name text-lamp text-[1.375rem] break-words">
         {folder.name}
       </h2>
-      <p className="type-edge mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-quiet">
+      <p className="type-edge text-quiet mt-2 flex flex-wrap gap-x-4 gap-y-0.5">
         <span>{count(folder.photos, 'photo')}</span>
         <span>{span(from, to)}</span>
         {folder.within.length > 0 ? (
@@ -297,7 +298,7 @@ export const Details = ({ folder }: { readonly folder: Folder }) => {
       <label className={`mt-9 block ${heading}`} htmlFor={titleId}>
         What is the album called?
       </label>
-      <p className="mt-2 max-w-[36rem] text-quiet" id={`${titleId}-more`}>
+      <p className="text-quiet mt-2 max-w-[36rem]" id={`${titleId}-more`}>
         The place or the event the photos show, by its common English name where
         it has one, such as Vienna for Wien. Leave out the date and the country,
         since Immich shows them.
@@ -317,7 +318,7 @@ export const Details = ({ folder }: { readonly folder: Folder }) => {
       <label className={`mt-9 block ${heading}`} htmlFor={aboutId}>
         Where and when?
       </label>
-      <p className="mt-2 max-w-[36rem] text-quiet" id={`${aboutId}-more`}>
+      <p className="text-quiet mt-2 max-w-[36rem]" id={`${aboutId}-more`}>
         The models that choose and edit are told this about the photos.
       </p>
       <input
@@ -334,7 +335,7 @@ export const Details = ({ folder }: { readonly folder: Folder }) => {
         <ClockCheck clock={clock} first={from} onClock={setClock} />
       ) : null}
       <HowMany limit={limit} onLimit={setLimit} photos={folder.photos} />
-      <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-3 border-raised border-t pt-5">
+      <div className="border-raised mt-10 flex flex-wrap items-center gap-x-5 gap-y-3 border-t pt-5">
         <button
           className={`${mainButton} whitespace-nowrap`}
           disabled={wanted === null || isSending}
@@ -342,13 +343,13 @@ export const Details = ({ folder }: { readonly folder: Folder }) => {
         >
           {isSending ? 'Making the album' : 'Make the album'}
         </button>
-        <p className="min-w-0 flex-1 basis-64 text-quiet">
+        <p className="text-quiet min-w-0 flex-1 basis-64">
           Keepsake then looks at all {count(folder.photos, 'photo')} and
           chooses. You can watch or leave. Nothing is edited until you have gone
           over the choice and ordered it.
         </p>
       </div>
-      <p aria-live="assertive" className="mt-4 text-wax-yellow empty:hidden">
+      <p aria-live="assertive" className="text-wax-yellow mt-4 empty:hidden">
         {problem ?? ''}
       </p>
     </form>

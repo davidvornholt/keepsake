@@ -89,11 +89,9 @@ const command = (args: ReadonlyArray<string>) =>
       ConfigProvider.layer(
         ConfigProvider.fromDotEnvContents(
           Object.entries({
-            // biome-ignore-start lint/style/useNamingConvention: names of environment variables
             HOME: fake.home,
             XDG_CONFIG_HOME: join(fake.home, 'config'),
             XDG_DATA_HOME: join(fake.home, 'data'),
-            // biome-ignore-end lint/style/useNamingConvention: names of environment variables
             ...fake.env,
           })
             .flatMap(([name, value]) =>

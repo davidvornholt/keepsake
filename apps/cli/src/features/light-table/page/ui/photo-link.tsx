@@ -43,7 +43,7 @@ export const PhotoLink = ({
     >
       <Thumb
         alt={`Photo ${number}`}
-        className={`${className} w-auto outline-1 outline-transparent outline-offset-1 transition-[outline-color] group-hover/link:outline-lamp`}
+        className={`${className} group-hover/link:outline-lamp w-auto outline-1 outline-offset-1 outline-transparent transition-[outline-color]`}
         picture={view.edit?.picture ?? view.picture}
         width={small}
       />

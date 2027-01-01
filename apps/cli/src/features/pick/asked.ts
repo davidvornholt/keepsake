@@ -3,8 +3,8 @@ import { Effect, FileSystem } from 'effect';
 import { rendered } from '../../shared/pictures.ts';
 import type { OpenShoot } from '../../shared/store.ts';
 import {
-  type AnswerSchema,
   answered,
+  type AnswerSchema,
   asking,
   type Piece,
   Vision,

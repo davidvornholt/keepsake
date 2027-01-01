@@ -124,24 +124,22 @@ export const chooseCrop = Effect.fn('chooseCrop')(function* (
   const held = belongings.map((belonging) => widened(belonging, air));
   const crops = proposals.crops
     .slice(0, mostProposals)
-    .map(
-      ({ box, aspect, reason }): Candidate => ({
-        // However tight the proposal is, what belongs to the photo stays.
-        box: withRoomAhead(
-          fitAspect(
-            around([
-              frameBox(withOwnRoomFirst(box, subject, facing, belongings)),
-              ...held,
-            ]),
-            size,
-            aspect,
-            around([subject, ...belongings]),
-          ),
-          { subject, facing, held },
+    .map(({ box, aspect, reason }): Candidate => ({
+      // However tight the proposal is, what belongs to the photo stays.
+      box: withRoomAhead(
+        fitAspect(
+          around([
+            frameBox(withOwnRoomFirst(box, subject, facing, belongings)),
+            ...held,
+          ]),
+          size,
+          aspect,
+          around([subject, ...belongings]),
         ),
-        reason,
-      }),
-    )
+        { subject, facing, held },
+      ),
+      reason,
+    }))
     .filter(
       ({ box }) =>
         !isWhole(box) &&
@@ -171,12 +169,10 @@ export const chooseCrop = Effect.fn('chooseCrop')(function* (
           schema: Choice,
           pieces: [
             introduction,
-            ...all.flatMap(
-              (picture, index): Array<Piece> => [
-                `Photo ${index + 1}:`,
-                picture,
-              ],
-            ),
+            ...all.flatMap((picture, index): Array<Piece> => [
+              `Photo ${index + 1}:`,
+              picture,
+            ]),
             choiceQuestion(candidates.length),
           ],
         },

@@ -1,5 +1,5 @@
 import type { Moment, Photo } from '../../shared/domain.ts';
-import { type Look, likeness } from './look.ts';
+import { likeness, type Look } from './look.ts';
 
 /** Photos this many milliseconds apart belong together, however they look. */
 const burstGap = 2000;

@@ -7,7 +7,7 @@ import {
   StoreFailed,
   ToolFailed,
 } from '../../shared/errors/errors.ts';
-import { type FoundPhoto, findPhotos } from '../../shared/exif.ts';
+import { findPhotos, type FoundPhoto } from '../../shared/exif.ts';
 import { checkTimeZone } from '../../shared/local-time.ts';
 import { exclusively } from '../../shared/lock.ts';
 import { inSteps } from '../../shared/progress.ts';

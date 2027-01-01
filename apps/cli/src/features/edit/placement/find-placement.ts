@@ -1,5 +1,5 @@
 import type { Frame, Raster, Size } from '../../../shared/pictures.ts';
-import { type Line, type Placement, placed, placeOf } from './placement.ts';
+import { type Line, placed, type Placement, placeOf } from './placement.ts';
 import { roughShiftOf } from './shift.ts';
 
 /** How far an edit may have moved something, in shares of the longer side. */

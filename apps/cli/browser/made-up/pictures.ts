@@ -24,6 +24,7 @@ const channels = 3;
 
 /** A landscape's light, and where its sun stands. */
 const landscapeOf = (seed: number) => ({
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- Without it, every field could be undefined.
   ...(lights[seed % lights.length] ?? (lights[0] as Light)),
   sun: {
     x: 0.2 + ((seed * 0.37) % 0.6),

@@ -2,8 +2,8 @@ import { Plus } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { hrefOf, type Route } from '../app/route.ts';
 import { go } from '../app/router.ts';
-import { startWalk } from '../app/walk.ts';
 import { newsIn } from '../app/walk-order.ts';
+import { startWalk } from '../app/walk.ts';
 import { count } from '../data/format.ts';
 import { pencilButton, sideButton } from '../ui/classes.ts';
 import { Key } from '../ui/controls.tsx';
@@ -47,7 +47,7 @@ const Problem = ({
   <div className="grid flex-1 place-items-center p-6">
     <div className="max-w-[28rem]">
       <h2 className="type-name text-lamp text-xl">Keepsake doesn’t answer.</h2>
-      {problem === null ? null : <p className="mt-2 text-quiet">{problem}</p>}
+      {problem === null ? null : <p className="text-quiet mt-2">{problem}</p>}
       <button className={`${sideButton} mt-6`} onClick={onRetry} type="button">
         Try again
       </button>
@@ -135,7 +135,7 @@ export const Shelf = () => {
       className="flex h-full flex-col overflow-y-auto overscroll-contain"
     >
       <header className="flex shrink-0 items-center gap-4 px-5 pt-3 pb-2 sm:px-8">
-        <h1 className="type-name text-[1.0625rem] text-lamp">Keepsake</h1>
+        <h1 className="type-name text-lamp text-[1.0625rem]">Keepsake</h1>
         {isReady && shoots.length > 0 ? (
           <p className="type-edge text-quiet">
             {count(shoots.length, 'album')}
@@ -164,7 +164,7 @@ export const Shelf = () => {
             <NewPlace isFirst={shoots.length === 0} />
           </li>
           {shoots.length === 0 ? (
-            <li className="col-span-full max-w-[34rem] px-3 text-quiet sm:col-span-1 sm:self-center">
+            <li className="text-quiet col-span-full max-w-[34rem] px-3 sm:col-span-1 sm:self-center">
               <p className="type-name text-lamp text-xl">No albums yet.</p>
               <p className="mt-3">
                 An album starts from a folder of your camera’s photos. Keepsake

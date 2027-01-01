@@ -66,7 +66,7 @@ const Whys = ({
 }) => (
   <ul
     aria-label="Why left out"
-    className="flex shrink-0 items-center border-rule border-l pl-1.5"
+    className="border-rule flex shrink-0 items-center border-l pl-1.5"
   >
     {whys
       .filter((why) => whyCount(counts, why) > 0 || only === why)

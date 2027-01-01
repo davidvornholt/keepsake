@@ -137,11 +137,11 @@ export const useRateView = (flow: RatingFlow, size: Size) => {
     setFocused(null);
   }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the question gets the focus whenever another one is asked, unless the keyboard comes back to a photo
   useEffect(() => {
     if (!isComparing || focused === null) {
       questionRef.current?.focus({ preventScroll: true });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the question gets the focus whenever another one is asked, unless the keyboard comes back to a photo
   }, [moment, isComparing]);
 
   return {

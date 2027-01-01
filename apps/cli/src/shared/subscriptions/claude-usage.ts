@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: names in Claude Code's events and sessions
 import { Effect, Path, Schema } from 'effect';
 import { xdgDirectory } from '../xdg.ts';
 import type { ProgramUsage, UsageCall } from './usage-records.ts';
@@ -65,19 +64,17 @@ const byModel = (events: ReadonlyArray<unknown>) => {
   // An empty summary, as Claude Code gives when it fails early, says nothing.
   return spent === undefined || Object.keys(spent.modelUsage).length === 0
     ? undefined
-    : Object.entries(spent.modelUsage).map(
-        ([model, used]): Used => ({
-          model,
-          input: used.inputTokens,
-          cacheCreation: used.cacheCreationInputTokens,
-          cacheCreation1h: used.cacheCreationEphemeral1hInputTokens ?? 0,
-          cacheRead: used.cacheReadInputTokens,
-          output: used.outputTokens,
-          ...(used.costUSD !== undefined && Number.isFinite(used.costUSD)
-            ? { costUsd: used.costUSD }
-            : {}),
-        }),
-      );
+    : Object.entries(spent.modelUsage).map(([model, used]): Used => ({
+        model,
+        input: used.inputTokens,
+        cacheCreation: used.cacheCreationInputTokens,
+        cacheCreation1h: used.cacheCreationEphemeral1hInputTokens ?? 0,
+        cacheRead: used.cacheReadInputTokens,
+        output: used.outputTokens,
+        ...(used.costUSD !== undefined && Number.isFinite(used.costUSD)
+          ? { costUsd: used.costUSD }
+          : {}),
+      }));
 };
 
 /**

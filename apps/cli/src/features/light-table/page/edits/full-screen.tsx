@@ -85,13 +85,13 @@ const Label = ({
   return (
     <p
       aria-live="polite"
-      className="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1 bg-ground py-0.5 pl-2.5 text-lamp"
+      className="bg-ground text-lamp pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1 py-0.5 pl-2.5"
     >
       <span className="sr-only">{saidOf(one, marked)}</span>
       <span aria-hidden="true" className="type-name text-[0.9375rem]">
         {one.short}
         {isHeld ? (
-          <span className="type-label pl-2 text-quiet text-xs">held</span>
+          <span className="type-label text-quiet pl-2 text-xs">held</span>
         ) : null}
       </span>
       <Badges marked={marked} one={one} />
@@ -234,16 +234,16 @@ export const FullScreen = ({
     <div
       aria-label={`Photo ${comparing.at + 1} of ${comparing.photos.length}, full screen`}
       aria-modal="true"
-      className="fixed inset-0 z-40 flex flex-col bg-sheet outline-none"
+      className="bg-sheet fixed inset-0 z-40 flex flex-col outline-none"
       ref={ref}
       role="dialog"
       tabIndex={-1}
     >
-      <header className="flex shrink-0 items-center gap-2 bg-dark p-1.5 sm:px-3">
+      <header className="bg-dark flex shrink-0 items-center gap-2 p-1.5 sm:px-3">
         <button
           aria-keyshortcuts="Escape"
           aria-label="Back to all pictures"
-          className={`${quietButton} h-10 shrink-0 px-2.5 hover:bg-raised`}
+          className={`${quietButton} hover:bg-raised h-10 shrink-0 px-2.5`}
           onClick={() => comparing.show(null)}
           title="Back to all pictures (Esc)"
           type="button"
@@ -285,12 +285,12 @@ export const FullScreen = ({
           comparing={comparing}
         />
         <ZoomControls
-          className="absolute right-2 bottom-2 z-10 bg-ground"
+          className="bg-ground absolute right-2 bottom-2 z-10"
           look={comparing.look}
           onLook={comparing.setLook}
         />
       </div>
-      <footer className="flex shrink-0 flex-wrap items-end justify-center gap-x-8 gap-y-2 bg-dark px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <footer className="bg-dark flex shrink-0 flex-wrap items-end justify-center gap-x-8 gap-y-2 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <Strip
           comparing={comparing}
           isHeld={isHeld}
@@ -307,7 +307,7 @@ export const FullScreen = ({
         )}
         {comparing.problem === null ? null : (
           <p
-            className="basis-full text-center text-sm text-wax-red"
+            className="text-wax-red basis-full text-center text-sm"
             role="alert"
           >
             {comparing.problem}

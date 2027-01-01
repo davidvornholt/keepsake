@@ -151,11 +151,10 @@ const reasons = all.flatMap((told): ReadonlyArray<Reason> => {
   ];
 });
 
-const removed = all.flatMap(
-  (told): ReadonlyArray<Removed> =>
-    told.standing.kind === 'taken-out'
-      ? [{ photo: bestOf(told), at: readAt, because: told.standing.because }]
-      : [],
+const removed = all.flatMap((told): ReadonlyArray<Removed> =>
+  told.standing.kind === 'taken-out'
+    ? [{ photo: bestOf(told), at: readAt, because: told.standing.because }]
+    : [],
 );
 
 const albumOf = ({ title, name }: Wanted): Album => ({

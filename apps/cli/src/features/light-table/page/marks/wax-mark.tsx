@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { colorOf, prefersReducedMotion } from '../ui/theme.ts';
-import { glyphOf, type Shape, seedOf } from './glyphs.ts';
+import { glyphOf, seedOf, type Shape } from './glyphs.ts';
 import { addGrain, drawingTime, drawWax } from './wax.ts';
 
 // A mark in wax as part of the page: on a button, in a list. A mark that was
@@ -12,12 +12,7 @@ type Props = {
   readonly seed: string;
   /** A wax pencil, keepsake's blue one, or a grey for a mark that isn't made. */
   readonly color:
-    | 'wax-white'
-    | 'wax-yellow'
-    | 'wax-red'
-    | 'pencil-blue'
-    | 'quiet'
-    | 'rule';
+    'wax-white' | 'wax-yellow' | 'wax-red' | 'pencil-blue' | 'quiet' | 'rule';
   /** The size is set here, as a class. */
   readonly className: string;
   /** When it was made, in milliseconds, if it was made just now. */

@@ -249,7 +249,7 @@ describe('a version that stayed in the album', () => {
 
   it.each([
     ['keepsake', () => runOk('take-out', 'lisbon', 'B', ...because)],
-    ['the owner in Immich', () => removeInImmich('asset-7')],
+    ['the owner in Immich', async () => removeInImmich('asset-7')],
   ])(
     'stays in the library with its mark once %s took it out',
     async (_, takeOut) => {

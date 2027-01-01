@@ -97,7 +97,7 @@ const Chosen = ({
     />
     {handles.map((handle) => (
       <span
-        className={`-translate-1/2 pointer-events-auto absolute size-2.5 touch-none border border-sheet bg-wax-yellow before:absolute before:-inset-2 pointer-coarse:before:-inset-4 ${places[handle]} ${cursors[handle]}`}
+        className={`border-sheet bg-wax-yellow pointer-events-auto absolute size-2.5 -translate-1/2 touch-none border before:absolute before:-inset-2 pointer-coarse:before:-inset-4 ${places[handle]} ${cursors[handle]}`}
         data-handle={handle}
         key={handle}
         {...holdOf(holding, at, handle)}
@@ -185,7 +185,7 @@ const Tag = ({
         aria-describedby={howId}
         aria-label={`Box ${at + 1} of ${boxes.length}`}
         aria-pressed={isChosen}
-        className={`type-edge tabular grid h-7 pointer-coarse:h-9 min-w-7 pointer-coarse:min-w-9 place-items-center px-1.5 ${isChosen ? 'bg-wax-yellow text-sheet' : 'bg-ground text-wax-yellow'} ${boxes.length > 1 || isChosen ? '' : 'opacity-0 focus-visible:opacity-100'}`}
+        className={`type-edge tabular grid h-7 min-w-7 place-items-center px-1.5 pointer-coarse:h-9 pointer-coarse:min-w-9 ${isChosen ? 'bg-wax-yellow text-sheet' : 'bg-ground text-wax-yellow'} ${boxes.length > 1 || isChosen ? '' : 'opacity-0 focus-visible:opacity-100'}`}
         data-box-tag={at}
         onClick={() => props.onSelect(at)}
         onFocus={() => props.onSelect(at)}
@@ -197,7 +197,7 @@ const Tag = ({
       {isChosen ? (
         <button
           aria-label={`Remove box ${at + 1}`}
-          className="grid pointer-coarse:size-9 size-7 place-items-center bg-ground text-lamp hover:bg-wax-red hover:text-sheet"
+          className="bg-ground text-lamp hover:bg-wax-red hover:text-sheet grid size-7 place-items-center pointer-coarse:size-9"
           onClick={() => props.onRemove(at)}
           title="Remove this box (Delete)"
           type="button"
@@ -271,9 +271,8 @@ export const Boxes = (props: Props) => {
             className={isChosen ? 'absolute z-10' : 'absolute'}
             data-box={at}
             data-chosen={isChosen}
-            // biome-ignore lint/suspicious/noArrayIndexKey: a box has nothing of its own but its place in the row
+            // eslint-disable-next-line react/no-array-index-key -- a box has nothing of its own but its place in the row
             key={at}
-            // biome-ignore lint/nursery/noInlineStyles: a box lies where it was drawn on the photo, which no class can know
             style={{
               left: share(box.left),
               top: share(box.top),

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 /** The key that does the same as a button, printed small beside it. */
 export const Key = ({ children }: { readonly children: ReactNode }) => (
-  <kbd className="type-edge hidden border border-rule px-[5px] py-[2px] font-sans text-[0.625rem] text-quiet [@media(pointer:fine)]:inline-block">
+  <kbd className="type-edge border-rule text-quiet hidden border px-[5px] py-[2px] font-sans text-[0.625rem] [@media(pointer:fine)]:inline-block">
     {children}
   </kbd>
 );
@@ -28,7 +28,7 @@ export const Meter = ({
 }) => (
   <svg
     aria-label={label}
-    className={`block h-0.5 bg-raised ${className}`}
+    className={`bg-raised block h-0.5 ${className}`}
     preserveAspectRatio="none"
     role="img"
     viewBox={`0 0 ${whole} 1`}

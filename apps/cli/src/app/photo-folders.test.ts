@@ -108,7 +108,7 @@ describe('the folders of photos on the page', () => {
     await Bun.write(join(trip, 'notes.txt'), 'notes');
     const scanned = await scanFolder(trip, '--name', 'trip');
     expect(scanned).toMatchObject({ photos: 1, moments: 1 });
-    const [exiftool] = fakeTools.runs.filter(
+    const exiftool = fakeTools.runs.find(
       ({ command }) => command === 'exiftool',
     );
     // No other file or folder, each after the end of the options.
@@ -127,7 +127,7 @@ describe('the folders of photos on the page', () => {
     await Bun.write(odd, 'a photo');
     const scanned = await scanFolder(join(photosFolder(), 'o@dd'));
     expect(scanned).toMatchObject({ photos: 1 });
-    const [exiftool] = fakeTools.runs.filter(
+    const exiftool = fakeTools.runs.find(
       ({ command }) => command === 'exiftool',
     );
     expect(exiftool?.args.at(-1)).toBe(odd);

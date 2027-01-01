@@ -2,7 +2,7 @@ import { seedTextOf } from '../marks/kinds.ts';
 import { mix } from '../motion/spring.ts';
 import { colorOf } from '../ui/theme.ts';
 import type { Measure, Rect } from './layout.ts';
-import { type Drawn, drawMarks } from './overlay-marks.ts';
+import { drawMarks, type Drawn } from './overlay-marks.ts';
 import { drawCount, drawCrop, drawPrint, printFont } from './overlay-print.ts';
 import { pileIn } from './pile.ts';
 import {

@@ -17,14 +17,14 @@ export const Divider = ({
   readonly onWipe: (share: number) => void;
 }) => (
   <div
-    className="pointer-events-none invisible absolute top-0 left-0 w-px bg-lamp shadow-[0_0_0_1px_var(--color-shade)]"
+    className="bg-lamp pointer-events-none invisible absolute top-0 left-0 w-px shadow-[0_0_0_1px_var(--color-shade)]"
     ref={dividerRef}
   >
     <span className={`${printed} right-2.5`}>Camera</span>
     <span className={`${printed} left-2.5`}>Now</span>
     <input
       aria-label="How much of the camera's picture shows"
-      className="peer -translate-1/2 pointer-events-none absolute top-1/2 left-1/2 h-10 w-11 opacity-0"
+      className="peer pointer-events-none absolute top-1/2 left-1/2 h-10 w-11 -translate-1/2 opacity-0"
       defaultValue={wipeSteps / 2}
       max={wipeSteps}
       min={0}
@@ -32,8 +32,8 @@ export const Divider = ({
       ref={rangeRef}
       type="range"
     />
-    <span className="-translate-1/2 pointer-events-auto absolute top-1/2 left-1/2 grid h-16 w-11 cursor-ew-resize place-items-center peer-focus-visible:[&>span]:outline-2 peer-focus-visible:[&>span]:outline-lamp peer-focus-visible:[&>span]:outline-offset-3">
-      <span className="h-10 w-1.5 bg-lamp shadow-[0_0_0_1px_var(--color-shade)]" />
+    <span className="peer-focus-visible:[&>span]:outline-lamp pointer-events-auto absolute top-1/2 left-1/2 grid h-16 w-11 -translate-1/2 cursor-ew-resize place-items-center peer-focus-visible:[&>span]:outline-2 peer-focus-visible:[&>span]:outline-offset-3">
+      <span className="bg-lamp h-10 w-1.5 shadow-[0_0_0_1px_var(--color-shade)]" />
     </span>
   </div>
 );

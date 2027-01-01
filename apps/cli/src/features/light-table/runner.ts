@@ -66,10 +66,8 @@ export const makeRunner = Effect.fn('makeRunner')(function* (
    */
   const next = (name: string) =>
     writing.withPermits(1)(
-      Effect.map(
-        plan(name),
-        (step): Step =>
-          step.kind === 'end' && wanted.delete(name) ? { kind: 'again' } : step,
+      Effect.map(plan(name), (step): Step =>
+        step.kind === 'end' && wanted.delete(name) ? { kind: 'again' } : step,
       ),
     );
 

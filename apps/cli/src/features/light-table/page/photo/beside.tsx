@@ -50,7 +50,7 @@ const Caption = ({
 }) => (
   <>
     <Placed
-      className={`${chrome} type-edge pointer-events-none z-[1] grid place-items-center text-quiet ${isOver ? 'opacity-0' : ''}`}
+      className={`${chrome} type-edge text-quiet pointer-events-none z-[1] grid place-items-center ${isOver ? 'opacity-0' : ''}`}
       rect={{
         x: under.x,
         y: under.y + under.h,
@@ -61,7 +61,7 @@ const Caption = ({
       {children}
     </Placed>
     <Placed
-      className={`type-edge pointer-events-none z-[2] grid place-items-center text-print transition-opacity duration-200 motion-reduce:transition-none ${isOver ? '' : 'opacity-0'}`}
+      className={`type-edge text-print pointer-events-none z-[2] grid place-items-center transition-opacity duration-200 motion-reduce:transition-none ${isOver ? '' : 'opacity-0'}`}
       rect={{
         x: over.x,
         y: over.y + over.h - captionHeight - fromEdge,

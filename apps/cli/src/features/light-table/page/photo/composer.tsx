@@ -85,11 +85,12 @@ export const Composer = ({
   const boxCount = draft.boxes.length;
   const focusOn = useFocusOnBox(boxCount);
 
-  const save = useEffectEvent(() => {
+  const save = () => {
     if (!hasNoNote) {
       onSave();
     }
-  });
+  };
+  const saveFromPage = useEffectEvent(save);
 
   useEffect(() => {
     noteRef.current?.focus({ preventScroll: true });
@@ -111,7 +112,7 @@ export const Composer = ({
       }
       if (event.key === 'Enter' && isElsewhere) {
         event.preventDefault();
-        save();
+        saveFromPage();
       }
     };
     globalThis.addEventListener('keydown', onKey, true);
@@ -141,7 +142,7 @@ export const Composer = ({
       <div className="flex items-end gap-2">
         <textarea
           aria-label={words.asked}
-          className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none border border-wax-yellow bg-sheet px-3 py-2.5 text-[0.9375rem] text-lamp leading-snug outline-none placeholder:text-quiet"
+          className="border-wax-yellow bg-sheet text-lamp placeholder:text-quiet field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none border px-3 py-2.5 text-[0.9375rem] leading-snug outline-none"
           enterKeyHint="done"
           onChange={(event) => onDraft({ ...draft, note: event.target.value })}
           onKeyDown={onKeyDown}
@@ -161,7 +162,7 @@ export const Composer = ({
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-x-4">
-        <p className="mr-auto flex min-h-9 flex-wrap items-center gap-x-3 text-quiet text-sm">
+        <p className="text-quiet mr-auto flex min-h-9 flex-wrap items-center gap-x-3 text-sm">
           {canDraw ? boxesSay(draft) : 'It is done with the photo’s edit.'}
         </p>
         {canDraw ? (

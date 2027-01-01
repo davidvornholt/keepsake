@@ -55,17 +55,17 @@ export const HandOverFoot = ({
   const hasSomething = ledger.open.length > 0 || ledger.ordersAlbum;
   const ask = askOf(ledger);
   return (
-    <footer className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-3 border-raised border-t px-5 py-3.5 sm:px-7">
+    <footer className="border-raised flex shrink-0 flex-wrap items-center gap-x-5 gap-y-3 border-t px-5 py-3.5 sm:px-7">
       <p aria-live="polite" className="sr-only">
         {handed === null ? '' : 'Handed over.'}
       </p>
       {hasSomething ? (
-        <p className="type-edge tabular mr-auto flex flex-wrap gap-x-4 gap-y-1 text-quiet">
+        <p className="type-edge tabular text-quiet mr-auto flex flex-wrap gap-x-4 gap-y-1">
           <span aria-live="polite">{ask.cost}</span>
           {ledger.blocked ? null : <span>Keepsake starts at once</span>}
         </p>
       ) : (
-        <p className="type-edge mr-auto text-quiet">
+        <p className="type-edge text-quiet mr-auto">
           Nothing changes until it is handed over
         </p>
       )}

@@ -1,5 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: names of the programs' events
-
 /** What a program prints, one event in each line. */
 export const lines = (...events: ReadonlyArray<object>) =>
   events.map((event) => JSON.stringify(event)).join('\n');

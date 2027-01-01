@@ -43,7 +43,7 @@ const Tile = ({
         type="button"
       >
         {src === null ? null : <Img className="size-full" src={src} />}
-        <span className="pointer-events-none absolute inset-0 border border-transparent transition-colors duration-150 group-hover/tile:border-lamp" />
+        <span className="group-hover/tile:border-lamp pointer-events-none absolute inset-0 border border-transparent transition-colors duration-150" />
         {stars === null ? null : (
           <span className="pointer-events-none absolute bottom-[4%] left-[3%] flex">
             {starsUpTo(stars).map((at) => (
@@ -79,7 +79,7 @@ const KeepToo = ({
     <button
       aria-label={`Keep too: ${name}`}
       aria-pressed={isKept}
-      className="type-label flex h-9 items-center gap-2 pr-2.5 pl-1 text-[0.8125rem] text-quiet transition-colors duration-150 hover:text-lamp aria-pressed:text-lamp"
+      className="type-label text-quiet hover:text-lamp aria-pressed:text-lamp flex h-9 items-center gap-2 pr-2.5 pl-1 text-[0.8125rem] transition-colors duration-150"
       onClick={onToggle}
       type="button"
     >

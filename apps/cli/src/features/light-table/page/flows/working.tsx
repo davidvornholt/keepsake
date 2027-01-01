@@ -6,10 +6,10 @@ import { Meter } from '../ui/controls.tsx';
 
 export const Working = ({ activity }: { readonly activity: Activity }) => (
   <div>
-    <p className="flex items-baseline gap-2.5 text-pencil-blue">
+    <p className="text-pencil-blue flex items-baseline gap-2.5">
       <span
         aria-hidden="true"
-        className="pencil-pulse size-2.5 shrink-0 self-center rounded-full border-2 border-pencil-blue"
+        className="pencil-pulse border-pencil-blue size-2.5 shrink-0 self-center rounded-full border-2"
       />
       <span className="type-label text-[0.9375rem]">{stepName(activity)}</span>
       <span className="type-edge tabular ml-auto">{progressOf(activity)}</span>

@@ -167,7 +167,7 @@ const Rating = ({
   return (
     <section
       aria-labelledby={questionId}
-      className="absolute inset-0 z-30 flex flex-col bg-dark starting:opacity-0 transition-opacity duration-200 data-[leaving=true]:opacity-0 motion-reduce:transition-none"
+      className="bg-dark absolute inset-0 z-30 flex flex-col transition-opacity duration-200 data-[leaving=true]:opacity-0 motion-reduce:transition-none starting:opacity-0"
       data-leaving={isLeaving}
       inert={isLeaving}
     >

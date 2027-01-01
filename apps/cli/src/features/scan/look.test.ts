@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { type Look, likeness, lookOf } from './look.ts';
+import { likeness, type Look, lookOf } from './look.ts';
 
 const width = 48;
 const height = 32;

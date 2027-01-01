@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: exiftool's names for the tags
 import { Effect, FileSystem, Option, Path, Schema } from 'effect';
 import type { Photo } from './domain.ts';
 import { InvalidInput, StoreFailed, ToolFailed } from './errors/errors.ts';
