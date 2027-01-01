@@ -4,10 +4,6 @@ import { clockIn } from './clock.ts';
 
 const quality = '95';
 
-/** IPTC's word for a photo that was edited with a trained image model. */
-const digitalSourceType =
-  'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia';
-
 export type CameraData = {
   /** The photo as the camera took it, which is only read. */
   readonly original: string;
@@ -68,8 +64,6 @@ export const toFinalJpeg = (source: string, target: string) =>
 export type Caption = {
   readonly stars: number;
   readonly description: string;
-  /** Whether an image model made it. */
-  readonly ai: boolean;
 };
 
 /** Writes the finished photo with the camera's data and a caption. */
@@ -85,8 +79,5 @@ export const finish = Effect.fn('finish')(function* (
     `-EXIF:ImageDescription=${caption.description}`,
     `-XMP-dc:Description=${caption.description}`,
     `-XMP-xmp:Rating=${caption.stars}`,
-    ...(caption.ai
-      ? [`-XMP-iptcExt:DigitalSourceType=${digitalSourceType}`]
-      : []),
   ]);
 });

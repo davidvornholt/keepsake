@@ -155,11 +155,10 @@ export const bestEdit = Effect.fn('bestEdit')(function* (job: Job) {
 });
 
 /** What a finished photo says about itself. */
-export const captionOf = (
-  { pick }: Job,
-  description: string,
-  isAi: boolean,
-) => ({ stars: starsFor(pick.score), description, ai: isAi });
+export const captionOf = ({ pick }: Job, description: string) => ({
+  stars: starsFor(pick.score),
+  description,
+});
 
 /** Writes the finished file and how it was made. */
 export const writeEdit = Effect.fn('writeEdit')(function* (
@@ -185,7 +184,7 @@ export const writeEdit = Effect.fn('writeEdit')(function* (
             [],
           ),
         );
-  const caption = captionOf(job, shown, best !== null);
+  const caption = captionOf(job, shown);
   yield* atomically(files.final, (draft) =>
     Effect.gen(function* () {
       if (best !== null) {

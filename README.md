@@ -14,7 +14,7 @@
 8. It publishes the result to an album in [Immich](https://immich.app), each photo stacked on the camera's own picture.
 9. On a page of its own you see all of it: your albums, what was taken on each day and what became of it, each edit beside the camera's picture, and every photo that was left out with the reason. There you can start a new album from a folder: keepsake chooses the photos for free, you look through the choice, and only then order the edits. Taking a photo out, putting one in, or using one instead of another happens there at once and costs nothing. You mark what should change in a photo and hand that and the order over. keepsake edits and publishes it within what you agreed to pay, and the page shows you what came of it, one new thing after the other.
 
-keepsake never changes the photos themselves. Models see re-encoded pictures without metadata. The finished photos keep the camera's data, get a caption and a star rating, and carry IPTC's mark for photos edited with AI.
+keepsake never changes the photos themselves. Models see re-encoded pictures without metadata. The finished photos keep the camera's data and get a caption and a star rating.
 
 Image models invent detail. keepsake is for photos you want to look at, not for photos that have to prove something.
 

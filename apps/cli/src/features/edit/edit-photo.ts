@@ -188,7 +188,7 @@ const changePlaces = Effect.fn('changePlaces')(function* (
     : yield* askReviewer(
         shownIn(job.open.shoot, files, { file, frame: wholePicture }, []),
       );
-  const caption = captionOf(job, shown, true);
+  const caption = captionOf(job, shown);
   yield* atomically(files.final, (draft) =>
     finish(file, job.camera, draft, caption),
   ).pipe(withPhoto(job.open.files, job.photo.id));
