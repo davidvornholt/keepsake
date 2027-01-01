@@ -16,7 +16,7 @@
         "@effect/ai-anthropic": "4.2.2",
         "@effect/ai-openai-compat": "4.2.2",
         "@effect/platform-bun": "4.2.2",
-        "@fontsource-variable/archivo": "5.3.1",
+        "@fontsource-variable/archivo": "6.0.1",
         "bun-plugin-tailwind": "0.1.2",
         "effect": "4.2.2",
         "lucide-react": "1.96.0",
@@ -77,7 +77,7 @@
 
     "@effect/platform-node-shared": ["@effect/platform-node-shared@4.2.2", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.23.1" }, "peerDependencies": { "effect": "^4.2.2" } }, "sha512-Q61yhwkWlxfDVQnkl32talb9ZXkeE+Y9TL3l/3iOrpeaSyAz+s2m3HBKlcj9dREdtcaXc4C2IXmWpWkXw3HC5A=="],
 
-    "@fontsource-variable/archivo": ["@fontsource-variable/archivo@5.3.1", "", {}, "sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg=="],
+    "@fontsource-variable/archivo": ["@fontsource-variable/archivo@6.0.1", "", {}, "sha512-e28Wt+ngitAEXLJ71rhouPdTuZx9NPD7rN8jOwEk4Y5ptb7dkXnnK6jsU3tGoN8HcGiFSBiSwPtW4UL7CQHyXw=="],
 
     "@keepsake/cli": ["@keepsake/cli@workspace:apps/cli"],
 

@@ -14,7 +14,7 @@
     "@effect/ai-anthropic": "4.2.2",
     "@effect/ai-openai-compat": "4.2.2",
     "@effect/platform-bun": "4.2.2",
-    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/archivo": "6.0.1",
     "bun-plugin-tailwind": "0.1.2",
     "effect": "4.2.2",
     "lucide-react": "1.96.0",
