@@ -178,7 +178,11 @@ describe('keepsake edit, with a wish to change a face', () => {
     fakeModels.answers.assessment = {
       assessments: [assessment(1, { samePlace: false, notes })],
     };
-    const result = await editLisbon('B', '--wish', wish);
+    const result = await editLisbon(
+      'B',
+      '--wish',
+      `Remove the sticker. ${focus}.`,
+    );
     expect(result.keptFromCamera).toHaveLength(1);
     const notDone = notDoneIn(result);
     expect(notDone).toHaveLength(3);
@@ -259,7 +263,8 @@ describe('keepsake edit, with a wish to change a face', () => {
     await pickLisbon();
     herWithSticker();
     fakeModels.answers['not-possible'] = { notPossible: [focus] };
-    await editLisbon('B', '--wish', wish);
+    fakeModels.answers.removals = { remove: [{ what: sticker, box: onCheek }] };
+    await editLisbon('B', '--wish', `Remove the sticker. ${focus}.`);
     // The earlier wish was answered for before, so the question leaves it out.
     fakeModels.answers['not-possible'] = { notPossible: [] };
     const result = await editLisbon('B', '--wish', 'Warmer');

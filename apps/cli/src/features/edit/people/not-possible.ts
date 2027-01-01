@@ -11,7 +11,7 @@ export const keptPeople =
 
 /** What no edit can do, for a model that reads what the user wants. */
 export const peopleStay =
-  'Whatever the retoucher does, the people in the photo are put back afterwards as the photo shows them, and only their light follows the edit. So nobody can be made sharper or brought into focus, and nobody’s face, expression, gaze, skin, hair, body, pose or clothes can change. It is possible to make people brighter, darker, warmer or cooler, to change everything around them, and to take away a whole person, something they hold or wear, or something on their clothes, such as a logo or a stain.';
+  'Whatever the retoucher does, the people in the photo are put back afterwards as the photo shows them, and only their light follows the edit. So nobody can be made sharper or brought into focus, and nobody’s face, expression, gaze, skin, hair, body, pose or clothes can change. It is possible to make people brighter, darker, warmer or cooler, to change everything around them, and to take away a whole person, something they hold or wear, or something on their clothes, such as a logo or a stain, but nothing that is on a face, such as glasses or a sticker.';
 
 /** How to name a part of a wish that isn't possible. */
 export const notPossibleItem =

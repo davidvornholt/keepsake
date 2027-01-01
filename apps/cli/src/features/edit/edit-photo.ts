@@ -243,18 +243,16 @@ const changeAll = Effect.fn('changeAll')(function* (
     files: { ...files, crop, input, final: files.newFinal },
   };
   const made = yield* bestEdit(staged);
-  const { onFaces, peopleStay } = made.prepared;
   // The user was told about the earlier wishes when they were carried out, and
-  // is told again only about what they ask for again.
-  const notDone = [
-    ...because(onFaces, keptOnFace),
-    ...because(
-      peopleStay.filter(
-        (what) => notPossible.includes(what) || !before.includes(what),
-      ),
-      keptPeople,
+  // is told again only about what they ask for again. `onFaces` is left out, as
+  // it doesn't say which wish it is from, and what this one wants to have taken
+  // off a face is in `notPossible`.
+  const notDone = because(
+    made.prepared.peopleStay.filter(
+      (what) => notPossible.includes(what) || !before.includes(what),
     ),
-  ];
+    keptPeople,
+  );
   if (made.best === null) {
     return {
       record: former,
